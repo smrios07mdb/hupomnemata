@@ -26,8 +26,8 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | --- | --- | --- | --- | --- |
 | P1 | Fork, `hupo` branch, fork notice, source link | ☑ | `fa7b6b9` | Mac baseline needs a case-sensitive volume and Node 24 (see P2). Known Mac baseline failures: `TestTaskPageLiveRead` (flaky, same-millisecond comment/publish); `link.test.ts` "writes one dark theme / a light and dark pair / every key as the vector" and `deploy-check` "theme-kit/: one module that reads, links and colours themes as the app does" (arm64 zlib deflate bytes differ from the x86 vectors; both decode to the same themes) |
 | P2 | Brand fonts | ☑ | `d8ac3b6` | Shots: Settings → Integrations → AI assistants (MCP) |
-| P3 | Fly.io account | ☐ | | |
-| P4 | Menu bar contract check | ☐ | | |
+| P3 | Fly.io account | ☑ | | Fly account (Free plan, card), flyctl 0.5.29; spend alert set by Sergio, not verified by Claude |
+| P4 | Menu bar contract check | ☑ | | `menubar/OPENTODO-CONTRACT.md`. Ran on node@24 via PATH (Homebrew's default `node` is 26.15.0) |
 | P5 | Deploy | ☐ | | |
 | P6 | Menu bar: client, sign-in, Today, scratchpad | ☐ | | |
 | P7 | Menu bar: focus and breathing sessions | ☐ | | |
