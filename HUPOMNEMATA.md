@@ -23,7 +23,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 | Chunk | Scope | Status | Commit | Notes |
 | --- | --- | --- | --- | --- |
-| P1 | Fork, `hupo` branch, fork notice, source link | ☑ | | |
+| P1 | Fork, `hupo` branch, fork notice, source link | ☑ | `fa7b6b9` | Mac baseline needs a case-sensitive volume and Node 24 (see P2). Known Mac baseline failures: `TestTaskPageLiveRead` (flaky, same-millisecond comment/publish); `link.test.ts` "writes one dark theme / a light and dark pair / every key as the vector" and `deploy-check` "theme-kit/: one module that reads, links and colours themes as the app does" (arm64 zlib deflate bytes differ from the x86 vectors; both decode to the same themes) |
 | P2 | Brand fonts | ☐ | | |
 | P3 | Fly.io account | ☐ | | |
 | P4 | Menu bar contract check | ☐ | | |
