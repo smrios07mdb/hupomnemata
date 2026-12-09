@@ -1,0 +1,1 @@
+- **Hupomnemata brand fonts.** Headings use Newsreader and code uses IBM Plex Mono; body text stays Inter.

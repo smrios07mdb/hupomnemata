@@ -18,13 +18,14 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | Date | Change | Where |
 | --- | --- | --- |
 | 2026-12-09 | Fork notice; the app's Source code link points to this fork | `HUPOMNEMATA.md`, `web/src/app/SettingsView.tsx` |
+| 2026-12-09 | Brand fonts: Newsreader for the `text-display`, `text-h1` and `text-h2` steps, IBM Plex Mono for mono, body stays Inter (`hupo-brand-fonts`). If upstream renames those classes, headings fall back to Inter silently | `web/src/brand/`, one import line in `web/src/main.tsx`, `openspec/specs/hupo-brand/`, `changelog.d/Changed/hupo-brand-fonts.md` |
 
 ## Port progress
 
 | Chunk | Scope | Status | Commit | Notes |
 | --- | --- | --- | --- | --- |
 | P1 | Fork, `hupo` branch, fork notice, source link | ☑ | `fa7b6b9` | Mac baseline needs a case-sensitive volume and Node 24 (see P2). Known Mac baseline failures: `TestTaskPageLiveRead` (flaky, same-millisecond comment/publish); `link.test.ts` "writes one dark theme / a light and dark pair / every key as the vector" and `deploy-check` "theme-kit/: one module that reads, links and colours themes as the app does" (arm64 zlib deflate bytes differ from the x86 vectors; both decode to the same themes) |
-| P2 | Brand fonts | ☐ | | |
+| P2 | Brand fonts | ☑ | | |
 | P3 | Fly.io account | ☐ | | |
 | P4 | Menu bar contract check | ☐ | | |
 | P5 | Deploy | ☐ | | |
