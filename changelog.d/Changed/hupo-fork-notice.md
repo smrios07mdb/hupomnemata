@@ -1,0 +1,1 @@
+- **Hupomnemata fork notice.** `HUPOMNEMATA.md` says this is a modified version of OpenTodo and lists the changes; Source code in Settings opens the fork's repository.
