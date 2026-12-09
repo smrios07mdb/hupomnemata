@@ -25,7 +25,14 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Config: `hupo/fly.toml` (app `hupomnemata`, region `iad`, https://hupomnemata.fly.dev). One machine, 256 MB shared-cpu-1x, one 1 GB volume, no dedicated IPv4.
 - Image: `.github/workflows/hupo-image.yml` tests every push to `hupo` and pushes `registry.fly.io/hupomnemata:<full sha>` (and `:hupo`). It never deploys.
 - Deploy from the Mac, once `hupo-image.yml` is green for that SHA: `fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:<full sha> --ha=false`.
-- Keychain items (account `hupomnemata`): `hupo-owner-password`, `hupo-backup-passphrase`, `hupo-b2-bucket`, `hupo-b2-endpoint`, `hupo-b2-key-id`, `hupo-b2-app-key`.
+- Keychain items (account `hupomnemata`): `hupo-owner-password`, `hupo-backup-passphrase`, `hupo-b2-bucket`, `hupo-b2-endpoint`, `hupo-b2-key-id`, `hupo-b2-app-key`. Check each has a value (an item can exist and be empty), printing lengths only:
+
+  ```sh
+  for s in hupo-owner-password hupo-backup-passphrase hupo-b2-bucket hupo-b2-endpoint hupo-b2-key-id hupo-b2-app-key; do
+    n=$(security find-generic-password -a hupomnemata -s "$s" -w 2>/dev/null | tr -d '\n' | wc -c | tr -d ' ')
+    echo "$s $n"   # 0 means missing or empty
+  done
+  ```
 - Actions secret `FLY_API_TOKEN`: Fly deploy token `hupo-image`, expires 2027-12-09.
 - Backups: Backblaze B2 bucket `hupomnemata-backups-ovcitl`, prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted.
 - Settings → About reads **Self-built**: the image has no web signing key, so updates are not signature-checked.
@@ -39,6 +46,10 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Unsigned web app (Self-built), accepted.
 - Restore drill on the Mac with `bin/opentodo restore` at the deployed commit into a throwaway data dir, not a scratch Fly volume.
 - Backup time 08:00 UTC (about 03:00 in New York).
+- Region `iad`: `mia` is not offered by `fly platform regions`.
+- The `check` job builds the web app (`scripts/ci-web-build.sh`) before `go test ./...`: `internal/web` embeds `dist`.
+- `superfly/flyctl-actions` is pinned to tag `1.6` (`ed8efb3`, same commit as `v1`) with the comment `# v1.6.0`: the repo check wants vX.Y.Z and the tag has no patch number.
+- API writes with the session cookie send `Origin: https://hupomnemata.fly.dev`: a cookie write without a JSON body (logo upload, `backups/test`, `backups/run`) is refused with `bad_origin` otherwise.
 
 ## Port progress
 
@@ -48,7 +59,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | P2 | Brand fonts | ☑ | `d8ac3b6` | Shots: Settings → Integrations → AI assistants (MCP) |
 | P3 | Fly.io account | ☑ | | Fly account (Free plan, card), flyctl 0.5.29; spend alert set by Sergio, not verified by Claude |
 | P4 | Menu bar contract check | ☑ | `d3f6649` | `menubar/OPENTODO-CONTRACT.md`. Ran on node@24 via PATH (Homebrew's default `node` is 26.15.0) |
-| P5 | Deploy | ☑ | | Fly app `hupomnemata` (`iad`), image from `hupo-image.yml` to registry.fly.io; B2 backups; restore drill on the Mac |
+| P5 | Deploy | ☑ | `8820c9f` | Fly app `hupomnemata` (`iad`; `mia` is not offered), image from `hupo-image.yml` to registry.fly.io; B2 backups; restore drill on the Mac. First image run: check 14m13s (web `link.test.ts` passes on x86 Linux), image 2m01s. First backup 37,675 bytes in 426 ms (`opentodo-20261209-215444-85182aa2.tar.gz.enc`); drill restored 3 tasks, server had 3 |
 | P6 | Menu bar: client, sign-in, Today, scratchpad | ☐ | | |
 | P7 | Menu bar: focus and breathing sessions | ☐ | | |
 | P8 | Site block groups | ☐ | | |
