@@ -20,6 +20,26 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | 2026-12-09 | Fork notice; the app's Source code link points to this fork | `HUPOMNEMATA.md`, `web/src/app/SettingsView.tsx` |
 | 2026-12-09 | Brand fonts: Newsreader for the `text-display`, `text-h1` and `text-h2` steps, IBM Plex Mono for mono, body stays Inter (`hupo-brand-fonts`). If upstream renames those classes, headings fall back to Inter silently | `web/src/brand/`, one import line in `web/src/main.tsx`, `openspec/specs/hupo-brand/`, `changelog.d/Changed/hupo-brand-fonts.md` |
 
+## Deploy
+
+- Config: `hupo/fly.toml` (app `hupomnemata`, region `iad`, https://hupomnemata.fly.dev). One machine, 256 MB shared-cpu-1x, one 1 GB volume, no dedicated IPv4.
+- Image: `.github/workflows/hupo-image.yml` tests every push to `hupo` and pushes `registry.fly.io/hupomnemata:<full sha>` (and `:hupo`). It never deploys.
+- Deploy from the Mac, once `hupo-image.yml` is green for that SHA: `fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:<full sha> --ha=false`.
+- Keychain items (account `hupomnemata`): `hupo-owner-password`, `hupo-backup-passphrase`, `hupo-b2-bucket`, `hupo-b2-endpoint`, `hupo-b2-key-id`, `hupo-b2-app-key`.
+- Actions secret `FLY_API_TOKEN`: Fly deploy token `hupo-image`, expires 2027-12-09.
+- Backups: Backblaze B2 bucket `hupomnemata-backups-ovcitl`, prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted.
+- Settings → About reads **Self-built**: the image has no web signing key, so updates are not signature-checked.
+- Every upstream workflow is disabled in the fork (`disabled_manually`); only `hupo-image.yml` runs.
+
+### Decisions (P5)
+
+- Registry: Fly's (`registry.fly.io/hupomnemata`) with a Fly deploy token, not GHCR (a first GHCR push is private and only the GitHub UI can make it public).
+- Config in `hupo/fly.toml`, not `deploy/hupomnemata/`: `scripts/deploy-check.mjs` fails on any `deploy/<folder>` without an upstream checker.
+- The workflow builds and pushes only; deploys run from the Mac with an explicit SHA, so a push never changes the live server.
+- Unsigned web app (Self-built), accepted.
+- Restore drill on the Mac with `bin/opentodo restore` at the deployed commit into a throwaway data dir, not a scratch Fly volume.
+- Backup time 08:00 UTC (about 03:00 in New York).
+
 ## Port progress
 
 | Chunk | Scope | Status | Commit | Notes |
@@ -28,7 +48,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | P2 | Brand fonts | ☑ | `d8ac3b6` | Shots: Settings → Integrations → AI assistants (MCP) |
 | P3 | Fly.io account | ☑ | | Fly account (Free plan, card), flyctl 0.5.29; spend alert set by Sergio, not verified by Claude |
 | P4 | Menu bar contract check | ☑ | `d3f6649` | `menubar/OPENTODO-CONTRACT.md`. Ran on node@24 via PATH (Homebrew's default `node` is 26.15.0) |
-| P5 | Deploy | ☐ | | |
+| P5 | Deploy | ☑ | | Fly app `hupomnemata` (`iad`), image from `hupo-image.yml` to registry.fly.io; B2 backups; restore drill on the Mac |
 | P6 | Menu bar: client, sign-in, Today, scratchpad | ☐ | | |
 | P7 | Menu bar: focus and breathing sessions | ☐ | | |
 | P8 | Site block groups | ☐ | | |
