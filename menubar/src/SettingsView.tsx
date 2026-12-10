@@ -644,6 +644,11 @@ function usageLine(u: BlockerUsage): string {
   return u.usedMinutes >= u.limitMinutes ? `${line} · blocked until midnight` : line
 }
 
+/** `0 sites`, `1 site`, `2 sites` (P8b). */
+function siteCount(n: number): string {
+  return n === 1 ? '1 site' : `${n} sites`
+}
+
 /** Monday first, as the schedule is read; JS days (0 = Sunday). */
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const
 
@@ -845,7 +850,7 @@ function BlockGroupForm({
                     key={name}
                     type="button"
                     className="mb-day"
-                    aria-label={name}
+                    aria-label={`Block on ${name}`}
                     aria-pressed={d.scheduleDays.includes(day)}
                     onClick={() => toggleDay(day)}
                   >
@@ -862,7 +867,7 @@ function BlockGroupForm({
               <input
                 type="time"
                 className="mb-in mb-time-in"
-                aria-label="From"
+                aria-label="Block from"
                 aria-invalid={errFor('schedule') ? true : undefined}
                 value={d.scheduleFrom}
                 onChange={(e) => set({ scheduleFrom: e.target.value })}
@@ -870,7 +875,7 @@ function BlockGroupForm({
               <input
                 type="time"
                 className="mb-in mb-time-in"
-                aria-label="To"
+                aria-label="Block until"
                 aria-invalid={errFor('schedule') ? true : undefined}
                 value={d.scheduleTo}
                 onChange={(e) => set({ scheduleTo: e.target.value })}
@@ -1032,7 +1037,7 @@ function BlockingSettings({ backend }: { backend: BlockingBackend }) {
             <Switch label={g.name} on={g.enabled} onChange={(on) => void setGroup(g.id, on)} />
             <div className="mb-bg-row">
               <span className="mb-set-note">
-                {`${g.domains.length} sites`} · {ruleSummary(g)}
+                {siteCount(g.domains.length)} · {ruleSummary(g)}
               </span>
               <button
                 type="button"

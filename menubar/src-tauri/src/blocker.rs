@@ -6,37 +6,45 @@
 //! dashboard edits them, the web view turns them into a `Config` (the
 //! schedule as epoch-ms windows, D17) and this file enforces them. One
 //! thread, `blocker`, reads the URL of the active tab of every window of
-//! each installed, running browser through `osascript`, and sends a tab
-//! whose host matches to the fixed blocked page. Background tabs are left
-//! alone until they become the active tab; nothing is closed.
+//! every running process of each installed browser, and sends a tab whose
+//! host matches to the fixed blocked page. Background tabs are left alone
+//! until they become the active tab; nothing is closed.
 //!
-//! The AppleScript comes only from the fixed templates below; the one
-//! variable in their text is the bundle id from the fixed browser table
-//! (by bundle id, not by name: by name, `application "Microsoft Edge"`
-//! resolved to Microsoft Teams' WebView helper on a Mac with Teams). A window id and the URLs travel as `osascript` arguments after the
-//! script, never inside its text. A URL read from a browser stays in this
-//! file, in memory: it is never in the state JSON, an event, a log line or a
-//! file.
+//! By process, not by app (P8b). The processes of a browser are found by
+//! its bundle id, from the fixed browser table (by name, `application
+//! "Microsoft Edge"` resolved to Microsoft Teams' WebView helper on a Mac
+//! with Teams), and each is read and written on its own, by process id:
+//! with a second process of the same bundle id running (a headless Chrome of
+//! a developer tool, a second profile), an event sent to the bundle id went
+//! to one of them and the user's windows were never read (P8 run). Windows,
+//! the front window and the writes are per process; a write goes to the
+//! process its window was read from. The events themselves, fixed shapes
+//! addressed by process id, are in `appleevents.rs` (the `Driver` here, so
+//! tests inject their own). A URL read from a browser stays in memory, in
+//! that file and this one: it is never in an event, the state JSON, a log
+//! line or a file; the only URL an event carries is the blocked page.
 //!
-//! Nothing active (the usual case) means no `osascript` at all: the thread
+//! Nothing active (the usual case) means no browser read at all: the thread
 //! waits on its condvar until a change, or until the next scheduled start
 //! (capped at 30 s, so a start after sleep is at most 30 s late). Active, it
-//! reads every 2 s; a browser that answered `not_running` is tried again
+//! reads every 2 s; a browser with no process (`not_running`) is tried again
 //! after 10 s (so a browser opened during a block is caught within 10 s),
-//! and one that answered `denied`, `timeout` or `error` after 30 s.
+//! and one whose every process answered `denied`, `timeout` or `error` after
+//! 30 s. The back-offs are per browser; one process that answered is enough
+//! for `ok`, so a stuck second process does not stop the user's.
 //!
 //! A daily allowance (chunk 100) is the third trigger. A group can carry
 //! "N minutes a day": time counts for it while one of its sites is the
-//! active tab of the front window of a browser that is itself the frontmost
-//! app, and once the count reaches the allowance the group's sites are
+//! active tab of the front window of a browser process that is itself the
+//! frontmost app, and once the count reaches the allowance the group's sites are
 //! blocked until the next local midnight (`#limit`). While nothing blocks
 //! but some allowance is still open, the thread reads on a 5 s cadence, only
 //! to count. The count lives in `allowance.rs` and in `usage.tsv`, which
 //! holds group ids and milliseconds, never a URL.
 //!
 //! The `Blocker` lock is a leaf: never taken under the pomodoro, meditation
-//! or sessions lock, and never held across an `osascript` run, an emit, a
-//! file write or `show_passive`.
+//! or sessions lock, and never held across a browser read or write, an
+//! emit, a file write or `show_passive`.
 //!
 //! Top half: pure pieces, unit-tested. Bottom half: the thread and the Tauri
 //! commands.
@@ -49,16 +57,12 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::allowance::{self, day_start, exhausted, minute_changed, valid_id, warn_now, Usage};
+use crate::appleevents::AppleEvents;
 use crate::pomodoro::json_string;
-use crate::sound::{run_with_timeout, Run, TIMEOUT};
-
-const OSASCRIPT: &str = "/usr/bin/osascript";
 /// The Hupomnemata server's pages, the blocked page among them, are never
 /// blocked (P8: the blocked page moved there from the old dashboard).
 pub const EXEMPT_PREFIX: &str = "https://hupomnemata.fly.dev/";
 pub const BLOCKED_PAGE: &str = "https://hupomnemata.fly.dev/hupo/blocked.html";
-/// Joins a window id and its URL in the read's output (ASCII unit separator).
-const SEP: char = '\u{1f}';
 
 pub const ACTIVE_WAIT: Duration = Duration::from_secs(2);
 /// Nothing blocks, but an allowance is still open: read only to count.
@@ -376,9 +380,9 @@ pub enum Dialect {
 pub struct Browser {
     /// The application name, for display only (Settings › Blocking).
     pub name: &'static str,
-    /// What every script addresses: the only variable in a script's text.
-    /// By name, `application "Microsoft Edge"` resolved to Microsoft Teams'
-    /// WebView helper on a Mac with Teams (chunk 99 gate).
+    /// How its processes are found. By name, `application "Microsoft Edge"`
+    /// resolved to Microsoft Teams' WebView helper on a Mac with Teams
+    /// (chunk 99 gate).
     pub bundle_id: &'static str,
     pub app_file: &'static str,
     pub dialect: Dialect,
@@ -412,95 +416,8 @@ pub const BROWSERS: [Browser; 4] = [
     },
 ];
 
-fn tab_ref(d: Dialect) -> &'static str {
-    match d {
-        Dialect::Chromium => "active tab",
-        Dialect::Safari => "current tab",
-    }
-}
-
-/// A first line `front` or `back` (chunk 100): whether the browser is the
-/// frontmost app. It is `frontmost of application id`, an AppleScript
-/// application property read **outside** the `tell` block, so it sends the
-/// browser nothing. Then one line per window, front to back: `<window id>`
-/// SEP `<url of its active tab>`; then a last line `ok` (it tells "running,
-/// no windows" from "not running"). `parse_tabs` skips the first and the
-/// last. `is running` sends no Apple Event: the read never launches a
-/// browser, and prints nothing when it is not running. Each window sits in
-/// its own `try`, so one odd window (a Safari settings window, an empty tab)
-/// does not lose the others; it leaves a line with window id 0 and no URL,
-/// so the first window line is always the front window.
-pub fn read_script(b: &Browser) -> String {
-    format!(
-        r#"if application id "{id}" is running then
-set sep to character id 31
-if frontmost of application id "{id}" then
-set out to "front" & linefeed
-else
-set out to "back" & linefeed
-end if
-tell application id "{id}"
-repeat with w in windows
-try
-set out to out & ((id of w) as text) & sep & (URL of {tab} of w) & linefeed
-on error
-set out to out & "0" & sep & linefeed
-end try
-end repeat
-end tell
-return out & "ok"
-end if"#,
-        id = b.bundle_id,
-        tab = tab_ref(b.dialect)
-    )
-}
-
-/// `on run argv`: window id, the URL that was read, the block URL. The tab
-/// changes only if its URL still equals the one read — the user may have
-/// moved on since — and a browser that quit meanwhile is not launched.
-pub fn write_script(b: &Browser) -> String {
-    format!(
-        r#"on run argv
-set wid to (item 1 of argv) as integer
-set seen to item 2 of argv
-set target to item 3 of argv
-if application id "{id}" is running then
-tell application id "{id}"
-set w to window id wid
-considering case
-if (URL of {tab} of w) is equal to seen then
-set URL of {tab} of w to target
-end if
-end considering
-end tell
-end if
-end run"#,
-        id = b.bundle_id,
-        tab = tab_ref(b.dialect)
-    )
-}
-
-/// The read's output → `(window id, url)` pairs. A malformed line is skipped.
-pub fn parse_tabs(stdout: &str) -> Vec<(i64, String)> {
-    stdout
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim_end_matches('\r');
-            let (id, url) = line.split_once(SEP)?;
-            Some((id.trim().parse().ok()?, url.to_string()))
-        })
-        .collect()
-}
-
-/// The read's first line: whether the browser is the frontmost app. Anything
-/// but `front` — `back`, or no such line — is not.
-pub fn parse_front(stdout: &str) -> bool {
-    stdout.lines().next().map(|l| l.trim_end_matches('\r')) == Some("front")
-}
-
-/// Whether `<app_file>` is in one of these folders. Checked before any
-/// script that names a browser: compiling `tell application id "X"` without it
-/// opens a "Where is X?" dialog (the Spotify rule).
+/// Whether `<app_file>` is in one of these folders. A browser that is not
+/// installed is never looked for, and Settings shows it as not installed.
 pub fn installed(folders: &[PathBuf], app_file: &str) -> bool {
     folders.iter().any(|f| f.join(app_file).exists())
 }
@@ -548,15 +465,15 @@ impl Status {
     }
 }
 
-/// A failed `osascript` run, from its stderr. `-1743`: Automation not
-/// allowed. `-600`: the browser is not running.
-pub fn classify(stderr: &str) -> Status {
-    if stderr.contains("-1743") {
-        Status::Denied
-    } else if stderr.contains("-600") {
-        Status::NotRunning
-    } else {
-        Status::Error
+/// A failed Apple Event, from its error code. `-1743` / `-1744`: Automation
+/// not allowed. `-600` / `-609`: the process has ended. `-1712`: no answer
+/// in time.
+pub fn status_of(code: i64) -> Status {
+    match code {
+        -1743 | -1744 => Status::Denied,
+        -600 | -609 => Status::NotRunning,
+        -1712 => Status::Timeout,
+        _ => Status::Error,
     }
 }
 
@@ -618,8 +535,24 @@ pub fn state_json(
 // One pass (pure apart from the injected runner)
 // ---------------------------------------------------------------------------
 
-/// Runs one script with its arguments. Injected, so tests count the calls.
-pub type ScriptRun<'a> = dyn FnMut(&str, &[String]) -> Run + 'a;
+/// One process of a browser and what reading it gave: its windows, front to
+/// back, as `(window id, URL of the active tab)` (`(0, "")` for a window
+/// that could not be read), or why it could not be read.
+pub type Proc = (i32, Result<Vec<(i64, String)>, Status>);
+
+/// The browsers, as the pass sees them. `AppleEvents` in the app; tests
+/// inject their own and count the calls.
+pub trait Driver {
+    /// The frontmost app's process id. Sends no Apple Event.
+    fn front(&mut self) -> Option<i32>;
+    /// Every running process of this browser, each read on its own. None
+    /// running: an empty list. Never launches the browser.
+    fn read(&mut self, b: &Browser) -> Vec<Proc>;
+    /// Set the active tab of window `wid` of process `pid` to `target` if its
+    /// URL still equals `seen` (the user may have moved on since the read).
+    /// A process that has ended answers `NotRunning`; nothing is launched.
+    fn write(&mut self, b: &Browser, pid: i32, wid: i64, seen: &str, target: &str) -> Result<(), Status>;
+}
 
 /// Per-browser bookkeeping the thread keeps between passes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -664,28 +597,31 @@ pub struct Outcome {
     pub warned: bool,
 }
 
-/// Read one browser and record its status. Whether it is the frontmost app,
-/// and the tabs it holds, front window first, when it answered.
-fn read_one(
-    b: &Browser,
-    i: usize,
-    now: u64,
-    track: &mut Track,
-    run: &mut ScriptRun,
-) -> (bool, Vec<(i64, String)>) {
-    let (status, front, tabs) = match run(&read_script(b), &[]) {
-        Run::Ok(out) if out.trim().is_empty() => (Status::NotRunning, false, Vec::new()),
-        Run::Ok(out) => (Status::Ok, parse_front(&out), parse_tabs(&out)),
-        Run::Failed(err) => (classify(&err), false, Vec::new()),
-        Run::Timeout => (Status::Timeout, false, Vec::new()),
-    };
+/// A browser's status from its processes': `ok` when one answered; none
+/// running, `not_running`; else the worst failure.
+fn status_of_procs(procs: &[Proc]) -> Status {
+    let failures = procs.iter().filter_map(|(_, r)| r.as_ref().err().copied());
+    if procs.iter().any(|(_, r)| r.is_ok()) {
+        Status::Ok
+    } else {
+        [Status::Denied, Status::Timeout, Status::Error]
+            .into_iter()
+            .find(|s| failures.clone().any(|f| f == *s))
+            .unwrap_or(Status::NotRunning)
+    }
+}
+
+/// Read every process of one browser and record the browser's status.
+fn read_one(b: &Browser, i: usize, now: u64, track: &mut Track, driver: &mut dyn Driver) -> Vec<Proc> {
+    let procs = driver.read(b);
+    let status = status_of_procs(&procs);
     track.statuses[i] = status;
     track.retry_at[i] = match status {
         s if s.backs_off() => now + RETRY_MS,
         Status::NotRunning => now + NOT_RUNNING_MS,
         _ => 0,
     };
-    (front, tabs)
+    procs
 }
 
 /// Bring each browser's installed / not-installed status up to date.
@@ -758,12 +694,13 @@ fn count(config: &Config, day: u64, url: &str, elapsed: u64, allow: &mut Allowan
 
 /// One pass of the watcher at `now`.
 ///
-/// Something blocks: one read per installed browser and one write per
-/// matching tab, every 2 s. Nothing blocks but an allowance is open: the
-/// same reads every 5 s, to count. Neither: no script at all.
+/// Something blocks: one read per installed browser (each of its processes)
+/// and one write per matching tab, every 2 s. Nothing blocks but an
+/// allowance is open: the same reads every 5 s, to count. Neither: no read
+/// at all.
 ///
 /// After a read, a tab that nothing blocks yet, in the front window of the
-/// frontmost browser, adds the time since the previous pass (10 s at most)
+/// browser process that is the frontmost app, adds the time since the previous pass (10 s at most)
 /// to its groups; the verdict is then taken again, so the tab that spends
 /// the last second is redirected in the same pass.
 pub fn pass(
@@ -773,7 +710,7 @@ pub fn pass(
     installed: [bool; 4],
     track: &mut Track,
     allow: &mut Allowance,
-    run: &mut ScriptRun,
+    driver: &mut dyn Driver,
 ) -> Outcome {
     refresh_installed(installed, track);
     let mut out = Outcome::default();
@@ -798,22 +735,27 @@ pub fn pass(
         .last_pass
         .map_or(0, |t| now.saturating_sub(t).min(allowance::MAX_STEP_MS));
     allow.last_pass = Some(now);
+    let mut front = None;
     for (i, b) in BROWSERS.iter().enumerate() {
         if !installed[i] || now < track.retry_at[i] {
             continue;
         }
-        let (front, tabs) = read_one(b, i, now, track, run);
-        for (n, (wid, url)) in tabs.into_iter().enumerate() {
-            let mut reason = verdict(config, focus_on, now, &allow.usage, day, &url);
-            if reason.is_none() && front && n == 0 && count(config, day, &url, elapsed, allow, &mut out) {
-                reason = verdict(config, focus_on, now, &allow.usage, day, &url);
-            }
-            if let Some(reason) = reason {
-                let args = [wid.to_string(), url, reason.url()];
-                if let Run::Failed(err) = run(&write_script(b), &args) {
-                    let status = classify(&err);
-                    if status == Status::Denied {
-                        track.statuses[i] = status;
+        let front_pid = *front.get_or_insert_with(|| driver.front());
+        for (pid, read) in read_one(b, i, now, track, driver) {
+            // A process with no windows (a headless one) or that could not
+            // be read has nothing more to do.
+            let Ok(tabs) = read else { continue };
+            for (n, (wid, url)) in tabs.into_iter().enumerate() {
+                let mut reason = verdict(config, focus_on, now, &allow.usage, day, &url);
+                let counts = front_pid == Some(pid) && n == 0;
+                if reason.is_none() && counts && count(config, day, &url, elapsed, allow, &mut out) {
+                    reason = verdict(config, focus_on, now, &allow.usage, day, &url);
+                }
+                if let Some(reason) = reason {
+                    // To the process the window was read from. One that has
+                    // ended since is skipped: nothing is launched.
+                    if driver.write(b, pid, wid, &url, &reason.url()) == Err(Status::Denied) {
+                        track.statuses[i] = Status::Denied;
                         track.retry_at[i] = now + RETRY_MS;
                     }
                 }
@@ -829,11 +771,11 @@ pub fn pass(
 }
 
 /// `blocker_check`: one read of every installed browser now, no writes.
-pub fn check(now: u64, installed: [bool; 4], track: &mut Track, run: &mut ScriptRun) {
+pub fn check(now: u64, installed: [bool; 4], track: &mut Track, driver: &mut dyn Driver) {
     refresh_installed(installed, track);
     for (i, b) in BROWSERS.iter().enumerate() {
         if installed[i] {
-            read_one(b, i, now, track, run);
+            read_one(b, i, now, track, driver);
         }
     }
 }
@@ -902,12 +844,6 @@ fn now_ms() -> u64 {
 fn installed_now() -> [bool; 4] {
     let folders = app_folders();
     BROWSERS.map(|b| installed(&folders, b.app_file))
-}
-
-fn osascript(script: &str, args: &[String]) -> Run {
-    let mut argv: Vec<&str> = vec!["-e", script];
-    argv.extend(args.iter().map(String::as_str));
-    run_with_timeout(OSASCRIPT, &argv, TIMEOUT)
 }
 
 impl Blocker {
@@ -982,7 +918,7 @@ pub fn spawn_loop(app: AppHandle) -> std::io::Result<()> {
                 };
                 let warning_before = allow.warning.clone();
                 let now = now_ms();
-                let out = pass(&config, focus_on, now, installed_now(), &mut track, &mut allow, &mut osascript);
+                let out = pass(&config, focus_on, now, installed_now(), &mut track, &mut allow, &mut AppleEvents);
                 let saved = out.save.then(|| allow.usage.clone());
                 let json = {
                     let mut g = blocker.lock();
@@ -1092,7 +1028,7 @@ pub fn blocker_dismiss_warning(app: AppHandle) -> Response {
     Response::new(json)
 }
 
-/// One read of every installed, running browser now — so the Automation
+/// One read of every installed, running browser process now — so the Automation
 /// prompt can be met on purpose — then the state JSON. Off the main thread.
 #[tauri::command]
 pub async fn blocker_check(app: AppHandle) -> Result<Response, String> {
@@ -1100,7 +1036,7 @@ pub async fn blocker_check(app: AppHandle) -> Result<Response, String> {
         let blocker = app.state::<Blocker>();
         let mut track = blocker.lock().track;
         let now = now_ms();
-        check(now, installed_now(), &mut track, &mut osascript);
+        check(now, installed_now(), &mut track, &mut AppleEvents);
         let json = {
             let mut g = blocker.lock();
             g.track = track;
@@ -1157,7 +1093,7 @@ mod tests {
         now: u64,
         installed: [bool; 4],
         track: &mut Track,
-        run: &mut ScriptRun,
+        run: &mut dyn Driver,
     ) -> Option<Duration> {
         super::pass(config, focus_on, now, installed, track, &mut Allowance::default(), run).wait
     }
@@ -1341,114 +1277,10 @@ mod tests {
         assert!(!anything_active(&c, false, NOW + 2 * MIN));
     }
 
-    // ---- parse_tabs ----
-
-    #[test]
-    fn parse_tabs_reads_one_line_per_window() {
-        let out = "12\u{1f}https://x.com/a b\n\n7\u{1f}https://y.com/\nno separator\nok\n";
-        assert_eq!(
-            parse_tabs(out),
-            vec![(12, "https://x.com/a b".to_string()), (7, "https://y.com/".to_string())]
-        );
-    }
-
-    // ---- scripts ----
-
-    #[test]
-    fn read_script_golden_chrome() {
-        assert_eq!(
-            read_script(&BROWSERS[0]),
-            "if application id \"com.google.Chrome\" is running then\n\
-set sep to character id 31\n\
-if frontmost of application id \"com.google.Chrome\" then\n\
-set out to \"front\" & linefeed\n\
-else\n\
-set out to \"back\" & linefeed\n\
-end if\n\
-tell application id \"com.google.Chrome\"\n\
-repeat with w in windows\n\
-try\n\
-set out to out & ((id of w) as text) & sep & (URL of active tab of w) & linefeed\n\
-on error\n\
-set out to out & \"0\" & sep & linefeed\n\
-end try\n\
-end repeat\n\
-end tell\n\
-return out & \"ok\"\n\
-end if"
-        );
-    }
-
-    #[test]
-    fn read_script_golden_safari() {
-        let s = read_script(&BROWSERS[1]);
-        assert!(s.starts_with("if application id \"com.apple.Safari\" is running then\n"));
-        assert!(s.contains("tell application id \"com.apple.Safari\"\n"));
-        assert!(s.contains("(URL of current tab of w)"));
-        assert!(!s.contains("active tab"));
-    }
-
-    // Chunk 99 gate: by name, `application "Microsoft Edge"` resolved to
-    // Microsoft Teams' WebView helper on a Mac with Teams. By bundle id, never.
-    #[test]
-    fn read_script_golden_edge() {
-        let s = read_script(&BROWSERS[3]);
-        assert!(s.starts_with("if application id \"com.microsoft.edgemac\" is running then\n"));
-        assert!(s.contains("tell application id \"com.microsoft.edgemac\"\n"));
-        assert!(s.contains("(URL of active tab of w)"));
-        assert!(!s.contains("Microsoft Edge"));
-        let w = write_script(&BROWSERS[3]);
-        assert!(w.contains("if application id \"com.microsoft.edgemac\" is running then\n"));
-        assert!(w.contains("tell application id \"com.microsoft.edgemac\"\n"));
-        assert!(!w.contains("Microsoft Edge"));
-    }
-
     #[test]
     fn browsers_carry_their_bundle_ids() {
         let ids: Vec<&str> = BROWSERS.iter().map(|b| b.bundle_id).collect();
         assert_eq!(ids, ["com.google.Chrome", "com.apple.Safari", "com.brave.Browser", "com.microsoft.edgemac"]);
-        // The name is for display only: no script holds it.
-        for b in &BROWSERS {
-            assert!(!read_script(b).contains(&format!("\"{}\"", b.name)));
-            assert!(!write_script(b).contains(&format!("\"{}\"", b.name)));
-        }
-    }
-
-    #[test]
-    fn write_script_golden_chrome_and_safari() {
-        assert_eq!(
-            write_script(&BROWSERS[0]),
-            "on run argv\n\
-set wid to (item 1 of argv) as integer\n\
-set seen to item 2 of argv\n\
-set target to item 3 of argv\n\
-if application id \"com.google.Chrome\" is running then\n\
-tell application id \"com.google.Chrome\"\n\
-set w to window id wid\n\
-considering case\n\
-if (URL of active tab of w) is equal to seen then\n\
-set URL of active tab of w to target\n\
-end if\n\
-end considering\n\
-end tell\n\
-end if\n\
-end run"
-        );
-        let safari = write_script(&BROWSERS[1]);
-        assert!(safari.contains("tell application id \"com.apple.Safari\"\n"));
-        assert!(safari.contains("if (URL of current tab of w) is equal to seen then\n"));
-        assert!(safari.contains("set URL of current tab of w to target\n"));
-    }
-
-    #[test]
-    fn no_script_holds_a_url_or_a_domain() {
-        for b in &BROWSERS {
-            for s in [read_script(b), write_script(b)] {
-                assert!(!s.contains("://"), "{s}");
-                assert!(!s.contains("github"), "{s}");
-                assert!(!s.contains(".com"), "{s}");
-            }
-        }
     }
 
     // ---- installed ----
@@ -1605,12 +1437,119 @@ end run"
 
     // ---- the pass (injected runner and clock) ----
 
+    use crate::sound::Run;
+
+    /// `(call, arguments)`: `read <bundle id>` with none, `write <bundle id>`
+    /// with the pid, window id, URL read and block URL.
     type Calls = Vec<(String, Vec<String>)>;
 
-    fn runner<'a>(calls: &'a mut Calls, reply: impl Fn(&str) -> Run + 'a) -> impl FnMut(&str, &[String]) -> Run + 'a {
-        move |script, args| {
-            calls.push((script.to_string(), args.to_vec()));
-            reply(script)
+    const SEP: char = '\u{1f}';
+
+    /// The fake's read text: an optional `front` / `back` first line, then
+    /// `<window id>` SEP `<url>` per window (the old script's output, kept
+    /// so the chunk-99 and chunk-100 tests read as they did).
+    fn parse_tabs(out: &str) -> Vec<(i64, String)> {
+        out.lines()
+            .filter_map(|line| {
+                let (id, url) = line.trim_end_matches('\r').split_once(SEP)?;
+                Some((id.trim().parse().ok()?, url.to_string()))
+            })
+            .collect()
+    }
+
+    fn parse_front(out: &str) -> bool {
+        out.lines().next().map(|l| l.trim_end_matches('\r')) == Some("front")
+    }
+
+    /// A failure's text → its status, by the `(-NNNN)` code in it.
+    fn failed(err: &str) -> Status {
+        err.split("(-")
+            .nth(1)
+            .and_then(|r| r.split(')').next())
+            .and_then(|c| c.parse::<i64>().ok())
+            .map_or(Status::Error, |c| status_of(-c))
+    }
+
+    fn answer(r: Run) -> Result<(), Status> {
+        match r {
+            Run::Ok(_) => Ok(()),
+            Run::Failed(e) => Err(failed(&e)),
+            Run::Timeout => Err(Status::Timeout),
+        }
+    }
+
+    /// The injected browsers: each read answers per process with the text
+    /// above, each write per pid.
+    struct Fake<'a> {
+        calls: &'a mut Calls,
+        procs: Box<dyn Fn(&Browser) -> Vec<(i32, Run)> + 'a>,
+        write: Box<dyn Fn(i32) -> Run + 'a>,
+        front: Option<i32>,
+    }
+
+    impl Driver for Fake<'_> {
+        fn front(&mut self) -> Option<i32> {
+            self.front
+        }
+
+        fn read(&mut self, b: &Browser) -> Vec<Proc> {
+            self.calls.push((format!("read {}", b.bundle_id), Vec::new()));
+            (self.procs)(b)
+                .into_iter()
+                .map(|(pid, r)| match r {
+                    Run::Ok(out) => (pid, Ok(parse_tabs(&out))),
+                    other => (pid, answer(other).map(|_| Vec::new())),
+                })
+                .collect()
+        }
+
+        fn write(&mut self, b: &Browser, pid: i32, wid: i64, seen: &str, target: &str) -> Result<(), Status> {
+            let args = vec![pid.to_string(), wid.to_string(), seen.to_string(), target.to_string()];
+            self.calls.push((format!("write {}", b.bundle_id), args));
+            answer((self.write)(pid))
+        }
+    }
+
+    /// The browser's pid in `runner`: its place in the table, from 1.
+    fn pid_of(b: &Browser) -> i32 {
+        BROWSERS.iter().position(|x| x == b).unwrap() as i32 + 1
+    }
+
+    /// One process per browser, as before P8b: `reply("read")` is what each
+    /// read gives (empty: none running), `reply("write")` each write; `front`
+    /// in the read makes Chrome's process the frontmost app.
+    fn runner<'a>(calls: &'a mut Calls, reply: impl Fn(&str) -> Run + Clone + 'a) -> Fake<'a> {
+        let front = matches!(reply("read"), Run::Ok(out) if parse_front(&out)).then_some(1);
+        let read = reply.clone();
+        Fake {
+            calls,
+            procs: Box::new(move |b| match read("read") {
+                Run::Ok(out) if out.trim().is_empty() => Vec::new(),
+                other => vec![(pid_of(b), other)],
+            }),
+            write: Box::new(move |_| reply("write")),
+            front,
+        }
+    }
+
+    /// Several processes of Chrome: `(pid, read text)`; every write answers
+    /// `write(pid)`.
+    fn chrome_procs<'a>(
+        calls: &'a mut Calls,
+        procs: Vec<(i32, &'a str)>,
+        front: Option<i32>,
+        write: impl Fn(i32) -> Run + 'a,
+    ) -> Fake<'a> {
+        Fake {
+            calls,
+            procs: Box::new(move |b| {
+                if b.bundle_id != "com.google.Chrome" {
+                    return Vec::new();
+                }
+                procs.iter().map(|&(pid, out)| (pid, Run::Ok(out.to_string()))).collect()
+            }),
+            write: Box::new(write),
+            front,
         }
     }
 
@@ -1644,8 +1583,8 @@ end run"
         let wait = pass(&c, true, NOW, CHROME_SAFARI, &mut track, &mut runner(&mut calls, |_| Run::Ok("ok\n".into())));
         assert_eq!(wait, Some(ACTIVE_WAIT));
         assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0].0, read_script(&BROWSERS[0]));
-        assert_eq!(calls[1].0, read_script(&BROWSERS[1]));
+        assert_eq!(calls[0].0, "read com.google.Chrome");
+        assert_eq!(calls[1].0, "read com.apple.Safari");
         assert!(calls.iter().all(|(_, a)| a.is_empty()));
         assert_eq!(track.statuses, [Status::Ok, Status::Ok, Status::NotInstalled, Status::NotInstalled]);
     }
@@ -1657,13 +1596,14 @@ end run"
         let c = cfg(vec![group(&["x.com"], true, &[])]);
         let out = "1\u{1f}https://y.com/\n2\u{1f}https://mobile.x.com/feed\n3\u{1f}https://notx.com/\nok\n".to_string();
         pass(&c, true, NOW, CHROME_ONLY, &mut track, &mut runner(&mut calls, move |s| {
-            if s.starts_with("on run") { Run::Ok(String::new()) } else { Run::Ok(out.clone()) }
+            if s == "write" { Run::Ok(String::new()) } else { Run::Ok(out.clone()) }
         }));
         assert_eq!(calls.len(), 2);
-        assert_eq!(calls[1].0, write_script(&BROWSERS[0]));
+        assert_eq!(calls[1].0, "write com.google.Chrome");
         assert_eq!(
             calls[1].1,
             vec![
+                "1".to_string(),
                 "2".to_string(),
                 "https://mobile.x.com/feed".to_string(),
                 format!("{BLOCKED_PAGE}#focus"),
@@ -1677,9 +1617,9 @@ end run"
         let mut track = Track::default();
         let c = cfg(vec![group(&["x.com"], false, &[(NOW - MIN, NOW + MIN)])]);
         pass(&c, false, NOW, CHROME_ONLY, &mut track, &mut runner(&mut calls, |s| {
-            if s.starts_with("on run") { Run::Ok(String::new()) } else { Run::Ok("9\u{1f}https://x.com/\nok".into()) }
+            if s == "write" { Run::Ok(String::new()) } else { Run::Ok("9\u{1f}https://x.com/\nok".into()) }
         }));
-        assert_eq!(calls[1].1[2], format!("{BLOCKED_PAGE}#schedule"));
+        assert_eq!(calls[1].1[3], format!("{BLOCKED_PAGE}#schedule"));
     }
 
     #[test]
@@ -1745,10 +1685,13 @@ end run"
     }
 
     #[test]
-    fn classify_maps_the_two_codes() {
-        assert_eq!(classify("... (-1743)"), Status::Denied);
-        assert_eq!(classify("... (-600)"), Status::NotRunning);
-        assert_eq!(classify("syntax error"), Status::Error);
+    fn status_of_maps_the_codes() {
+        assert_eq!(status_of(-1743), Status::Denied);
+        assert_eq!(status_of(-1744), Status::Denied);
+        assert_eq!(status_of(-600), Status::NotRunning);
+        assert_eq!(status_of(-609), Status::NotRunning);
+        assert_eq!(status_of(-1712), Status::Timeout);
+        assert_eq!(status_of(-1728), Status::Error);
     }
 
     #[test]
@@ -1758,7 +1701,7 @@ end run"
         track.retry_at[0] = NOW + RETRY_MS;
         check(NOW, CHROME_SAFARI, &mut track, &mut runner(&mut calls, |_| Run::Ok("1\u{1f}https://x.com/\nok".into())));
         assert_eq!(calls.len(), 2);
-        assert!(calls.iter().all(|(s, _)| !s.starts_with("on run")));
+        assert!(calls.iter().all(|(s, _)| !s.starts_with("write")));
         assert_eq!(track.statuses[0], Status::Ok);
         assert_eq!(track.retry_at[0], 0);
     }
@@ -1798,82 +1741,12 @@ end run"
     fn step(c: &Config, focus: bool, now: u64, track: &mut Track, allow: &mut Allowance, calls: &mut Calls, read: &str) -> Outcome {
         let read = read.to_string();
         super::pass(c, focus, now, CHROME_ONLY, track, allow, &mut runner(calls, move |s| {
-            if s.starts_with("on run") { Run::Ok(String::new()) } else { Run::Ok(read.clone()) }
+            if s == "write" { Run::Ok(String::new()) } else { Run::Ok(read.clone()) }
         }))
     }
 
     fn writes(calls: &Calls) -> Vec<&(String, Vec<String>)> {
-        calls.iter().filter(|(s, _)| s.starts_with("on run")).collect()
-    }
-
-    // ---- parse_front / parse_tabs ----
-
-    #[test]
-    fn parse_front_reads_the_first_line() {
-        assert!(parse_front("front\n1\u{1f}https://x.com/\nok"));
-        assert!(parse_front("front\r\nok"));
-        assert!(!parse_front("back\n1\u{1f}https://x.com/\nok"));
-        // Missing: an old-style answer, or nothing at all.
-        assert!(!parse_front("1\u{1f}https://x.com/\nok"));
-        assert!(!parse_front("ok"));
-        assert!(!parse_front(""));
-    }
-
-    #[test]
-    fn parse_tabs_skips_the_front_line() {
-        for first in ["front", "back"] {
-            let out = format!("{first}\n12\u{1f}https://x.com/\n7\u{1f}https://y.com/\nok\n");
-            assert_eq!(
-                parse_tabs(&out),
-                vec![(12, "https://x.com/".to_string()), (7, "https://y.com/".to_string())]
-            );
-        }
-        // A window that could not be read keeps its place, with no URL.
-        assert_eq!(
-            parse_tabs("front\n0\u{1f}\n7\u{1f}https://y.com/\nok"),
-            vec![(0, String::new()), (7, "https://y.com/".to_string())]
-        );
-    }
-
-    // ---- the read script ----
-
-    #[test]
-    fn read_script_reads_frontmost_outside_the_tell() {
-        for b in &BROWSERS {
-            let s = read_script(b);
-            let front = s.find(&format!("if frontmost of application id \"{}\" then\n", b.bundle_id)).unwrap();
-            let tell = s.find(&format!("tell application id \"{}\"\n", b.bundle_id)).unwrap();
-            assert!(front < tell, "{s}");
-            // Nowhere inside the tell block.
-            let end = s.find("end tell").unwrap();
-            assert!(!s[tell..end].contains("frontmost"));
-            assert_eq!(s.matches("frontmost").count(), 1);
-        }
-    }
-
-    #[test]
-    fn read_script_golden_safari_whole() {
-        assert_eq!(
-            read_script(&BROWSERS[1]),
-            "if application id \"com.apple.Safari\" is running then\n\
-set sep to character id 31\n\
-if frontmost of application id \"com.apple.Safari\" then\n\
-set out to \"front\" & linefeed\n\
-else\n\
-set out to \"back\" & linefeed\n\
-end if\n\
-tell application id \"com.apple.Safari\"\n\
-repeat with w in windows\n\
-try\n\
-set out to out & ((id of w) as text) & sep & (URL of current tab of w) & linefeed\n\
-on error\n\
-set out to out & \"0\" & sep & linefeed\n\
-end try\n\
-end repeat\n\
-end tell\n\
-return out & \"ok\"\n\
-end if"
-        );
+        calls.iter().filter(|(s, _)| s.starts_with("write")).collect()
     }
 
     // ---- verdict ----
@@ -1976,7 +1849,7 @@ end if"
         assert_eq!(out.wait, Some(TRACK_WAIT));
         assert_eq!(TRACK_WAIT, Duration::from_secs(5));
         assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].0, read_script(&BROWSERS[0]));
+        assert_eq!(calls[0].0, "read com.google.Chrome");
         // A focus block on top of it: back to 2 s.
         let mut g = limited("b", &["y.com"], 0);
         g.focus = true;
@@ -2070,7 +1943,7 @@ end if"
         step(&c, true, NOW + 2 * SEC, &mut track, &mut allow, &mut calls, FRONT_X);
         assert!(allow.usage.is_empty());
         assert_eq!(writes(&calls).len(), 2);
-        assert_eq!(writes(&calls)[0].1[2], format!("{BLOCKED_PAGE}#focus"));
+        assert_eq!(writes(&calls)[0].1[3], format!("{BLOCKED_PAGE}#focus"));
     }
 
     #[test]
@@ -2091,7 +1964,7 @@ end if"
         let out = step(&c, false, NOW + 10 * SEC, &mut track, &mut allow, &mut calls, FRONT_X);
         assert_eq!(
             writes(&calls)[0].1,
-            vec!["1".to_string(), "https://x.com/".to_string(), format!("{BLOCKED_PAGE}#limit")]
+            vec!["1".to_string(), "1".to_string(), "https://x.com/".to_string(), format!("{BLOCKED_PAGE}#limit")]
         );
         assert!(out.save);
         // Blocking now: the 2 s cadence, and nothing more is counted.
@@ -2435,5 +2308,118 @@ end if"
         assert_eq!(allow.usage.used_ms(DAY0, "a"), 5 * SEC);
         step(&c, false, NOW + 13 * SEC, &mut track, &mut allow, &mut calls, FRONT_X);
         assert_eq!(allow.usage.used_ms(DAY0, "a"), 10 * SEC);
+    }
+
+    // =======================================================================
+    // P8b: every process of a browser, by pid
+    // =======================================================================
+
+    const COM: &str = "1\u{1f}https://example.com/\nok\n";
+    const NO_WINDOWS: &str = "ok\n";
+
+    fn com_cfg() -> Config {
+        cfg(vec![group(&["example.com"], false, &[(NOW - MIN, NOW + MIN)])])
+    }
+
+    #[test]
+    fn a_block_goes_to_the_process_its_window_was_read_from() {
+        // A headless Chrome with no window first, the user's second.
+        let mut calls = Calls::new();
+        let mut track = Track::default();
+        pass(&com_cfg(), false, NOW, CHROME_ONLY, &mut track, &mut chrome_procs(&mut calls, vec![(500, NO_WINDOWS), (67, COM)], None, |_| Run::Ok(String::new())));
+        let w = writes(&calls);
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].1[..2], ["67".to_string(), "1".to_string()]);
+        assert_eq!(w[0].1[3], format!("{BLOCKED_PAGE}#schedule"));
+        // One read of the browser, which reads both processes.
+        assert_eq!(calls.iter().filter(|(s, _)| s.starts_with("read")).count(), 1);
+        assert_eq!(track.statuses[0], Status::Ok);
+    }
+
+    #[test]
+    fn every_process_with_a_blocked_tab_is_written() {
+        let mut calls = Calls::new();
+        let mut track = Track::default();
+        pass(&com_cfg(), false, NOW, CHROME_ONLY, &mut track, &mut chrome_procs(&mut calls, vec![(67, COM), (68, COM)], None, |_| Run::Ok(String::new())));
+        let pids: Vec<&str> = writes(&calls).iter().map(|(_, a)| a[0].as_str()).collect();
+        assert_eq!(pids, ["67", "68"]);
+    }
+
+    #[test]
+    fn a_process_that_ended_before_the_write_is_skipped() {
+        let mut calls = Calls::new();
+        let mut track = Track::default();
+        let gone = |pid: i32| {
+            if pid == 68 {
+                Run::Failed("Application isn't running. (-600)".into())
+            } else {
+                Run::Ok(String::new())
+            }
+        };
+        let wait = pass(&com_cfg(), false, NOW, CHROME_ONLY, &mut track, &mut chrome_procs(&mut calls, vec![(68, COM), (67, COM)], None, gone));
+        // One write each; the ended one is not tried again, nothing else runs.
+        assert_eq!(calls.len(), 3);
+        assert_eq!(writes(&calls).len(), 2);
+        // No error state, no back-off: the next pass reads it again.
+        assert_eq!(track.statuses[0], Status::Ok);
+        assert_eq!(track.retry_at[0], 0);
+        assert_eq!(wait, Some(ACTIVE_WAIT));
+    }
+
+    #[test]
+    fn only_the_frontmost_process_counts_for_an_allowance() {
+        // Two processes, each with a front window on a site that has an
+        // allowance; the frontmost app is the second.
+        let c = day_cfg(vec![limited("a", &["x.com"], 30), limited("b", &["y.com"], 30)]);
+        let (mut track, mut allow) = (Track::default(), Allowance::default());
+        let x = "1\u{1f}https://x.com/\nok\n";
+        let y = "2\u{1f}https://y.com/\nok\n";
+        for now in [NOW, NOW + 5 * SEC] {
+            let mut calls = Calls::new();
+            let mut fake = chrome_procs(&mut calls, vec![(67, x), (68, y)], Some(68), |_| Run::Ok(String::new()));
+            super::pass(&c, false, now, CHROME_ONLY, &mut track, &mut allow, &mut fake);
+        }
+        assert_eq!(allow.usage.used_ms(DAY0, "a"), 0);
+        assert_eq!(allow.usage.used_ms(DAY0, "b"), 5 * SEC);
+        // Another app in front: nothing counts.
+        for now in [NOW + 10 * SEC, NOW + 15 * SEC] {
+            let mut calls = Calls::new();
+            let mut fake = chrome_procs(&mut calls, vec![(67, x), (68, y)], Some(1), |_| Run::Ok(String::new()));
+            super::pass(&c, false, now, CHROME_ONLY, &mut track, &mut allow, &mut fake);
+        }
+        assert_eq!(allow.usage.used_ms(DAY0, "a"), 0);
+        assert_eq!(allow.usage.used_ms(DAY0, "b"), 5 * SEC);
+    }
+
+    #[test]
+    fn back_offs_stay_per_browser() {
+        let read = |procs: Vec<(i32, Run)>| {
+            let mut calls = Calls::new();
+            let mut track = Track::default();
+            let mut fake = Fake {
+                calls: &mut calls,
+                procs: Box::new(move |b| if b.bundle_id == "com.google.Chrome" { procs.clone() } else { Vec::new() }),
+                write: Box::new(|_| Run::Ok(String::new())),
+                front: None,
+            };
+            pass(&com_cfg(), false, NOW, CHROME_SAFARI, &mut track, &mut fake);
+            track
+        };
+        let denied = || Run::Failed("(-1743)".into());
+        // One process answered: ok, read again on the next pass, even with a
+        // stuck or refusing second one.
+        for other in [Run::Timeout, denied(), Run::Failed("(-600)".into())] {
+            let t = read(vec![(67, Run::Ok(COM.into())), (500, other)]);
+            assert_eq!((t.statuses[0], t.retry_at[0]), (Status::Ok, 0));
+        }
+        // None answered: the worst failure, and its back-off for the browser.
+        let t = read(vec![(67, Run::Timeout), (500, denied())]);
+        assert_eq!((t.statuses[0], t.retry_at[0]), (Status::Denied, NOW + RETRY_MS));
+        let t = read(vec![(67, Run::Timeout), (500, Run::Failed("(-600)".into()))]);
+        assert_eq!((t.statuses[0], t.retry_at[0]), (Status::Timeout, NOW + RETRY_MS));
+        let t = read(vec![(67, Run::Failed("(-600)".into()))]);
+        assert_eq!((t.statuses[0], t.retry_at[0]), (Status::NotRunning, NOW + NOT_RUNNING_MS));
+        // Safari, with no process, has its own.
+        assert_eq!((t.statuses[1], t.retry_at[1]), (Status::NotRunning, NOW + NOT_RUNNING_MS));
     }
 }

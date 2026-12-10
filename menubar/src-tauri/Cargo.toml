@@ -30,6 +30,10 @@ tauri-plugin-global-shortcut = "2"
 # Meditation overlays (chunk 96): the window level and collection behaviour
 # only. The version Tauri already locks; no new package.
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSResponder", "NSRunningApplication", "NSWindow", "NSWorkspace"] }
+# The blocker's Apple Events, sent to one browser process by pid (P8b). The
+# versions Tauri already locks; no new package.
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSAppleEventDescriptor", "NSArray", "NSDate", "NSError", "NSString"] }
 # The API token in the Keychain (Hupomnemata P6, D6).
 security-framework = "3"

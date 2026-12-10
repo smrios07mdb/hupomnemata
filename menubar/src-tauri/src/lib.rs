@@ -22,6 +22,7 @@
 //! Commands are named in `menubar/src/native.ts` — keep the two in step.
 
 mod allowance;
+mod appleevents;
 mod blocker;
 mod keychain;
 mod login;

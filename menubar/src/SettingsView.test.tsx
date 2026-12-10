@@ -526,6 +526,44 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
     return { b, emit: (s: BlockerState) => emit?.(s) }
   }
 
+  // P8b: a native run pressed the meditation section's same-named day
+  // buttons. Every fixed control has a name of its own.
+  it('gives every fixed control a unique name, with a group open for editing', async () => {
+    localStorage.setItem(MEDITATION_KEY, JSON.stringify({ mode: 'times', times: ['08:00', '22:30'] }))
+    const { b } = blockingBackend([aGroup(), aGroup({ id: 'g-2', name: 'News', domains: ['news.example.org'] })])
+    setup({ blocking: b })
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Social' }))
+    const controls = [
+      ...['button', 'switch', 'checkbox', 'textbox', 'spinbutton'].flatMap((role) => screen.queryAllByRole(role)),
+      ...document.querySelectorAll('input[type="time"]'),
+    ]
+    // The rows named after a group are the user's names, not fixed ones.
+    const groupNames = new Set(['Social', 'News', 'Edit Social', 'Edit News'])
+    const names = controls
+      .map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '')
+      .filter((name) => !groupNames.has(name))
+    expect(names).toContain('Block on Monday')
+    expect(names).toContain('Monday')
+    expect(names).toContain('Block from')
+    expect(names).toContain('From')
+    const twice = names.filter((name, i) => names.indexOf(name) !== i)
+    expect(twice).toEqual([])
+  })
+
+  it('counts sites in the singular for one', async () => {
+    const { b } = blockingBackend([
+      aGroup({ id: 'g-0', name: 'None', domains: [] }),
+      aGroup({ id: 'g-1', name: 'One', domains: ['x.com'] }),
+      aGroup({ id: 'g-2', name: 'Two', domains: ['x.com', 'y.com'] }),
+    ])
+    setup({ blocking: b })
+    await settle()
+    expect(screen.getByText(/^0 sites · /)).toBeInTheDocument()
+    expect(screen.getByText(/^1 site · /)).toBeInTheDocument()
+    expect(screen.getByText(/^2 sites · /)).toBeInTheDocument()
+  })
+
   it('sits between Meditation and Hotkeys', async () => {
     const { b } = blockingBackend([])
     setup({ blocking: b })
@@ -588,8 +626,8 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
       fireEvent.click(sw('Block during focus'))
       fireEvent.click(sw('Block on a schedule'))
       const days = within(screen.getByRole('group', { name: 'Schedule days' }))
-      fireEvent.click(days.getByRole('button', { name: 'Saturday' }))
-      fireEvent.click(days.getByRole('button', { name: 'Monday' }))
+      fireEvent.click(days.getByRole('button', { name: 'Block on Saturday' }))
+      fireEvent.click(days.getByRole('button', { name: 'Block on Monday' }))
       fireEvent.click(btn('Save'))
       await settle()
       expect(screen.getByRole('alert')).toHaveTextContent('Not saved. The server could not be reached.')
