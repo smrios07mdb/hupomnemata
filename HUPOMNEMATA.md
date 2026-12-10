@@ -283,6 +283,9 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 
 - **Run** `p11b12101806`.
 - **Run deviation.** docs-check needed a docs page; fork-only page added (ruling): `docs/contributing/hupomnemata-calendar-feeds.md` lists `hupo-calendar-feeds`. `docs/calendar-feeds.md` untouched.
+- **Gates.** `go test ./...` green; `docs-check` (after the page), `repo-check` 244/244, `openspec-validate` 224/224 green; `deploy-check` 1 fail (theme-kit baseline). Upstream numstat against `069907c`: `internal/calfeed/fetch.go` 1 added, 0 removed.
+- **Deployed.** `45f8e3d` (image run `48671965894`: check 15m55s, image 1m51s). Pre-deploy backup `opentodo-20261210-234205-85182aa2.tar.gz.enc`, 556,668 B (manual, succeeded in 369 ms). Release v5; health `dev+45f8e3d`; one machine.
+- **Live.** Refresh 200: enabled, `eventCount` 586 (was 592), `lastError` empty, no warnings, `lastSuccessAt` 2026-12-10 23:42:47 UTC. Events 2026-12-03…2027-01-09: A-total 72 = 75 − 3, A-cancelled 0. The drop of 6, not 17: 6 of the 17 cancelled events fall in the store window (−62…+400 days), the other 11 start before it and were never stored. The first refresh fetched the new feed (no 304), so decision 8's validator reset was not needed. iCloud connection `dbf24dcb-…` state `ok`, no error.
 - **Step 1 tally** (feed fetched 2026-12-10): 484 VEVENTs; 17 with a `Canceled:`/`Cancelled:` SUMMARY: STATUS `CONFIRMED` 17; TRANSP `TRANSPARENT` 17; `X-MICROSOFT-CDO-BUSYSTATUS` `FREE` 17; 12 carry `RECURRENCE-ID`. Others: 2 of 467 are `TRANSPARENT` (not matched: no prefix). Production before: subscription enabled, `eventCount` 592, `lastError` empty; events 2026-12-03…2027-01-09: B-total 75 from the subscription, B-cancelled 3.
 
 ## Port progress
@@ -302,6 +305,6 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 | P9 | Migration script and rehearsal | ☑ | `caa7702` (old repo) | Run `p912101220` on localhost: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201, maps identical; checks 5/5. See Decisions (P9) |
 | P10 | Production migration | ☑ | `4bcfec0`, `38f6279` (old repo) | Run `p1012101306` on production: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201; checks 5/5; pre-run archive `opentodo-20261210-180634-85182aa2.tar.gz.enc`. See Decisions (P10) |
 | P11 | Calendar cut-over | ☑ | | Run `p1112101637`: 0 `hupo-block-*` deleted (none found in 4 calendars); iCloud `Hupomnemata` created; connection state `ok`; smoke 6/6; pre-run archive `opentodo-20261210-213748-85182aa2.tar.gz.enc`; Outlook subscribed after the link was fixed: 592 events. See Decisions (P11) |
-| P11b | Hide cancelled Outlook meetings | ☐ | | |
+| P11b | Hide cancelled Outlook meetings | ☑ | `45f8e3d` | Run `p11b12101806`: B 75 total / 3 cancelled → A 72 / 0 (2026-12-03…2027-01-09); `eventCount` 592 → 586; backup `opentodo-20261210-234205-85182aa2.tar.gz.enc`. See Decisions (P11b) |
 | P12 | Configuration | ☐ | | |
 | P13 | Retire the old stack | ☐ | | |
