@@ -26,6 +26,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | 2026-12-10 | Blocked page served by the server at `/hupo/blocked.html` (no script, same-origin mark) | `web/public/hupo/` |
 | 2026-12-10 | Menu bar blocker reads and writes every process of a browser by pid (`hupo-blocker-multi-instance`): Apple Events from Rust addressed by process id, so a second Chrome no longer stops blocking; unique accessible names in Settings (Block on <day>, Block from, Block until); "1 site" | `menubar/`, `openspec/specs/hupo-menubar/`, `changelog.d/Fixed/hupo-blocker-multi-instance.md` |
 | 2026-12-10 | Blocked page shown in a browser that has the web app installed (`hupo-blocked-page-sw`): the service worker leaves `/hupo/` navigations to the server. Second upstream web edit (3 added lines in `web/src/sw.ts`) | `web/src/lib/hupo/swPaths.ts`, `web/src/sw.ts` (+3), `openspec/specs/hupo-site-block-groups/`, `changelog.d/Fixed/hupo-blocked-page-sw.md` |
+| 2026-12-10 | Cancelled Outlook meetings hidden in calendar feeds (`hupo-outlook-cancelled`): a free event titled `Canceled:`/`Cancelled:` is marked cancelled before expansion. Upstream edit: 1 added line in `Fetch` | `internal/calfeed/hupo_cancelled.go`, `internal/calfeed/fetch.go` (+1), `openspec/specs/hupo-calendar-feeds/`, `docs/contributing/hupomnemata-calendar-feeds.md`, `changelog.d/Fixed/hupo-outlook-cancelled.md` |
 
 ## Deploy
 
@@ -269,6 +270,21 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 - **K9** Meetings under 5 minutes are skipped.
 - **K-2 (2026-12-10):** connector added by Sergio (claude.ai custom connector, "Your own OAuth client"); cloud smoke `k212101521` passed; scheduled task "Krisp meetings to Hupomnemata" `trig_011gVTz2Zh2svyfAVsymKPpY`, `CRON_TZ=America/New_York 40 17 * * 1-5`.
 
+### Decisions (P11b)
+
+1. **Rule.** A calendar-feed event counts as cancelled when it is free (`TRANSP:TRANSPARENT`) and its SUMMARY, trimmed, starts case-insensitively with `Canceled:` or `Cancelled:`. A busy event with that prefix stays. Step 1's tally fits: every prefixed event is `TRANSP:TRANSPARENT` (and also `X-MICROSOFT-CDO-BUSYSTATUS:FREE`), none `STATUS:CANCELLED`.
+2. **Mark, don't drop.** The rule sets `ev.Cancelled = true` before expansion, not in `ReadCalendar`'s keep filter: dropping a cancelled override (`RECURRENCE-ID`) would bring back the series' original occurrence; a marked one is removed by `ExpandContext` as `STATUS:CANCELLED` is.
+3. **Fork-only code, minimal upstream edit.** `internal/calfeed/hupo_cancelled.go` (`hupoMarkOutlookCancelled`). `internal/calfeed/fetch.go` gains 1 line, 0 removed, after the `ReadCalendar` error switch and before `ExpandContext`: `hupoMarkOutlookCancelled(cal.Events) // fork-only (Hupomnemata P11b)`. The monthly upstream merge (D14) must keep this line; if upstream renames `cal.Events` or `Event.Free`/`Cancelled`, the build fails rather than dropping the rule silently.
+4. **Tests.** `internal/calfeed/hupo_cancelled_test.go` drives `Fetch` (httptest server + `localFetcher`, the harness of `fetch_agent_test.go`), fixtures inline: free `Canceled: X` hidden; free `Cancelled: X` and `  canceled: x` hidden; busy `Canceled: X` kept; normal free event kept; weekly series of 3 with a free `Canceled:` override of the 2nd (moved +1 h) → 1st and 3rd kept, 2nd gone at both times. Red first without the call line: the three "hidden" tests failed (the override test showed `Canceled: Weekly` at the override's time). The two "kept" tests pass with or without the call, so they were shown red by mutating the hook instead: no `Free` check → busy test failed; every free event marked → normal-free test failed.
+5. **OpenSpec.** `hupo-outlook-cancelled`, ADDED "Outlook cancelled meetings are hidden" in the new fork capability `hupo-calendar-feeds` (five scenarios), archived in the same commit.
+6. **Changelog.** `changelog.d/Fixed/hupo-outlook-cancelled.md`, one bullet.
+7. **One commit, image, backup, deploy (P8c method), then a SHA follow-up** (`**/*.md` only).
+8. **Stale cache.** A refresh after the deploy may get 304 and keep the old occurrences; then the validators are cleared once through the API (never the database). Which path was needed is recorded below.
+
+- **Run** `p11b12101806`.
+- **Run deviation.** docs-check needed a docs page; fork-only page added (ruling): `docs/contributing/hupomnemata-calendar-feeds.md` lists `hupo-calendar-feeds`. `docs/calendar-feeds.md` untouched.
+- **Step 1 tally** (feed fetched 2026-12-10): 484 VEVENTs; 17 with a `Canceled:`/`Cancelled:` SUMMARY: STATUS `CONFIRMED` 17; TRANSP `TRANSPARENT` 17; `X-MICROSOFT-CDO-BUSYSTATUS` `FREE` 17; 12 carry `RECURRENCE-ID`. Others: 2 of 467 are `TRANSPARENT` (not matched: no prefix). Production before: subscription enabled, `eventCount` 592, `lastError` empty; events 2026-12-03…2027-01-09: B-total 75 from the subscription, B-cancelled 3.
+
 ## Port progress
 
 | Chunk | Scope | Status | Commit | Notes |
@@ -286,5 +302,6 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 | P9 | Migration script and rehearsal | ☑ | `caa7702` (old repo) | Run `p912101220` on localhost: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201, maps identical; checks 5/5. See Decisions (P9) |
 | P10 | Production migration | ☑ | `4bcfec0`, `38f6279` (old repo) | Run `p1012101306` on production: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201; checks 5/5; pre-run archive `opentodo-20261210-180634-85182aa2.tar.gz.enc`. See Decisions (P10) |
 | P11 | Calendar cut-over | ☑ | | Run `p1112101637`: 0 `hupo-block-*` deleted (none found in 4 calendars); iCloud `Hupomnemata` created; connection state `ok`; smoke 6/6; pre-run archive `opentodo-20261210-213748-85182aa2.tar.gz.enc`; Outlook subscribed after the link was fixed: 592 events. See Decisions (P11) |
+| P11b | Hide cancelled Outlook meetings | ☐ | | |
 | P12 | Configuration | ☐ | | |
 | P13 | Retire the old stack | ☐ | | |

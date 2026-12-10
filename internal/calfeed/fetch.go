@@ -135,6 +135,7 @@ func (f *Fetcher) Fetch(ctx context.Context, sub *Subscription) (*Result, error)
 	case err != nil:
 		return nil, &FetchError{outbound.Reason(err)}
 	}
+	hupoMarkOutlookCancelled(cal.Events) // fork-only (Hupomnemata P11b)
 	ectx, cancel := context.WithTimeout(ctx, MaxExpandTime)
 	occ, warns := ExpandContext(ectx, cal.Events, win, MaxOccurrences)
 	cancel()

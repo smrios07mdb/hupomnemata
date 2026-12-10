@@ -1,0 +1,1 @@
+- **Cancelled Outlook meetings no longer show in subscribed calendars.** Outlook keeps them in its published calendar as free events titled "Canceled:"; calendar feeds now hide them like any cancelled event.
