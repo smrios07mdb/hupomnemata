@@ -1,0 +1,74 @@
+/*
+ * Menubar-only dark palette (chunk 91, D9).
+ *
+ * The one sanctioned dark theme in this repo: the PWA stays light-only and
+ * never loads this file. Values are the design's, ported from
+ * `hupomnemata_handoff/menubar/prototype/hupomnemata-menu-bar.html`
+ * (`.mac[data-mode="dark"]`). It applies when `<html data-mode="dark">`,
+ * which `theme.ts` sets from the footer's Theme choice (Auto follows the
+ * system's `prefers-color-scheme`; chunk 91b).
+ *
+ * `html:root` outranks the `:root` and `[data-catpalette]` blocks in
+ * `src/index.css`. The shadcn slots stay HSL triplets (that file's
+ * convention 1); each carries the design hex it was computed from.
+ */
+html:root[data-mode="light"] {
+  color-scheme: light;
+}
+
+html:root[data-mode="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #17151c;
+  --bg-alt: #2a2733;
+  --surface: #1f1c26;
+  --surface-2: #26232e;
+  --line: rgba(236, 233, 241, 0.08);
+  --line-strong: rgba(236, 233, 241, 0.16);
+
+  /* Ink scale */
+  --ink: #ece9f1;
+  --ink-2: #aaa5b5;
+  --ink-3: #8f8a9b;
+  --ink-4: #4a4655;
+
+  /* Focal accent */
+  --accent-soft: rgba(111, 211, 171, 0.12);
+  --accent-ink: #6fd3ab;
+
+  /* Categories and status */
+  --work: #3fcf96;
+  --personal: #ff7a55;
+  --work-ink: #3fcf96;
+  --personal-ink: #ff7a55;
+  --warn: #f0b24a;
+  --destructive-soft: rgba(255, 122, 85, 0.15); /* --p1-soft */
+
+  /* Menubar-only tokens */
+  --mb-track: rgba(236, 233, 241, 0.09); /* --ring-track */
+  --mb-shadow: 0 0 0 0.5px rgba(236, 233, 241, 0.16);
+
+  /* Focus header (chunk 94) */
+  --ring-a: #bef264;
+  --ring-b: #65d10e;
+  --ring-track: rgba(236, 233, 241, 0.09);
+  --ring-glow: rgba(132, 204, 22, 0.45);
+  --break: #7fa6ff;
+
+  /* Meditation (chunk 96) */
+  --calm: #b9a2ff;
+  --calm-soft: rgba(185, 162, 255, 0.14);
+
+  /* shadcn slots (HSL triplets) */
+  --background: 257 14% 10%; /* --bg         #17151c */
+  --foreground: 263 22% 93%; /* --ink        #ece9f1 */
+  --primary: 156 53% 63%; /* --accent     #6fd3ab */
+  --primary-foreground: 155 37% 10%; /* --on-accent #10231b */
+  --accent: 156 53% 63%; /* --accent     #6fd3ab */
+  --accent-foreground: 155 37% 10%; /* --on-accent #10231b */
+  --destructive: 11 100% 73%; /* --p1         #ff8c73 */
+  --ring: 156 53% 63%; /* --accent     #6fd3ab */
+  --border: 262 10% 17%; /* --line over --surface */
+  --input: 261 9% 25%; /* --line-strong over --surface */
+}

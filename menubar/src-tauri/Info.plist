@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Menu bar agent: no Dock icon, no app switcher entry, from launch (chunk 91, D7). -->
+  <key>LSUIElement</key>
+  <true/>
+  <!-- Shown in the macOS Automation prompt the first time the app controls Spotify (chunk 95, D2) or a browser (chunk 99, D16). -->
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Hupomnemata plays and pauses Spotify for your focus sessions and checks browser tabs against your blocked sites.</string>
+</dict>
+</plist>

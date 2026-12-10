@@ -1,0 +1,1 @@
+- **The Hupomnemata menu bar app now lives in this repository and talks to OpenTodo.** Sign in with the server's address and a full API token (kept in the macOS Keychain). The Today list, check-off with Undo and the scratchpad use the REST API, and the Today list matches the web app's except that habits are left out. Build it from `menubar/` (see `menubar/README.md`).

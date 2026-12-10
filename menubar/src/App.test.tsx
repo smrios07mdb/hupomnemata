@@ -1,0 +1,647 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const h = vi.hoisted(() => ({
+  session: { user: null as { id: string } | null, loading: false },
+  native: {} as Record<string, ReturnType<typeof vi.fn>>,
+  /** Every `watchPopover` listener, so a test can show the popover. */
+  popover: new Set<(shown: boolean) => void>(),
+  /** Every `watchPomodoro` listener, so a test can send a snapshot. */
+  pomodoro: new Set<() => void>(),
+  /** Every `watchBlocker` listener, so a test can send the shell's state. */
+  blocker: new Set<(s: unknown) => void>(),
+  listGroups: vi.fn(async () => [] as unknown[]),
+  clearToken: vi.fn(async () => {}),
+}))
+
+// Signed in is a token in the Keychain and a server in storage (P6, D6);
+// loading is a Keychain read that has not answered yet.
+vi.mock('./ot/keychain', () => ({
+  readToken: () =>
+    h.session.loading
+      ? new Promise<null>(() => {})
+      : Promise.resolve(
+          h.session.user
+            ? (localStorage.setItem('hup:mb:server', 'https://hupomnemata.fly.dev'), 'tok')
+            : null,
+        ),
+  saveToken: async () => {},
+  clearToken: h.clearToken,
+}))
+vi.mock('./loadToday', () => ({
+  loadToday: async () => ({
+    view: { rows: [], done: 0, total: 0, open: 0, trayTitle: '' },
+    offline: false,
+    tasks: [],
+    me: { id: 'u1', keepOpenSubtasks: true },
+    today: '2026-12-09',
+  }),
+}))
+vi.mock('./native', () => {
+  const nothing = async () => null
+  const names = [
+    'pomodoroState',
+    'pomodoroConfigure',
+    'pomodoroStart',
+    'pomodoroPause',
+    'pomodoroResume',
+    'pomodoroExtend',
+    'pomodoroSkip',
+    'pomodoroStop',
+    'registerShortcut',
+    'unregisterShortcut',
+    'showPopover',
+    'spotifyState',
+    'spotifyPlayPause',
+    'spotifyPause',
+    'spotifyNext',
+    'spotifyPrevious',
+    'spotifyPlayPreset',
+    'soundConfigure',
+    'meditationState',
+    'meditationConfigure',
+    'meditationStart',
+    'meditationSnooze',
+    'meditationSkip',
+    'meditationEnd',
+    'loginItemState',
+    'loginItemSet',
+    'blockerConfigure',
+    'blockerState',
+    'blockerCheck',
+    'blockerDismissWarning',
+  ]
+  for (const n of names) h.native[n] = vi.fn(nothing)
+  for (const n of ['setTrayTitle', 'setPopoverHeight', 'hidePopover', 'openDashboard', 'quitApp', 'openAutomationSettings']) {
+    h.native[n] = vi.fn()
+  }
+  return {
+    ...h.native,
+    popoverIsShown: async () => false,
+    watchPopover: (on: (shown: boolean) => void) => {
+      h.popover.add(on)
+      return () => h.popover.delete(on)
+    },
+    watchPomodoro: (on: () => void) => {
+      h.pomodoro.add(on)
+      return () => h.pomodoro.delete(on)
+    },
+    watchBlocker: (on: (s: unknown) => void) => {
+      h.blocker.add(on)
+      return () => h.blocker.delete(on)
+    },
+    watchMeditation: () => () => {},
+  }
+})
+
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import App from './App'
+import { createClient } from './ot/client'
+import { fakeServer } from './ot/fakeServer'
+import { midnightsFrom } from './blockSchedule'
+import { DEFAULT_POMODORO } from './pomodoroPrefs'
+
+const show = () =>
+  act(() => {
+    for (const on of h.popover) on(true)
+  })
+const hide = () =>
+  act(() => {
+    for (const on of h.popover) on(false)
+  })
+
+describe('menubar App — pomodoro wiring (chunk 94)', () => {
+  beforeEach(() => {
+    // theme.ts reads the system appearance; jsdom has no matchMedia.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.clear()
+    for (const f of Object.values(h.native)) f.mockClear()
+    h.popover.clear()
+  })
+
+  it('signed in: sends the settings, shows the focus header, registers ⌥⇧F', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    expect(await screen.findByText('Focus · 25 min')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(h.native.pomodoroConfigure).toHaveBeenCalledWith(DEFAULT_POMODORO),
+    )
+    expect(h.native.pomodoroStop).not.toHaveBeenCalled()
+    // Sound (chunk 95): the stored choice goes to the shell beside it, and
+    // the section sits under the tabs.
+    expect(h.native.soundConfigure).toHaveBeenCalledWith(
+      true,
+      'spotify:playlist:37i9dQZF1DX7EF8wVxBVhG',
+    )
+    expect(screen.getByText('Sound · Spotify on this Mac')).toBeInTheDocument()
+    expect(h.native.registerShortcut).toHaveBeenCalledWith(
+      'Alt+Shift+F',
+      expect.any(Function),
+    )
+  })
+
+  it('sign-out stops the session and hides the header', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await screen.findByText('Focus · 25 min')
+    expect(h.native.pomodoroStop).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(h.native.pomodoroStop).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Focus · 25 min')).toBeNull()
+    expect(screen.queryByText('Sound · Spotify on this Mac')).toBeNull()
+    // Sign-out sends Spotify nothing (D13): the session stop is the shell's.
+    expect(h.native.spotifyPlayPause).not.toHaveBeenCalled()
+    expect(h.native.setTrayTitle).toHaveBeenLastCalledWith('')
+  })
+
+  it('meditation: the schedule goes to the shell at sign-in and on every show', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() =>
+      expect(h.native.meditationConfigure).toHaveBeenCalledTimes(1),
+    )
+    const first = h.native.meditationConfigure.mock.calls[0][0]
+    expect(first).toMatchObject({ headsUp: 5, length: 5, pauseSpotify: true })
+    // Six a day for 14 days, less whatever of today is already past.
+    expect(first.due.length).toBeGreaterThanOrEqual(6 * 13)
+    expect(first.due.length).toBeLessThanOrEqual(6 * 14)
+    expect(first.due.every((t: number) => t > Date.now() - 1000)).toBe(true)
+    expect(first.utcOffset).toBe(-new Date().getTimezoneOffset())
+
+    show()
+    await waitFor(() =>
+      expect(h.native.meditationConfigure).toHaveBeenCalledTimes(2),
+    )
+    show()
+    await waitFor(() =>
+      expect(h.native.meditationConfigure).toHaveBeenCalledTimes(3),
+    )
+    expect(h.native.meditationEnd).not.toHaveBeenCalled()
+    expect(h.native.registerShortcut).toHaveBeenCalledWith(
+      'Alt+Shift+M',
+      expect.any(Function),
+    )
+  })
+
+  it('meditation: sign-out ends the session and clears the schedule', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(h.native.meditationConfigure).toHaveBeenCalled())
+    h.native.meditationConfigure.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(h.native.meditationEnd).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(h.native.meditationConfigure).toHaveBeenCalledTimes(1),
+    )
+    expect(h.native.meditationConfigure.mock.calls[0][0].due).toEqual([])
+    // Signed out, showing the popover sends no schedule.
+    await screen.findByLabelText('API token')
+    await act(async () => {})
+    h.native.meditationConfigure.mockClear()
+    show()
+    expect(h.native.meditationConfigure).not.toHaveBeenCalled()
+  })
+
+  it('the reminder panel sits above the focus header', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    h.native.meditationConfigure.mockResolvedValue({
+      status: 'due',
+      dueAt: Date.now(),
+      startedAt: null,
+      endsAt: null,
+      length: 5,
+      pauseSpotify: true,
+      nextDueAt: null,
+    })
+    render(<App />)
+    const panel = await screen.findByRole('region', { name: 'Meditation reminder' })
+    const focus = screen.getByRole('region', { name: 'Focus' })
+    expect(
+      panel.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    h.native.meditationConfigure.mockResolvedValue(null)
+  })
+
+  it('while the session is loading, nothing is sent', () => {
+    h.session = { user: null, loading: true }
+    render(<App />)
+    expect(h.native.meditationConfigure).not.toHaveBeenCalled()
+    expect(h.native.meditationEnd).not.toHaveBeenCalled()
+    expect(h.native.pomodoroStop).not.toHaveBeenCalled()
+    expect(h.native.pomodoroConfigure).not.toHaveBeenCalled()
+    expect(h.native.soundConfigure).not.toHaveBeenCalled()
+  })
+})
+
+describe('menubar App — Settings (chunk 97)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.clear()
+    for (const f of Object.values(h.native)) f.mockClear()
+    h.popover.clear()
+  })
+
+  const footer = () =>
+    [...document.querySelectorAll('.mb-foot button')].map((b) => b.textContent)
+  const openSettings = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    return screen.getByRole('region', { name: 'Settings' })
+  }
+
+  it('signed in: the footer is Open Hupomnemata · Settings · Sign out · Quit', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await screen.findByText('Focus · 25 min')
+    expect(footer()).toEqual(['Open Hupomnemata', 'Settings', 'Sign out', 'Quit'])
+  })
+
+  it('signed out: no Settings, Theme stays in the footer', () => {
+    h.session = { user: null, loading: false }
+    render(<App />)
+    expect(footer()).toEqual(['Open Hupomnemata', 'Theme: Auto', 'Quit'])
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
+  })
+
+  it('Settings replaces the focus header, tabs and Sound; the reminder stays', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    h.native.meditationConfigure.mockResolvedValue({
+      status: 'due',
+      dueAt: Date.now(),
+      startedAt: null,
+      endsAt: null,
+      length: 5,
+      pauseSpotify: true,
+      nextDueAt: null,
+    })
+    render(<App />)
+    await screen.findByRole('region', { name: 'Meditation reminder' })
+    await openSettings()
+    expect(screen.getByRole('region', { name: 'Meditation reminder' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Focus' })).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByText('Sound · Spotify on this Mac')).toBeNull()
+    for (const name of ['Focus', 'Sound', 'Meditation', 'Hotkeys', 'General']) {
+      expect(screen.getByRole('group', { name })).toBeInTheDocument()
+    }
+    h.native.meditationConfigure.mockResolvedValue(null)
+  })
+
+  it('Done closes it', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await openSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+    expect(screen.getByText('Focus · 25 min')).toBeInTheDocument()
+  })
+
+  it('Esc closes it and does not hide the popover', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await openSettings()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+    expect(h.native.hidePopover).not.toHaveBeenCalled()
+    // Closed, Esc hides the popover as before.
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(h.native.hidePopover).toHaveBeenCalledTimes(1)
+  })
+
+  it('the popover hiding closes it', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await openSettings()
+    hide()
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+  })
+
+  it('⌥H closes it and forces Scratchpad', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await screen.findByText('Focus · 25 min')
+    await waitFor(() =>
+      expect(h.native.registerShortcut).toHaveBeenCalledWith('Alt+H', expect.any(Function)),
+    )
+    const press = h.native.registerShortcut.mock.calls.find((c) => c[0] === 'Alt+H')![1]
+    await openSettings()
+    await act(async () => {
+      press()
+    })
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull(),
+    )
+    expect(screen.getByRole('tab', { name: /Scratchpad/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('Sound rereads its prefs after Settings closes', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await screen.findByText('Focus · 25 min')
+    expect(screen.getByRole('button', { name: 'Binaural' })).toBeInTheDocument()
+    await openSettings()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Binaural name' }), {
+      target: { value: 'Mine' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getByRole('button', { name: 'Mine' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Binaural' })).toBeNull()
+  })
+
+  it('Theme moved into Settings › General', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await openSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
+    expect(localStorage.getItem('hupo.menubar.theme')).toBe('dark')
+    expect(document.documentElement.dataset.mode).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Auto' }))
+    expect(localStorage.getItem('hupo.menubar.theme')).toBeNull()
+  })
+
+  it('sign-in configures Sound with his own playlist when set', async () => {
+    const MINE = 'spotify:playlist:37i9dQZF1DWZeKCadgRdKQ'
+    localStorage.setItem(
+      'hup:mb:sound',
+      JSON.stringify({ auto: true, preset: 'binaural', playlists: { binaural: { label: 'Mine', uri: MINE } } }),
+    )
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(h.native.soundConfigure).toHaveBeenCalledWith(true, MINE))
+  })
+})
+
+describe('menubar App — Quit and Sign out (Hupomnemata P6)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.clear()
+    for (const f of Object.values(h.native)) f.mockClear()
+    h.popover.clear()
+    h.clearToken.mockClear()
+  })
+
+  async function signedIn() {
+    h.session = { user: { id: 'u1' }, loading: false }
+    const view = render(<App />)
+    await screen.findByText('Focus · 25 min')
+    return view
+  }
+
+  const lastCall = (f: ReturnType<typeof vi.fn>) => {
+    const order = f.mock.invocationCallOrder
+    return order[order.length - 1]
+  }
+
+  it('Quit stops the focus and ends the breathing first, then quits', async () => {
+    await signedIn()
+    fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+    await waitFor(() => expect(h.native.quitApp).toHaveBeenCalledTimes(1))
+    expect(lastCall(h.native.pomodoroStop)).toBeLessThan(lastCall(h.native.quitApp))
+    expect(lastCall(h.native.meditationEnd)).toBeLessThan(lastCall(h.native.quitApp))
+  })
+
+  it('Sign out stops the focus, forgets the token and shows sign-in', async () => {
+    await signedIn()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(h.clearToken).toHaveBeenCalledTimes(1))
+    expect(h.native.pomodoroStop).toHaveBeenCalled()
+    expect(h.native.meditationEnd).toHaveBeenCalled()
+    expect(await screen.findByLabelText('API token')).toBeInTheDocument()
+  })
+
+  it('a 401 anywhere goes back to sign-in with Token no longer valid', async () => {
+    await signedIn()
+    const { fetchImpl } = fakeServer(() => ({
+      status: 401,
+      body: { error: { code: 'unauthorized', message: 'x' } },
+    }))
+    await act(async () => {
+      await createClient('https://hupomnemata.fly.dev', 'tok', fetchImpl).get('/api/v1/me').catch(() => {})
+    })
+    expect(await screen.findByText('Token no longer valid')).toBeInTheDocument()
+    expect(h.clearToken).toHaveBeenCalled()
+  })
+
+  it('signed out: Quit quits at once', async () => {
+    h.session = { user: null, loading: false }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quit' }))
+    await waitFor(() => expect(h.native.quitApp).toHaveBeenCalledTimes(1))
+  })
+
+  it('nothing in the popover deletes a ledger row (D9)', () => {
+    const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
+    expect(app).not.toMatch(/sessions(Ack|Clear)|sessions_(ack|clear)/)
+  })
+})
+
+describe('menubar App — site blocking (chunk 99, D20)', () => {
+  const DISABLED = {
+    enabled: false,
+    ids: [],
+    names: [],
+    domains: [],
+    focus: [],
+    starts: [],
+    ends: [],
+    limits: [],
+    midnights: midnightsFrom(new Date()),
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.clear()
+    for (const f of Object.values(h.native)) f.mockClear()
+    h.popover.clear()
+    h.pomodoro.clear()
+  })
+
+  const configured = () =>
+    h.native.blockerConfigure.mock.calls.filter(
+      (c) => (c[0] as { enabled: boolean }).enabled,
+    ).length
+
+  it('sign-in sends the rules: none until block groups reach the server (P8)', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() =>
+      expect(h.native.blockerConfigure).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true, ids: [], domains: [] }),
+      ),
+    )
+  })
+
+  it('each show and each pomodoro event sends them again', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(configured()).toBeGreaterThan(0))
+    await act(async () => {})
+    const before = configured()
+    // A show is also a refresher tick, so it may send twice.
+    show()
+    await waitFor(() => expect(configured()).toBeGreaterThan(before))
+    await act(async () => {})
+    const afterShow = configured()
+    await act(async () => {
+      for (const on of h.pomodoro) on()
+    })
+    await waitFor(() => expect(configured()).toBe(afterShow + 1))
+  })
+
+  it('signed out sends the disabled configuration', async () => {
+    h.session = { user: null, loading: false }
+    render(<App />)
+    await waitFor(() =>
+      expect(h.native.blockerConfigure).toHaveBeenCalledWith(DISABLED),
+    )
+  })
+
+  it('Sign out lifts every block', async () => {
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(configured()).toBeGreaterThan(0))
+    h.native.blockerConfigure.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() =>
+      expect(h.native.blockerConfigure).toHaveBeenCalledWith(DISABLED),
+    )
+  })
+})
+
+describe('menubar App — the allowance warning (chunk 100, D16)', () => {
+  const DUE = {
+    status: 'due',
+    dueAt: Date.now(),
+    startedAt: null,
+    endsAt: null,
+    length: 5,
+    pauseSpotify: true,
+    nextDueAt: null,
+  }
+  const stateWith = (warning: unknown) => ({
+    enabled: true,
+    active: false,
+    browsers: [],
+    usage: [{ id: 'g1', usedMinutes: 25, limitMinutes: 30 }],
+    warning,
+  })
+  const WARNING = { id: 'g1', name: 'Social', minutesLeft: 5 }
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.clear()
+    for (const f of Object.values(h.native)) f.mockClear()
+    h.popover.clear()
+    h.pomodoro.clear()
+    h.blocker.clear()
+    h.listGroups.mockReset()
+    h.listGroups.mockResolvedValue([])
+    h.session = { user: { id: 'u1' }, loading: false }
+  })
+  afterEach(() => {
+    h.native.meditationConfigure.mockResolvedValue(null)
+    h.native.blockerState.mockResolvedValue(null)
+  })
+
+  const follows = (a: HTMLElement, b: HTMLElement) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const panel = () => screen.queryByRole('region', { name: 'Allowance warning' })
+
+  it('no panel without a warning', async () => {
+    h.native.blockerState.mockResolvedValue(stateWith(null))
+    render(<App />)
+    await screen.findByRole('region', { name: 'Focus' })
+    await act(async () => {})
+    expect(panel()).toBeNull()
+  })
+
+  it('sits under the meditation panel and above the focus header, on both tabs', async () => {
+    h.native.meditationConfigure.mockResolvedValue(DUE)
+    h.native.blockerState.mockResolvedValue(stateWith(WARNING))
+    render(<App />)
+    const warn = await screen.findByRole('region', { name: 'Allowance warning' })
+    expect(warn).toHaveTextContent('5 minutes left for Social today')
+    const med = await screen.findByRole('region', { name: 'Meditation reminder' })
+    const focus = screen.getByRole('region', { name: 'Focus' })
+    expect(follows(med, warn)).toBe(true)
+    expect(follows(warn, focus)).toBe(true)
+    // The other tab: still there, in the same place.
+    fireEvent.click(screen.getByRole('tab', { name: /Scratchpad/ }))
+    expect(screen.getByRole('tab', { name: /Scratchpad/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(follows(med, panel()!)).toBe(true)
+    expect(follows(panel()!, screen.getByRole('region', { name: 'Focus' }))).toBe(true)
+  })
+
+  it('stays in Settings, under the meditation panel', async () => {
+    h.native.meditationConfigure.mockResolvedValue(DUE)
+    h.native.blockerState.mockResolvedValue(stateWith(WARNING))
+    render(<App />)
+    await screen.findByRole('region', { name: 'Allowance warning' })
+    const med = await screen.findByRole('region', { name: 'Meditation reminder' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    const settings = screen.getByRole('region', { name: 'Settings' })
+    expect(follows(med, panel()!)).toBe(true)
+    expect(follows(panel()!, settings)).toBe(true)
+  })
+
+  it('arrives with the shell\'s `blocker` event and goes when it clears', async () => {
+    render(<App />)
+    await screen.findByRole('region', { name: 'Focus' })
+    await waitFor(() => expect(h.blocker.size).toBeGreaterThan(0))
+    expect(panel()).toBeNull()
+    act(() => {
+      for (const on of h.blocker) on(stateWith(WARNING))
+    })
+    expect(panel()).toHaveTextContent('5 minutes left for Social today')
+    act(() => {
+      for (const on of h.blocker) on(stateWith(null))
+    })
+    expect(panel()).toBeNull()
+  })
+
+  it('OK dismisses it in the shell', async () => {
+    h.native.blockerState.mockResolvedValue(stateWith(WARNING))
+    render(<App />)
+    await screen.findByRole('region', { name: 'Allowance warning' })
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+    expect(h.native.blockerDismissWarning).toHaveBeenCalledTimes(1)
+    expect(panel()).toBeNull()
+  })
+
+  it('signed out there is no panel', async () => {
+    h.session = { user: null, loading: false }
+    h.native.blockerState.mockResolvedValue(stateWith(WARNING))
+    render(<App />)
+    await act(async () => {})
+    expect(panel()).toBeNull()
+  })
+})
