@@ -6,7 +6,7 @@ import { logicalDay, refreshViewerZone } from '../dates'
 import { groupToday, todayList, withoutArchived } from '../dayLists'
 import type { Project, Task } from '../types'
 import { readDayStart } from '../userPrefs'
-import vectors from './today.vectors.json'
+import vectors from './today.cases.json'
 
 type Case = (typeof vectors.cases)[number] & { me?: string; projects?: unknown[]; evening?: string[]; today?: string; now_local?: string; day_start?: string }
 

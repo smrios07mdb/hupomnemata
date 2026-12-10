@@ -8,7 +8,7 @@
 ## 2. OpenTodo client
 
 - [x] 2.1 `src/ot/client.ts`, `keychain.ts`, `prefs.ts`. Verify: `client.test.ts` (bearer, JSON, Idempotency-Key, 401 event, error shape).
-- [x] 2.2 `src/ot/today.ts` and the shared vector (at least 20 cases). Verify: `today.test.ts` in menubar and `web/src/lib/hupo/today.vectors.test.ts` in web, in New York, UTC and Tokyo.
+- [x] 2.2 `src/ot/today.ts` and the shared vector (at least 20 cases). Verify: `today.test.ts` in menubar and `web/src/lib/hupo/today.cases.test.ts` in web, in New York, UTC and Tokyo.
 - [x] 2.3 Sign-in, Today, check-off, scratchpad, offline cache on the client. Verify: `SignIn.test.tsx`, `checkOff.test.ts`, `ot/scratch.test.ts`, `loadToday.test.ts`, `App.test.tsx`.
 - [x] 2.4 No ledger drain. Verify: a test that nothing calls `sessions_ack` or `sessions_clear`.
 

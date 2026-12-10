@@ -31,6 +31,6 @@ None. The web app gains one fork-only test file (`web/src/lib/hupo/`) and no beh
 
 ## Impact
 
-- New: `menubar/` (web view, Tauri shell, tests, README), `web/src/lib/hupo/today.vectors.json` and its test.
+- New: `menubar/` (web view, Tauri shell, tests, README), `web/src/lib/hupo/today.cases.json` and its test.
 - No server, API, sync or data model change. The web app's bundle is unchanged (the vector test is test-only).
 - `hupo-image.yml` ignores `menubar/**`; the vector test under `web/` runs there.

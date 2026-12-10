@@ -14,8 +14,8 @@ anything else before a request. What it reads and writes:
 
 This package is self-contained. It has its own `package.json` and lockfile and
 imports nothing from `web/src` at runtime. The one shared file is the Today
-vector, `web/src/lib/hupo/today.vectors.json`. Both `src/ot/today.test.ts` here
-and `web/src/lib/hupo/today.vectors.test.ts` run it, so the two Today rules
+vector, `web/src/lib/hupo/today.cases.json`. Both `src/ot/today.test.ts` here
+and `web/src/lib/hupo/today.cases.test.ts` run it, so the two Today rules
 cannot drift apart.
 
 ## Build and test

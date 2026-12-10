@@ -7,7 +7,7 @@
  * `logicalDay`, `localDueOf` and `compareDue` (web/src/lib/dates.ts),
  * `readDayStart` (web/src/lib/userPrefs.ts) and `compareDueThenPriority`
  * (web/src/lib/ordering.ts). Nothing is imported from the web app: it pulls
- * in Dexie. `web/src/lib/hupo/today.vectors.json` is run against both this
+ * in Dexie. `web/src/lib/hupo/today.cases.json` is run against both this
  * file and the web functions, so an upstream change to the rule fails there.
  *
  * Pure: the viewer's zone and the logical today are arguments.

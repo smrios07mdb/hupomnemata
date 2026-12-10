@@ -56,7 +56,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 - Sign-in is a server URL and a pasted full API token (token `hupo-menubar`, Keychain item `hupo-menubar-token`). The app keeps it in the Keychain, service `net.mdblabs.hupomnemata.menubar`, account `api-token`, through Rust commands (`security-framework`) that answer the popover window only. A read token is refused; any 401 returns to sign-in with "Token no longer valid".
 - `menubar/` is a self-contained package (own `package.json`, lockfile, Vite, Tailwind, TS config). There are no `@/` imports, nothing is imported from `web/src` at runtime, and no upstream build file or the Makefile is edited.
-- The Today rule is ported to `menubar/src/ot/today.ts`. `web/src/lib/hupo/today.vectors.json` (27 Today cases, 7 day-start cases) runs against both the port and the web functions.
+- The Today rule is ported to `menubar/src/ot/today.ts`. `web/src/lib/hupo/today.cases.json` (27 Today cases, 7 day-start cases) runs against both the port and the web functions.
 - Habits (`habit: true`) are left out of the rows and the tray count. The web Today badge counts them.
 - Check-off is `PATCH completed_at`, with a 5 s Undo. When `keep_open_subtasks` is false, open subtasks complete with the parent and reopen on Undo. Recurring tasks get no Undo.
 - Scratchpad: parse, then create, keyed `hupo-sp-<uuid>`. Keys are saved with the draft, and a line leaves the draft only after its 201/200. Labels go as ids in `labels` (`docs/api.md:706`), not `label_ids` (the MCP shape). No project means Inbox.

@@ -1,5 +1,5 @@
 {
-  "about": "Hupomnemata P6: the Today rule as the web app computes it, run by web/src/lib/hupo/today.vectors.test.ts against views.ts, dayLists.ts and dates.ts, and by menubar/src/ot/today.test.ts against the menu bar's port. Task fields left out default to: project_id null, priority 4, position = index in the list, due null, deadline null, start null, completed_at null. today_ids is todayList's order; earlier and evening are groupToday's groups. The menu bar shows today_ids without the tasks marked habit.",
+  "about": "Hupomnemata P6: the Today rule as the web app computes it, run by web/src/lib/hupo/today.cases.test.ts against views.ts, dayLists.ts and dates.ts, and by menubar/src/ot/today.test.ts against the menu bar's port. Task fields left out default to: project_id null, priority 4, position = index in the list, due null, deadline null, start null, completed_at null. today_ids is todayList's order; earlier and evening are groupToday's groups. The menu bar shows today_ids without the tasks marked habit.",
   "day_start": [
     { "now_local": "2026-12-10T03:30", "day_start": "04:00", "today": "2026-12-09" },
     { "now_local": "2026-12-10T04:00", "day_start": "04:00", "today": "2026-12-10" },

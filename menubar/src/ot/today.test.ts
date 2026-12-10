@@ -1,9 +1,9 @@
 /*
  * The shared Today vector (Hupomnemata P6, D2) against the menu bar's port.
- * web/src/lib/hupo/today.vectors.test.ts runs the same file against the web
+ * web/src/lib/hupo/today.cases.test.ts runs the same file against the web
  * app's own functions.
  */
-import vectors from '../../../web/src/lib/hupo/today.vectors.json'
+import vectors from '../../../web/src/lib/hupo/today.cases.json'
 
 import {
   groupToday,
