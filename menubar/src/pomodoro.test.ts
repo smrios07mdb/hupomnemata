@@ -8,6 +8,7 @@ import {
   type PomodoroBackend,
   type PomodoroSnapshot,
 } from './pomodoro'
+import { prefsFromRow, PREFS_KEY } from './ot/prefs'
 import { DEFAULT_POMODORO, POMODORO_KEY } from './pomodoroPrefs'
 
 const T0 = Date.UTC(2026, 10, 10, 15, 0, 0)
@@ -72,8 +73,8 @@ describe('pomodoro view helpers', () => {
 describe('pomodoro controller', () => {
   beforeEach(() => localStorage.clear())
 
-  it('starts idle with the stored config, before the shell answers', () => {
-    localStorage.setItem(POMODORO_KEY, JSON.stringify({ focus: 50 }))
+  it('starts idle with the account’s config, before the shell answers', () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefsFromRow({ focus_work_minutes: 50 }, 1)))
     const p = createPomodoro(backend(null))
     expect(p.getState().snapshot).toEqual(
       idleSnapshot({ ...DEFAULT_POMODORO, focus: 50 }),
@@ -96,8 +97,8 @@ describe('pomodoro controller', () => {
     expect(b.watching).toBe(0)
   })
 
-  it('signed in sends the stored config; signed out stops the session', async () => {
-    localStorage.setItem(POMODORO_KEY, JSON.stringify({ focus: 1, short: 1 }))
+  it('signed in sends the account’s config; signed out stops the session', async () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefsFromRow({ focus_work_minutes: 1, focus_short_break_minutes: 1 }, 1)))
     const b = backend()
     const p = createPomodoro(b)
     await p.signedIn()
@@ -107,15 +108,32 @@ describe('pomodoro controller', () => {
     expect(b.stop).toHaveBeenCalledTimes(1)
   })
 
-  it('saveConfig stores the prefs and sends them', async () => {
+  it('saveCompact stores compact only and sends the config', async () => {
     const b = backend(null)
     const p = createPomodoro(b)
-    const next = { ...DEFAULT_POMODORO, focus: 45, compact: true }
-    await p.saveConfig(next)
-    expect(JSON.parse(localStorage.getItem(POMODORO_KEY)!)).toEqual(next)
+    const next = { ...DEFAULT_POMODORO, compact: true }
+    await p.saveCompact(true)
+    expect(JSON.parse(localStorage.getItem(POMODORO_KEY)!)).toEqual({ compact: true })
     expect(b.configure).toHaveBeenCalledWith(next)
-    // No shell (a browser): the idle row still shows the new length.
+    // No shell (a browser): the idle row still follows.
     expect(p.getState().snapshot.config).toEqual(next)
+  })
+
+  it('syncConfig sends the account’s lengths only when they changed, signed in only', async () => {
+    const b = backend(null)
+    const p = createPomodoro(b)
+    await p.syncConfig()
+    expect(b.configure).not.toHaveBeenCalled()
+    await p.signedIn()
+    expect(b.configure).toHaveBeenCalledTimes(1)
+    await p.syncConfig()
+    expect(b.configure).toHaveBeenCalledTimes(1)
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify(prefsFromRow({ focus_work_minutes: 50, focus_short_break_minutes: 10, focus_long_break_minutes: 120, focus_long_break_every: 3 }, 2)),
+    )
+    await p.syncConfig()
+    expect(b.configure).toHaveBeenLastCalledWith({ focus: 50, short: 10, long: 90, every: 3, compact: false })
   })
 
   it('commands go to the shell and its answer becomes the state', async () => {

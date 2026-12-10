@@ -12,7 +12,7 @@ import type { Meditation } from './meditation'
 import { MEDITATION_KEY, readMeditationPrefs } from './meditationPrefs'
 import type { LoginItemState } from './native'
 import type { Pomodoro } from './pomodoro'
-import { DEFAULT_POMODORO, POMODORO_KEY } from './pomodoroPrefs'
+import { prefsFromRow, PREFS_KEY } from './ot/prefs'
 import type { BlockGroup } from './lib/blockGroups'
 
 import { BLOCKER_KEY } from './blockerPrefs'
@@ -47,7 +47,8 @@ function setup({
   failKeys?: string[]
   blocking?: BlockingBackend
 } = {}) {
-  const pomodoro = { saveConfig: vi.fn(async () => {}) }
+  const pomodoro = { saveCompact: vi.fn(async () => {}) }
+  const onOpenFocusSettings = vi.fn()
   const meditation = { savePrefs: vi.fn(async () => {}) }
   const keys = keyBackend(failKeys)
   const handlers = { scratchpad: vi.fn(), focus: vi.fn(), meditate: vi.fn() }
@@ -72,9 +73,10 @@ function setup({
       onDone={onDone}
       backend={backend}
       blocking={blocking}
+      onOpenFocusSettings={onOpenFocusSettings}
     />,
   )
-  return { pomodoro, meditation, keys, handlers, hotkeys, backend, onDone, onTheme, view }
+  return { pomodoro, meditation, keys, handlers, hotkeys, backend, onDone, onTheme, view, onOpenFocusSettings }
 }
 
 const btn = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -93,9 +95,7 @@ describe('SettingsView (chunk 97)', () => {
       .filter((n) => ['Focus', 'Sound', 'Meditation', 'Hotkeys', 'General'].includes(n!))
     expect(groups).toEqual(['Focus', 'Sound', 'Meditation', 'Hotkeys', 'General'])
     expect(btn('Done')).toBeInTheDocument()
-    expect(
-      screen.getByText('New lengths apply from the next phase. Compact changes the menu bar at once.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Set in Hupomnemata › Settings › Focus')).toBeInTheDocument()
     expect(
       screen.getByText('Sessions never start on their own. You press Start.'),
     ).toBeInTheDocument()
@@ -115,49 +115,41 @@ describe('SettingsView (chunk 97)', () => {
     expect(ev.defaultPrevented).toBe(true)
   })
 
-  // ---- Focus (D4) ----
+  // ---- Focus (D4; read-only since Hupomnemata P7) ----
 
-  it('a step saves through saveConfig with the new value', () => {
-    const { pomodoro } = setup()
-    expect(screen.getByLabelText('Focus', { selector: '.mb-val' })).toHaveTextContent('25 min')
-    fireEvent.click(btn('More focus'))
-    expect(pomodoro.saveConfig).toHaveBeenLastCalledWith({ ...DEFAULT_POMODORO, focus: 26 })
-    fireEvent.click(btn('Less short break'))
-    expect(pomodoro.saveConfig).toHaveBeenLastCalledWith({
-      ...DEFAULT_POMODORO,
-      focus: 26,
-      short: 4,
-    })
-    fireEvent.click(btn('More long break after'))
-    expect(pomodoro.saveConfig).toHaveBeenLastCalledWith({
-      ...DEFAULT_POMODORO,
-      focus: 26,
-      short: 4,
-      every: 5,
-    })
-    fireEvent.click(sw('Compact menu bar timer'))
-    expect(pomodoro.saveConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ compact: true }),
+  it('shows the account’s four lengths read-only, with a way to the server', () => {
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify(
+        prefsFromRow(
+          { focus_work_minutes: 50, focus_short_break_minutes: 10, focus_long_break_minutes: 120, focus_long_break_every: 3 },
+          1,
+        ),
+      ),
     )
-    expect(sw('Compact menu bar timer')).toHaveAttribute('aria-checked', 'true')
+    const { onOpenFocusSettings } = setup()
+    const val = (label: string) => screen.getByLabelText(label, { selector: '.mb-val' })
+    expect(val('Focus')).toHaveTextContent('50 min')
+    expect(val('Short break')).toHaveTextContent('10 min')
+    // Clamped into the shell's range: the number the shell runs.
+    expect(val('Long break')).toHaveTextContent('90 min')
+    expect(val('Long break after')).toHaveTextContent('3 sessions')
+    // No steppers.
+    for (const name of [/more focus/i, /less focus/i, /more long break/i, /less short break/i]) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+    expect(screen.queryAllByRole('spinbutton')).toHaveLength(0)
+    expect(screen.getByText('Set in Hupomnemata › Settings › Focus')).toBeInTheDocument()
+    fireEvent.click(btn('Open'))
+    expect(onOpenFocusSettings).toHaveBeenCalledTimes(1)
   })
 
-  it('steppers disable at each range end', () => {
-    localStorage.setItem(
-      POMODORO_KEY,
-      JSON.stringify({ focus: 180, short: 1, long: 90, every: 1, compact: false }),
-    )
+  it('compact stays a switch on this Mac', () => {
     const { pomodoro } = setup()
-    expect(btn('More focus')).toBeDisabled()
-    expect(btn('Less focus')).toBeEnabled()
-    expect(btn('Less short break')).toBeDisabled()
-    expect(btn('More long break')).toBeDisabled()
-    expect(btn('Less long break after')).toBeDisabled()
-    expect(screen.getByLabelText('Long break after', { selector: '.mb-val' })).toHaveTextContent(
-      '1 session',
-    )
-    fireEvent.click(btn('More focus'))
-    expect(pomodoro.saveConfig).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Long break after', { selector: '.mb-val' })).toHaveTextContent('4 sessions')
+    fireEvent.click(sw('Compact menu bar timer'))
+    expect(pomodoro.saveCompact).toHaveBeenLastCalledWith(true)
+    expect(sw('Compact menu bar timer')).toHaveAttribute('aria-checked', 'true')
   })
 
   // ---- Sound (D5) ----

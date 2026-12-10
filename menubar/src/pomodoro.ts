@@ -24,6 +24,8 @@ export type PomodoroSnapshot = {
   phase: PomodoroPhase
   /** Only in focus and the breaks. */
   paused: boolean
+  /** Epoch ms the focus or break began (Hupomnemata P7); null when idle. */
+  startedAt: number | null
   /** Epoch ms; null unless a phase is running. */
   endsAt: number | null
   /** The phase's whole length, for the ring. */
@@ -40,6 +42,7 @@ export function idleSnapshot(config: PomodoroConfig): PomodoroSnapshot {
   return {
     phase: 'idle',
     paused: false,
+    startedAt: null,
     endsAt: null,
     phaseLenMs: 0,
     remainingMs: 0,
@@ -157,9 +160,21 @@ export function createPomodoro(
       signedIn = false
       return run(backend.stop())
     },
-    saveConfig(config: PomodoroConfig) {
-      savePomodoroPrefs(config)
-      return configure(config)
+    /** The compact switch; the lengths are the account's (P7). */
+    saveCompact(compact: boolean) {
+      savePomodoroPrefs({ compact })
+      return configure({ ...readPomodoroPrefs(), compact })
+    },
+    /**
+     * The account's lengths changed (a prefs read): send them to the shell,
+     * only when they differ from what it holds. Signed in only.
+     */
+    syncConfig() {
+      if (!signedIn) return Promise.resolve()
+      const next = readPomodoroPrefs()
+      const c = state.snapshot.config
+      const same = (Object.keys(next) as Array<keyof PomodoroConfig>).every((k) => next[k] === c[k])
+      return same ? Promise.resolve() : configure(next)
     },
     startFocus: (task: PomodoroTask | null) => run(backend.start(task)),
     pause: () => run(backend.pause()),

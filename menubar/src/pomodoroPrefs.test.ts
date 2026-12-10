@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { prefsFromRow, PREFS_KEY } from './ot/prefs'
 import {
   DEFAULT_POMODORO,
   POMODORO_KEY,
@@ -7,7 +8,12 @@ import {
   savePomodoroPrefs,
 } from './pomodoroPrefs'
 
-describe('pomodoro prefs', () => {
+/** What `refreshAccountPrefs` stores for a `user_prefs` row. */
+function account(row: Record<string, unknown> | null) {
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefsFromRow(row, 1)))
+}
+
+describe('pomodoro prefs (Hupomnemata P7: the account’s lengths)', () => {
   beforeEach(() => localStorage.clear())
 
   it('defaults to 25 / 5 / 15, a long break every 4, full tray text', () => {
@@ -21,49 +27,42 @@ describe('pomodoro prefs', () => {
     expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
   })
 
-  it('reads a stored override', () => {
-    const stored = { focus: 50, short: 10, long: 30, every: 2, compact: true }
-    localStorage.setItem(POMODORO_KEY, JSON.stringify(stored))
-    expect(readPomodoroPrefs()).toEqual(stored)
+  it('reads the four lengths from user_prefs', () => {
+    account({ focus_work_minutes: 50, focus_short_break_minutes: 10, focus_long_break_minutes: 30, focus_long_break_every: 2 })
+    expect(readPomodoroPrefs()).toEqual({ focus: 50, short: 10, long: 30, every: 2, compact: false })
   })
 
-  it('falls back field by field', () => {
-    localStorage.setItem(
-      POMODORO_KEY,
-      JSON.stringify({
-        focus: 181, // out of range
-        short: 10,
-        long: '30', // not a number
-        every: 2.5, // not whole
-        compact: 'yes', // not a boolean
-        extra: 1,
-      }),
-    )
-    expect(readPomodoroPrefs()).toEqual({
-      focus: 25,
-      short: 10,
-      long: 15,
-      every: 4,
-      compact: false,
-    })
-    localStorage.setItem(POMODORO_KEY, JSON.stringify({ focus: 0, every: 13 }))
+  it('clamps into the shell’s ranges: server 50/10/120/3 → 50/10/90/3', () => {
+    account({ focus_work_minutes: 50, focus_short_break_minutes: 10, focus_long_break_minutes: 120, focus_long_break_every: 3 })
+    expect(readPomodoroPrefs()).toEqual({ focus: 50, short: 10, long: 90, every: 3, compact: false })
+    account({ focus_work_minutes: 180, focus_short_break_minutes: 75, focus_long_break_minutes: 180, focus_long_break_every: 12 })
+    expect(readPomodoroPrefs()).toEqual({ focus: 180, short: 60, long: 90, every: 12, compact: false })
+  })
+
+  it('0 and missing values are the web app’s defaults: 25 / 5 / 15 / 4', () => {
+    account({ focus_work_minutes: 0, focus_short_break_minutes: 0 })
     expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
-    localStorage.setItem(POMODORO_KEY, JSON.stringify({ short: 60, long: 90 }))
-    expect(readPomodoroPrefs()).toEqual({ ...DEFAULT_POMODORO, short: 60, long: 90 })
+    account(null)
+    expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
+  })
+
+  it('ignores lengths stored on the Mac by an older build; compact stays per Mac', () => {
+    localStorage.setItem(POMODORO_KEY, JSON.stringify({ focus: 50, short: 10, compact: true }))
+    expect(readPomodoroPrefs()).toEqual({ ...DEFAULT_POMODORO, compact: true })
   })
 
   it('survives junk', () => {
     localStorage.setItem(POMODORO_KEY, '{not json')
     expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
-    localStorage.setItem(POMODORO_KEY, '[1,2]')
+    localStorage.setItem(POMODORO_KEY, JSON.stringify({ compact: 'yes' }))
     expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
-    localStorage.setItem(POMODORO_KEY, 'null')
+    localStorage.setItem(PREFS_KEY, 'null')
     expect(readPomodoroPrefs()).toEqual(DEFAULT_POMODORO)
   })
 
-  it('saves and reads back', () => {
-    const next = { ...DEFAULT_POMODORO, focus: 1, short: 1 }
-    savePomodoroPrefs(next)
-    expect(readPomodoroPrefs()).toEqual(next)
+  it('saves only compact', () => {
+    savePomodoroPrefs({ compact: true })
+    expect(JSON.parse(localStorage.getItem(POMODORO_KEY)!)).toEqual({ compact: true })
+    expect(readPomodoroPrefs()).toEqual({ ...DEFAULT_POMODORO, compact: true })
   })
 })

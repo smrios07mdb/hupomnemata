@@ -23,6 +23,10 @@ vi.mock('@tauri-apps/plugin-global-shortcut', () => ({
 }))
 
 import {
+  sessionsAck,
+  sessionsClear,
+  sessionsPending,
+  watchSessions,
   blockerCheck,
   blockerConfigure,
   blockerDismissWarning,
@@ -330,10 +334,49 @@ describe('native.ts — open at login (chunk 97, D12)', () => {
   })
 })
 
-describe('native.ts — saved sessions stay in the ledger (Hupomnemata P6, D9)', () => {
-  it('nothing in the web view acknowledges or clears a ledger row', () => {
-    const NATIVE = readFileSync(resolve(process.cwd(), 'src/native.ts'), 'utf8')
-    expect(NATIVE).not.toMatch(/sessions_(ack|clear)/)
+describe('native.ts — saved sessions (Hupomnemata P7)', () => {
+  beforeEach(() => {
+    h.invoke.mockClear()
+    h.listeners.length = 0
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+  })
+
+  it('reads, acknowledges and clears through the shell’s commands', async () => {
+    h.invoke.mockResolvedValueOnce([{ seq: 1 }])
+    expect(await sessionsPending()).toEqual([{ seq: 1 }])
+    await sessionsAck([1, 2])
+    await sessionsClear()
+    expect(h.invoke.mock.calls).toEqual([
+      ['sessions_pending'],
+      ['sessions_ack', { seqs: [1, 2] }],
+      ['sessions_clear'],
+    ])
+  })
+
+  it('follows the sessions event', async () => {
+    const on = vi.fn()
+    watchSessions(on)
+    await vi.waitFor(() => expect(h.listeners.map((l) => l.event)).toContain('sessions'))
+    h.listeners.find((l) => l.event === 'sessions')!.handler()
+    expect(on).toHaveBeenCalledTimes(1)
+  })
+
+  it('outside Tauri: an empty ledger and nothing sent', async () => {
+    vi.unstubAllGlobals()
+    expect(await sessionsPending()).toEqual([])
+    expect(await sessionsAck([1])).toEqual([])
+    await sessionsClear()
+    expect(h.invoke).not.toHaveBeenCalled()
+  })
+
+  it('rows leave only by ack after 2xx or by clear on an account change', () => {
+    // Outside native.ts, only the drain acknowledges or clears; App only
+    // hands the commands over.
+    const drain = readFileSync(resolve(process.cwd(), 'src/ot/drain.ts'), 'utf8')
+    expect(drain.match(/ledger\.ack\(/g)).toHaveLength(1)
+    expect(drain).toMatch(/await writeRow\(row\)\n\s+await ledger\.ack\(\[row\.seq\]\)/)
+    expect(drain.match(/ledger\.clear\(/g)).toHaveLength(1)
+    expect(drain).toMatch(/if \(prev && prev !== id\) \{\n\s+await ledger\.clear\(\)/)
   })
 })
 

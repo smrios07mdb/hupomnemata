@@ -296,10 +296,60 @@ export async function loginItemSet(on: boolean): Promise<LoginItemState | null> 
 }
 
 /*
- * Saved sessions (chunk 98) are not read here until P7: the shell keeps
- * every finished session in its ledger, and nothing in the web view may
- * acknowledge or clear a row (Hupomnemata P6, D9).
+ * Saved sessions (chunk 98; drained since Hupomnemata P7). The shell keeps
+ * each finished focus and breathing session in its ledger (`sessions.rs`)
+ * until the web view has written it (`ot/drain.ts`). Rows leave only by
+ * `sessionsAck` after their writes answered 2xx, or by `sessionsClear` when
+ * another account signs in. Outside Tauri: an empty ledger.
  */
+
+/** One ledger row, as `sessions_pending` answers it. Times are epoch ms. */
+export type LedgerRow = {
+  seq: number
+  kind: 'focus' | 'meditation'
+  startedAt: number
+  endedAt: number
+  plannedMs: number
+  activeMs: number
+  outcome: 'completed' | 'skipped' | 'stopped' | 'ended'
+  taskId: string | null
+  taskTitle: string | null
+}
+
+/** Every row still waiting, oldest first. */
+export async function sessionsPending(): Promise<LedgerRow[]> {
+  if (!inTauri()) return []
+  return invoke<LedgerRow[]>('sessions_pending')
+}
+
+/** These rows are written: the shell drops them and answers what still waits. */
+export async function sessionsAck(seqs: number[]): Promise<LedgerRow[]> {
+  if (!inTauri()) return []
+  return invoke<LedgerRow[]>('sessions_ack', { seqs })
+}
+
+/** Another account signed in: the ledger is emptied before any write. */
+export async function sessionsClear(): Promise<void> {
+  if (!inTauri()) return
+  await invoke('sessions_clear')
+}
+
+/** The shell's `sessions` event: a row was just added to the ledger. */
+export function watchSessions(onAdded: () => void): () => void {
+  if (!inTauri()) return () => {}
+  let stopped = false
+  let off: (() => void) | null = null
+  listen('sessions', () => onAdded())
+    .then((unlisten) => {
+      if (stopped) unlisten()
+      else off = unlisten
+    })
+    .catch((e: unknown) => console.error('menubar: watchSessions failed', e))
+  return () => {
+    stopped = true
+    off?.()
+  }
+}
 
 /*
  * Site blocking (chunk 99; the daily allowance, chunk 100). The shell

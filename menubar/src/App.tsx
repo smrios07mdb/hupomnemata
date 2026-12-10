@@ -5,8 +5,9 @@
  * anywhere — and the Sound section (chunk 95) under them. A meditation
  * reminder (chunk 96) sits above it all while one is showing. The footer's
  * Settings button (chunk 97) swaps everything under that reminder for the
- * Settings view. Finished focus and breathing sessions stay in the shell's
- * ledger until P7: nothing here reads or clears it (D9).
+ * Settings view. Since P7 a focus is the server's running time entry while
+ * it runs, and finished sessions in the shell's ledger are written to the
+ * server (`sessionSync.ts`).
  */
 import {
   type CSSProperties,
@@ -63,6 +64,9 @@ import {
   popoverIsShown,
   quitApp,
   registerShortcut,
+  sessionsAck,
+  sessionsClear,
+  sessionsPending,
   setPopoverHeight,
   setTrayTitle,
   showPopover,
@@ -72,11 +76,13 @@ import {
   watchMeditation,
   watchPomodoro,
   watchPopover,
+  watchSessions,
 } from './native'
 import { createPomodoro } from './pomodoro'
 import PopoverTabs from './PopoverTabs'
 import { saveTab } from './prefs'
 import { createRefresher } from './refresher'
+import { createSessionSync, SETTLE_MS } from './sessionSync'
 import { createClient, DEFAULT_SERVER, onUnauthorized, type Client, type Me } from './ot/client'
 import { clearToken, readToken, saveToken } from './ot/keychain'
 import {
@@ -367,6 +373,27 @@ export default function App() {
     void hotkeys.start()
     return () => void hotkeys.stop()
   }, [hotkeys])
+  // Sessions on the server (P7): the live focus and the ledger drain, one
+  // per sign-in.
+  const sync = useMemo(
+    () =>
+      userId && client
+        ? createSessionSync({
+            client,
+            pomodoro,
+            ledger: { pending: sessionsPending, ack: sessionsAck, clear: sessionsClear },
+            watchSessions,
+            watchPopover,
+            notify: (message) => toast(message),
+          })
+        : null,
+    [userId, client, pomodoro],
+  )
+  useEffect(() => sync?.start(), [sync])
+  // A prefs read may have changed the account's pomodoro lengths.
+  useEffect(() => {
+    if (loaded) void pomodoro.syncConfig()
+  }, [loaded, pomodoro])
 
   async function send(text: string): Promise<ScratchResult> {
     if (!session) throw new Error('signed out')
@@ -486,8 +513,9 @@ export default function App() {
       void blockerConfigure(disabledConfig()).catch((e: unknown) =>
         console.error('menubar: blocker not cleared', e),
       )
-      // The stop and the end can each put one last session in the ledger,
-      // which keeps it for P7 (D9).
+      // The stop and the end can each put one last session in the ledger;
+      // sign-out has drained it already, and a 401 leaves it for the next
+      // sign-in of the same account.
       void Promise.allSettled([pomodoro.signedOut(), meditation.signedOut()])
     }
   }, [loading, userId, pomodoro, meditation, blocker])
@@ -499,11 +527,16 @@ export default function App() {
   }
   async function quit() {
     await stopRunning()
+    // The focus's segment closed and the session written, 5 s at most.
+    await sync?.settle(SETTLE_MS)
     quitApp()
   }
   async function signOut() {
     blocker?.stop()
     await Promise.allSettled([stopRunning(), blockerConfigure(disabledConfig())])
+    // One drain before the token goes (5 s at most); what is left stays in
+    // the ledger for the next sign-in.
+    await sync?.settle(SETTLE_MS)
     try {
       await clearToken()
     } catch (e) {
@@ -577,6 +610,9 @@ export default function App() {
               onTheme={chooseTheme}
               onDone={closeSettings}
               blocking={blocking}
+              onOpenFocusSettings={
+                auth.phase === 'in' ? () => openDashboard(`${auth.server}/settings/general/focus`) : undefined
+              }
             />
           ) : (
             <>

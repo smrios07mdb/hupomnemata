@@ -1,13 +1,14 @@
 /*
- * Pomodoro settings (chunk 94, D7): per Mac, in the web view's
- * `localStorage['hup:mb:pomodoro']` over the defaults. Pure and guarded like
- * `prefs.ts`; an invalid field falls back on its own. The ranges are the
- * shell's (`Config::validated` in `pomodoro.rs`), which rejects anything
- * else. Edited by the Settings view (chunk 97).
+ * Pomodoro settings (chunk 94, D7; Hupomnemata P7). The four lengths are the
+ * account's: `user_prefs` as `ot/prefs.ts` read it (sign-in, then at most
+ * daily), with the web app's defaults, clamped into the shell's ranges
+ * (`Config::validated` in `pomodoro.rs`), which rejects anything else. Only
+ * `compact` stays per Mac, in `localStorage['hup:mb:pomodoro']`.
  *
  * Settings only: a running session's state is never stored here. Rust is the
  * only truth for that.
  */
+import { readAccountPrefs, type FocusPrefs } from './ot/prefs'
 
 export const POMODORO_KEY = 'hup:mb:pomodoro'
 
@@ -32,7 +33,7 @@ export const DEFAULT_POMODORO: PomodoroConfig = {
   compact: false,
 }
 
-/** The shell's ranges; the Settings steppers stop at each end (chunk 97). */
+/** The shell's ranges (`Config::validated`). */
 export const POMODORO_RANGE = {
   focus: [1, 180],
   short: [1, 60],
@@ -41,34 +42,45 @@ export const POMODORO_RANGE = {
 } as const
 
 const RANGE = POMODORO_RANGE
-const NUMBERS = Object.keys(RANGE) as Array<keyof typeof RANGE>
 
-export function readPomodoroPrefs(): PomodoroConfig {
-  const config = { ...DEFAULT_POMODORO }
+function clamp(key: keyof typeof RANGE, v: number): number {
+  const [min, max] = RANGE[key]
+  return Math.min(max, Math.max(min, Math.round(v)))
+}
+
+/** The account's lengths in the shell's ranges (server 120 → 90 for a long break). */
+export function lengthsFrom(focus: FocusPrefs): Omit<PomodoroConfig, 'compact'> {
+  return {
+    focus: clamp('focus', focus.workMinutes),
+    short: clamp('short', focus.shortBreakMinutes),
+    long: clamp('long', focus.longBreakMinutes),
+    every: clamp('every', focus.longBreakEvery),
+  }
+}
+
+function readCompact(): boolean {
   try {
     const raw = localStorage.getItem(POMODORO_KEY)
     const stored: unknown = raw ? JSON.parse(raw) : null
     if (stored && typeof stored === 'object') {
-      const o = stored as Record<string, unknown>
-      for (const key of NUMBERS) {
-        const v = o[key]
-        const [min, max] = RANGE[key]
-        if (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max) {
-          config[key] = v
-        }
-      }
-      if (typeof o.compact === 'boolean') config.compact = o.compact
+      const c = (stored as Record<string, unknown>).compact
+      if (typeof c === 'boolean') return c
     }
   } catch {
-    // Unreadable or malformed: the defaults stand.
+    // Unreadable or malformed: the default stands.
   }
-  return config
+  return DEFAULT_POMODORO.compact
 }
 
-export function savePomodoroPrefs(config: PomodoroConfig): void {
+export function readPomodoroPrefs(): PomodoroConfig {
+  return { ...lengthsFrom(readAccountPrefs().focus), compact: readCompact() }
+}
+
+/** Only `compact` is this Mac's to set; the lengths are the account's. */
+export function savePomodoroPrefs(config: Pick<PomodoroConfig, 'compact'>): void {
   try {
-    localStorage.setItem(POMODORO_KEY, JSON.stringify(config))
+    localStorage.setItem(POMODORO_KEY, JSON.stringify({ compact: config.compact }))
   } catch {
-    // Storage unavailable: the settings hold until restart.
+    // Storage unavailable: the setting holds until restart.
   }
 }

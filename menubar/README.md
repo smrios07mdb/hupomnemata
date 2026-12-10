@@ -49,6 +49,36 @@ Each Mac's certificate is its own, so compare two builds from the same Mac.
 Check a build with `codesign -dv --verbose=2 <app>` and
 `codesign --verify --deep --strict <app>`.
 
+## Sessions on the server
+
+Since P7 focus and breathing sessions reach the server as plain time entries
+(`src/ot/live.ts`, `src/ot/drain.ts`, `src/ot/hosts.ts`, wired by
+`src/sessionSync.ts`).
+
+- **Live focus.** At focus start and each resume the web view starts a time
+  entry on the task (`POST /api/v1/time-entries {taskId}`,
+  `Idempotency-Key: hupo-tl-<focusStartedAt>-<n>`). A pause or the end closes
+  that segment with `PATCH … {endedAt}`, only while `/running` says it is
+  still the running one. It never calls `/time-entries/stop`. A start that
+  closes a timer started elsewhere shows `Stopped the timer on <task>`.
+- **Ledger drain.** At sign-in or launch, on the shell's `sessions` event, on
+  each popover show and every 5 minutes, one drain at a time, oldest row
+  first. A focus with live segments writes no entry; any other row is one
+  closed entry (`startedAt + activeMs`) with
+  `Idempotency-Key: hupo-te-<kind>-<startedAt>`. Breathing also logs the habit
+  "Breathe" done for the row's local date. A row is acknowledged
+  (`sessions_ack`) only after every write for it answered 2xx, so a quit or a
+  kill mid-drain loses nothing and the keys stop a retry from doubling it.
+- **Hosts.** A bare focus goes to "Focus (no task)" (`start: "someday"`), a
+  breathing session to the daily habit "Breathe". Found by title or created
+  with keys `hupo-host-focus` / `hupo-host-breathe`.
+- **Accounts.** Sign-out stops the session, drains for at most 5 s, then
+  clears the token; Quit waits the same 5 s. A sign-in as another account
+  empties the ledger before any write.
+- **Pomodoro lengths.** The account's `user_prefs` (Hupomnemata › Settings ›
+  Focus), clamped into the shell's ranges; Settings › Focus here shows them
+  read-only. Only the compact tray timer is set per Mac.
+
 ## Where it keeps things
 
 - **Token:** in the Keychain as a generic password with service
@@ -61,12 +91,21 @@ Check a build with `codesign -dv --verbose=2 <app>` and
   `~/Library/WebKit/net.mdblabs.hupomnemata.menubar/WebsiteData/Default/<hash>/<hash>/LocalStorage/localstorage.sqlite3`
   (table `ItemTable`, values stored as UTF-16LE blobs). The scratchpad's
   per-line `Idempotency-Key`s are in `hup:mb:scratch-keys`. They outlive a quit,
-  so a resend never makes a second task.
+  so a resend never makes a second task. Since P7 also:
+  - `hup:mb:live`: the running focus and its segments
+    (`{focusStartedAt, plannedEndAt, taskId, segments: [{n, key, id, closeAt, closed}]}`),
+    written before each request.
+  - `hup:mb:live-done`: the last 50 finished focuses, which the drain matches
+    ledger rows against.
+  - `hup:mb:hosts`: the ids of "Focus (no task)" and "Breathe".
+  - `hup:mb:ledger-owner`: the `/me` user id of the account that last drained.
+  - `hup:mb:pomodoro`: only `{compact}`.
 - **Shell state:** `~/Library/Application Support/net.mdblabs.hupomnemata.menubar/`:
   - `sessions-ledger.tsv`: finished focus and breathing sessions, one per line
     (tab-separated: `seq`, kind, `startedAt`, `endedAt`, `plannedMs`,
-    `activeMs`, outcome, task id, task title). Nothing reads or clears it until
-    P7, so it only grows.
+    `activeMs`, outcome, task id, task title; `-` for no task). Rows leave it
+    only by `sessions_ack` after their writes, or by `sessions_clear` when
+    another account signs in. The file is gone when the ledger is empty.
   - `usage.tsv`: allowance minutes per group.
 - **Open at login:** `~/Library/LaunchAgents/net.mdblabs.hupomnemata.menubar.plist`.
   A branch build writes its own bundle path there. Switch it off before
@@ -77,10 +116,12 @@ Check a build with `codesign -dv --verbose=2 <app>` and
 These notes come from the old repository's gate notes. The commands below are
 for the operator's Terminal.
 
-- **Permissions.** Terminal.app needs Accessibility and Screen Recording, both
-  under System Settings → Privacy & Security. Restart Terminal after granting
-  them. `get name of every process` proves nothing. Check access with a UI read
-  instead, such as `tell process "SystemUIServer" to get count of menu bars`.
+- **Permissions.** The terminal app (Terminal.app, Ghostty, …) needs
+  Accessibility and Screen Recording, both under System Settings → Privacy &
+  Security. Restart it after granting them. `get name of every process` proves
+  nothing. Check access with `tell application "System Events" to get UI
+  elements enabled` (true). Do not use SystemUIServer's menu bar count: on
+  the Mac P7 ran on it reported 0 even with access granted.
 - **The tray.** It is `menu bar item 1 of menu bar 2` of process
   `hupomnemata-menubar` (System Events names it after the executable, not
   `Hupomnemata`). Its `title` is the open Today count, or the focus countdown
@@ -127,3 +168,25 @@ for the operator's Terminal.
   3. Load the dump.
   4. Relaunch the daily app by its path.
   5. Delete the dump.
+- **Keys go to the front app.** `key code` and `keystroke` go to whatever is
+  frontmost, and the menu bar app never is (it is an accessory app; `activate`
+  and `AXRaise` do not change that). ⌥H and ⌥⇧M are global shortcuts and work.
+  A ⌘V paste only lands in the popover while it is open, so check `exists
+  window "Hupomnemata"` in the same command; if it has closed, the paste goes
+  to the terminal. Setting the token field's AX value does not reach React.
+  The breathing overlay never gets key focus, so Esc cannot be sent: let a
+  session complete instead. Toasts are not in the AX tree.
+- **Sessions (P7).**
+  - Park the ledger with the daily app: if `sessions-ledger.tsv` exists, copy
+    it with `cp -p`, record `wc -l` and `shasum -a 256`, remove it, and after
+    the run put it back and `cmp` it.
+  - Hand-written ledger rows: one line each, nine tab-separated fields in the
+    order above, kind `focus` or `meditation`, outcome `completed`,
+    `stopped` or `ended`, `-` for no task (both task fields). Write the file
+    with the app quit; the next launch drains it.
+  - A 1-minute focus for a run: push `focus_work_minutes = 1` through
+    `POST /api/v1/sync` (`features: ["push_only","invalid_ops"]`, entity
+    `user_prefs`, id `me`, a device id of your own) and write the recorded
+    value back the same way afterwards (0 when the account had none).
+  - Logging the Breathe habit done makes a completed occurrence copy titled
+    "Breathe"; delete it with the hosts.

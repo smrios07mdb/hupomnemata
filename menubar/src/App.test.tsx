@@ -12,6 +12,28 @@ const h = vi.hoisted(() => ({
   blocker: new Set<(s: unknown) => void>(),
   listGroups: vi.fn(async () => [] as unknown[]),
   clearToken: vi.fn(async () => {}),
+  /** The session sync (P7) is its own module, tested with a fake server. */
+  sync: {
+    created: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    settle: vi.fn(async (_ms?: number) => {}),
+  },
+}))
+
+vi.mock('./sessionSync', () => ({
+  SETTLE_MS: 5000,
+  createSessionSync: (deps: unknown) => {
+    h.sync.created(deps)
+    return {
+      start: () => {
+        h.sync.start()
+        return () => h.sync.stop()
+      },
+      settle: h.sync.settle,
+      drain: async () => {},
+    }
+  },
 }))
 
 // Signed in is a token in the Keychain and a server in storage (P6, D6);
@@ -70,6 +92,9 @@ vi.mock('./native', () => {
     'blockerState',
     'blockerCheck',
     'blockerDismissWarning',
+    'sessionsPending',
+    'sessionsAck',
+    'sessionsClear',
   ]
   for (const n of names) h.native[n] = vi.fn(nothing)
   for (const n of ['setTrayTitle', 'setPopoverHeight', 'hidePopover', 'openDashboard', 'quitApp', 'openAutomationSettings']) {
@@ -91,6 +116,7 @@ vi.mock('./native', () => {
       return () => h.blocker.delete(on)
     },
     watchMeditation: () => () => {},
+    watchSessions: () => () => {},
   }
 })
 
@@ -416,6 +442,10 @@ describe('menubar App — Quit and Sign out (Hupomnemata P6)', () => {
     await waitFor(() => expect(h.native.quitApp).toHaveBeenCalledTimes(1))
     expect(lastCall(h.native.pomodoroStop)).toBeLessThan(lastCall(h.native.quitApp))
     expect(lastCall(h.native.meditationEnd)).toBeLessThan(lastCall(h.native.quitApp))
+    // The last segment and session written first, 5 s at most (P7).
+    expect(h.sync.settle).toHaveBeenCalledWith(5000)
+    expect(lastCall(h.native.pomodoroStop)).toBeLessThan(lastCall(h.sync.settle))
+    expect(lastCall(h.sync.settle)).toBeLessThan(lastCall(h.native.quitApp))
   })
 
   it('Sign out stops the focus, forgets the token and shows sign-in', async () => {
@@ -425,6 +455,35 @@ describe('menubar App — Quit and Sign out (Hupomnemata P6)', () => {
     expect(h.native.pomodoroStop).toHaveBeenCalled()
     expect(h.native.meditationEnd).toHaveBeenCalled()
     expect(await screen.findByLabelText('API token')).toBeInTheDocument()
+  })
+
+  it('Sign out drains with the 5 s limit before the token goes (P7)', async () => {
+    h.sync.settle.mockClear()
+    h.clearToken.mockClear()
+    await signedIn()
+    expect(h.sync.start).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(h.clearToken).toHaveBeenCalledTimes(1))
+    expect(h.sync.settle).toHaveBeenCalledWith(5000)
+    // The stop comes first (the signed-out effect stops once more after).
+    expect(h.native.pomodoroStop.mock.invocationCallOrder[0]).toBeLessThan(lastCall(h.sync.settle))
+    expect(lastCall(h.sync.settle)).toBeLessThan(lastCall(h.clearToken))
+    // The sync stops with the account.
+    await waitFor(() => expect(h.sync.stop).toHaveBeenCalled())
+  })
+
+  it('the sync gets the ledger commands, the popover and sessions events, and a toast', async () => {
+    h.sync.created.mockClear()
+    await signedIn()
+    const deps = h.sync.created.mock.calls.at(-1)![0] as Record<string, unknown> & {
+      ledger: Record<string, unknown>
+    }
+    expect(deps.ledger.pending).toBe(h.native.sessionsPending)
+    expect(deps.ledger.ack).toBe(h.native.sessionsAck)
+    expect(deps.ledger.clear).toBe(h.native.sessionsClear)
+    expect(typeof deps.watchSessions).toBe('function')
+    expect(typeof deps.watchPopover).toBe('function')
+    expect(typeof deps.notify).toBe('function')
   })
 
   it('a 401 anywhere goes back to sign-in with Token no longer valid', async () => {
@@ -447,9 +506,12 @@ describe('menubar App — Quit and Sign out (Hupomnemata P6)', () => {
     await waitFor(() => expect(h.native.quitApp).toHaveBeenCalledTimes(1))
   })
 
-  it('nothing in the popover deletes a ledger row (D9)', () => {
+  it('the popover only hands the ledger commands to the sync (P7)', () => {
     const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
-    expect(app).not.toMatch(/sessions(Ack|Clear)|sessions_(ack|clear)/)
+    // Named once in the import and once in the ledger passed to the sync.
+    expect(app.match(/sessionsAck/g)).toHaveLength(2)
+    expect(app.match(/sessionsClear/g)).toHaveLength(2)
+    expect(app).toMatch(/ledger: \{ pending: sessionsPending, ack: sessionsAck, clear: sessionsClear \}/)
   })
 })
 

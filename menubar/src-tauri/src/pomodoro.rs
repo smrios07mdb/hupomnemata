@@ -122,8 +122,8 @@ pub struct State {
     pub config: Config,
     /// The last open-Today count the web view sent; the idle tray title.
     pub idle_title: String,
-    /// When the running focus began (chunk 98); `UNIX_EPOCH` outside focus.
-    /// Not part of the snapshot.
+    /// When the running focus began (chunk 98), or the running break
+    /// (Hupomnemata P7); `UNIX_EPOCH` when idle. The snapshot's `startedAt`.
     pub started_at: SystemTime,
 }
 
@@ -193,7 +193,7 @@ fn end_phase(mut s: State, at: SystemTime) -> State {
             s.phase_len_ms = minutes as u64 * MINUTE_MS;
             s.remaining_ms = 0;
             s.ends_at = at + ms(s.phase_len_ms);
-            s.started_at = UNIX_EPOCH;
+            s.started_at = at;
             s
         }
         Phase::ShortBreak => {
@@ -541,7 +541,9 @@ pub(crate) fn json_string(s: &str) -> String {
 
 /// The snapshot the web view reads, as JSON (written by hand — the shell has
 /// no serde dependency of its own). `endsAt` is epoch ms, `null` unless a
-/// phase is running; `remainingMs` is always set.
+/// phase is running; `remainingMs` is always set. `startedAt` is the epoch
+/// ms the focus or break began, `null` when idle (Hupomnemata P7: the web
+/// view names its time-entry segments and matches ledger rows by it).
 pub fn snapshot_json(s: &State, now: SystemTime) -> String {
     let running = s.phase != Phase::Idle && !s.paused;
     let ends_at = if running {
@@ -557,13 +559,19 @@ pub fn snapshot_json(s: &State, now: SystemTime) -> String {
         ),
         None => "null".into(),
     };
+    let started_at = if s.phase == Phase::Idle || s.started_at == UNIX_EPOCH {
+        "null".into()
+    } else {
+        epoch_ms(s.started_at).to_string()
+    };
     let c = &s.config;
     format!(
-        "{{\"phase\":\"{}\",\"paused\":{},\"endsAt\":{},\"phaseLenMs\":{},\"remainingMs\":{},\
-         \"cyclePos\":{},\"task\":{},\"config\":{{\"focus\":{},\"short\":{},\"long\":{},\
-         \"every\":{},\"compact\":{}}}}}",
+        "{{\"phase\":\"{}\",\"paused\":{},\"startedAt\":{},\"endsAt\":{},\"phaseLenMs\":{},\
+         \"remainingMs\":{},\"cyclePos\":{},\"task\":{},\"config\":{{\"focus\":{},\"short\":{},\
+         \"long\":{},\"every\":{},\"compact\":{}}}}}",
         s.phase.name(),
         s.paused,
+        started_at,
         ends_at,
         s.phase_len_ms,
         remaining_ms(s, now),
@@ -1168,7 +1176,7 @@ mod tests {
     }
 
     #[test]
-    fn started_at_is_set_by_start_and_cleared_outside_focus() {
+    fn started_at_is_set_by_start_and_by_each_break() {
         assert_eq!(State::default().started_at, UNIX_EPOCH);
         let focus = start(&State::default(), None, at(5)).unwrap();
         assert_eq!(focus.started_at, at(5));
@@ -1177,13 +1185,37 @@ mod tests {
         assert_eq!(paused.started_at, at(5));
         assert_eq!(resume(&paused, at(2 * MIN)).unwrap().started_at, at(5));
         assert_eq!(extend(&focus).unwrap().started_at, at(5));
-        // Cleared when the focus ends, however it ends.
-        assert_eq!(advance(&focus, at(26 * MIN)).started_at, UNIX_EPOCH);
-        assert_eq!(skip(&focus, at(MIN)).unwrap().started_at, UNIX_EPOCH);
+        // A break starts at the focus's scheduled end, or at a skip.
+        assert_eq!(advance(&focus, at(26 * MIN)).started_at, at(5 + 25 * MIN));
+        assert_eq!(skip(&focus, at(MIN)).unwrap().started_at, at(MIN));
+        // Cleared when idle.
         assert_eq!(stop(&focus).started_at, UNIX_EPOCH);
         assert_eq!(advance(&focus, at(60 * MIN)).started_at, UNIX_EPOCH);
-        // Not in the snapshot.
-        assert!(!snapshot_json(&focus, at(5)).contains("started"));
+    }
+
+    #[test]
+    fn snapshot_carries_started_at() {
+        let field = |s: &State, now| {
+            let json = snapshot_json(s, now);
+            let rest = &json[json.find("\"startedAt\":").unwrap() + 12..];
+            rest[..rest.find(',').unwrap()].to_string()
+        };
+        // Idle: null.
+        assert_eq!(field(&State::default(), at(0)), "null");
+        // Focus: its start, running and paused.
+        let focus = start(&State::default(), None, at(5)).unwrap();
+        assert_eq!(field(&focus, at(10)), ms_of(at(5)).to_string());
+        let paused = pause(&focus, at(MIN)).unwrap();
+        assert_eq!(field(&paused, at(2 * MIN)), ms_of(at(5)).to_string());
+        // A break: the break's start.
+        let brk = advance(&focus, at(26 * MIN));
+        assert_eq!(brk.phase, Phase::ShortBreak);
+        assert_eq!(field(&brk, at(26 * MIN)), ms_of(at(5 + 25 * MIN)).to_string());
+        // A new focus from a break: the new start.
+        let next = start(&brk, None, at(27 * MIN)).unwrap();
+        assert_eq!(field(&next, at(27 * MIN)), ms_of(at(27 * MIN)).to_string());
+        // Back to idle: null.
+        assert_eq!(field(&advance(&brk, at(60 * MIN)), at(60 * MIN)), "null");
     }
 
     // ---- advance ----
@@ -1664,7 +1696,7 @@ mod tests {
     fn snapshot_is_json_the_web_view_can_read() {
         assert_eq!(
             snapshot_json(&State::default(), at(0)),
-            "{\"phase\":\"idle\",\"paused\":false,\"endsAt\":null,\"phaseLenMs\":0,\
+            "{\"phase\":\"idle\",\"paused\":false,\"startedAt\":null,\"endsAt\":null,\"phaseLenMs\":0,\
              \"remainingMs\":0,\"cyclePos\":1,\"task\":null,\"config\":{\"focus\":25,\
              \"short\":5,\"long\":15,\"every\":4,\"compact\":false}}"
         );
@@ -1681,7 +1713,7 @@ mod tests {
         assert!(json.contains("\"title\":\"Say \\\"hi\\\" \\\\ é\\n\\u0001\""));
         let p = pause(&s, at(MIN)).unwrap();
         let json = snapshot_json(&p, at(9 * MIN));
-        assert!(json.contains("\"paused\":true,\"endsAt\":null"));
+        assert!(json.contains("\"paused\":true,\"startedAt\":1800000000000,\"endsAt\":null"));
         assert!(json.contains("\"remainingMs\":1440000"));
     }
 }

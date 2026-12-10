@@ -108,6 +108,7 @@ export default function SettingsView({
   onDone,
   backend = NATIVE,
   blocking,
+  onOpenFocusSettings,
 }: {
   pomodoro: Pomodoro
   meditation: Meditation
@@ -117,6 +118,8 @@ export default function SettingsView({
   onDone: () => void
   backend?: SettingsBackend
   blocking?: BlockingBackend
+  /** Opens the server's Settings › Focus, where the lengths are set (P7). */
+  onOpenFocusSettings?: () => void
 }) {
   const grabRef: KeyGrab = useRef(null)
 
@@ -143,7 +146,7 @@ export default function SettingsView({
         </button>
       </div>
       <div className="mb-set-body">
-        <FocusSettings pomodoro={pomodoro} />
+        <FocusSettings pomodoro={pomodoro} onOpenServer={onOpenFocusSettings} />
         <SoundSettings configure={backend.soundConfigure} />
         <MeditationSettings meditation={meditation} />
         {blocking ? <BlockingSettings backend={blocking} /> : null}
@@ -219,67 +222,60 @@ function Seg<T extends string | number>({
   )
 }
 
-/* ---- Focus (D4) ---- */
+/* ---- Focus (D4; read-only since Hupomnemata P7) ---- */
 
-const STEPPERS: ReadonlyArray<{
+const LENGTHS: ReadonlyArray<{
   key: keyof typeof POMODORO_RANGE
   label: string
-  unit: string
 }> = [
-  { key: 'focus', label: 'Focus', unit: 'min' },
-  { key: 'short', label: 'Short break', unit: 'min' },
-  { key: 'long', label: 'Long break', unit: 'min' },
-  { key: 'every', label: 'Long break after', unit: 'sessions' },
+  { key: 'focus', label: 'Focus' },
+  { key: 'short', label: 'Short break' },
+  { key: 'long', label: 'Long break' },
+  { key: 'every', label: 'Long break after' },
 ]
 
-function FocusSettings({ pomodoro }: { pomodoro: Pomodoro }) {
+function FocusSettings({
+  pomodoro,
+  onOpenServer,
+}: {
+  pomodoro: Pomodoro
+  onOpenServer?: () => void
+}) {
+  // The account's lengths, clamped into the shell's ranges; only `compact`
+  // is this Mac's.
   const [cfg, setCfg] = useState<PomodoroConfig>(readPomodoroPrefs)
 
-  function save(next: PomodoroConfig) {
-    setCfg(next)
-    void pomodoro.saveConfig(next)
+  function setCompact(compact: boolean) {
+    setCfg({ ...cfg, compact })
+    void pomodoro.saveCompact(compact)
   }
 
   return (
     <Section label="Focus">
-      {STEPPERS.map(({ key, label, unit }) => {
-        const [min, max] = POMODORO_RANGE[key]
+      {LENGTHS.map(({ key, label }) => {
         const v = cfg[key]
         return (
           <div className="mb-set" key={key}>
             <span>{label}</span>
-            <div className="mb-step">
-              <button
-                type="button"
-                aria-label={`Less ${label.toLowerCase()}`}
-                disabled={v <= min}
-                onClick={() => save({ ...cfg, [key]: v - 1 })}
-              >
-                −
-              </button>
-              <span className="mb-val" aria-label={label}>
-                {key === 'every' ? `${v} ${v === 1 ? 'session' : unit}` : `${v} ${unit}`}
-              </span>
-              <button
-                type="button"
-                aria-label={`More ${label.toLowerCase()}`}
-                disabled={v >= max}
-                onClick={() => save({ ...cfg, [key]: v + 1 })}
-              >
-                +
-              </button>
-            </div>
+            <span className="mb-val" aria-label={label}>
+              {key === 'every' ? `${v} ${v === 1 ? 'session' : 'sessions'}` : `${v} min`}
+            </span>
           </div>
         )
       })}
+      <div className="mb-set">
+        <span className="mb-hint">Set in Hupomnemata › Settings › Focus</span>
+        {onOpenServer ? (
+          <button type="button" className="mb-fbtn" onClick={onOpenServer}>
+            Open
+          </button>
+        ) : null}
+      </div>
       <Switch
         label="Compact menu bar timer"
         on={cfg.compact}
-        onChange={(compact) => save({ ...cfg, compact })}
+        onChange={setCompact}
       />
-      <p className="mb-hint">
-        New lengths apply from the next phase. Compact changes the menu bar at once.
-      </p>
     </Section>
   )
 }
