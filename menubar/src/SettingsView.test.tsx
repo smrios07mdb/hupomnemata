@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./native', () => ({
@@ -14,6 +14,8 @@ import type { LoginItemState } from './native'
 import type { Pomodoro } from './pomodoro'
 import { prefsFromRow, PREFS_KEY } from './ot/prefs'
 import type { BlockGroup } from './lib/blockGroups'
+import type { GroupInput } from './ot/blockGroups'
+import { ApiError, NetworkError } from './ot/client'
 
 import { BLOCKER_KEY } from './blockerPrefs'
 import type { BlockerState } from './blocker'
@@ -511,6 +513,15 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
       }),
       openAutomation: vi.fn(),
       sync: vi.fn(async () => {}),
+      cachedGroups: vi.fn((): BlockGroup[] => []),
+      createGroup: vi.fn(async (input: GroupInput, _key: string): Promise<BlockGroup> =>
+        aGroup({ ...input, id: 'g-new' } as Partial<BlockGroup>),
+      ),
+      updateGroup: vi.fn(async (id: string, input: GroupInput) => ({
+        ...groups.find((g) => g.id === id)!,
+        ...input,
+      })),
+      deleteGroup: vi.fn(async (_id: string) => {}),
     }
     return { b, emit: (s: BlockerState) => emit?.(s) }
   }
@@ -524,7 +535,7 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
       .map((g) => g.getAttribute('aria-label'))
       .filter((n) => ['Meditation', 'Blocking', 'Hotkeys'].includes(n!))
     expect(order).toEqual(['Meditation', 'Blocking', 'Hotkeys'])
-    expect(screen.getByText('Block groups move to the server in P8.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add group' })).toBeInTheDocument()
     expect(
       screen.getByText(
         'Quitting this app lifts every block.',
@@ -552,7 +563,119 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
     await settle()
     expect(b.setGroupEnabled).toHaveBeenCalledWith('g-1', false)
     expect(sw('Social')).toHaveAttribute('aria-checked', 'false')
-    expect(b.sync).toHaveBeenCalledTimes(1)
+  })
+
+  describe('the group editor (P8, D7)', () => {
+    const btn = (name: string) => screen.getByRole('button', { name })
+    const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement
+
+    it('shows the last list read before the server answers', async () => {
+      const { b } = blockingBackend([])
+      b.cachedGroups.mockReturnValue([aGroup({ name: 'Cached' })])
+      b.listGroups.mockReturnValue(new Promise(() => {}))
+      setup({ blocking: b })
+      expect(sw('Cached')).toBeInTheDocument()
+    })
+
+    it('adds a group with one key, reused when Save is pressed again', async () => {
+      const { b } = blockingBackend([])
+      b.createGroup.mockRejectedValueOnce(new NetworkError(new TypeError('offline')))
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Add group'))
+      fireEvent.change(field('Name'), { target: { value: 'News' } })
+      fireEvent.change(field('Sites'), { target: { value: ' example.com \n\nnews.example.org\n' } })
+      fireEvent.click(sw('Block during focus'))
+      fireEvent.click(sw('Block on a schedule'))
+      const days = within(screen.getByRole('group', { name: 'Schedule days' }))
+      fireEvent.click(days.getByRole('button', { name: 'Saturday' }))
+      fireEvent.click(days.getByRole('button', { name: 'Monday' }))
+      fireEvent.click(btn('Save'))
+      await settle()
+      expect(screen.getByRole('alert')).toHaveTextContent('Not saved. The server could not be reached.')
+      fireEvent.click(btn('Save'))
+      await settle()
+      expect(b.createGroup).toHaveBeenCalledTimes(2)
+      const [input, key] = b.createGroup.mock.calls[0]
+      expect(key).toMatch(/^hupo-bg-[0-9a-f-]{36}$/)
+      expect(b.createGroup.mock.calls[1][1]).toBe(key)
+      expect(input).toEqual({
+        name: 'News',
+        domains: ['example.com', 'news.example.org'],
+        blockInFocus: true,
+        blockOnSchedule: true,
+        scheduleDays: [2, 3, 4, 5, 6],
+        scheduleFrom: '09:00',
+        scheduleTo: '17:00',
+        dailyLimitOn: false,
+        dailyLimitMinutes: 30,
+      })
+      expect(screen.queryByRole('group', { name: 'New group' })).not.toBeInTheDocument()
+      expect(sw('News')).toBeInTheDocument()
+    })
+
+    it("shows the server's message by the field it names", async () => {
+      const { b } = blockingBackend([])
+      b.createGroup.mockRejectedValueOnce(
+        new ApiError(400, 'invalid_input', '"not a site" is not a domain', 'domains'),
+      )
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Add group'))
+      fireEvent.change(field('Name'), { target: { value: 'X' } })
+      fireEvent.change(field('Sites'), { target: { value: 'not a site' } })
+      fireEvent.click(btn('Save'))
+      await settle()
+      expect(field('Sites')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByText('"not a site" is not a domain')).toBeInTheDocument()
+      expect(field('Name')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('an edit sends only the fields it changed', async () => {
+      const { b } = blockingBackend([aGroup()])
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Edit Social'))
+      fireEvent.click(sw('Daily allowance'))
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes a day' }), {
+        target: { value: '15' },
+      })
+      fireEvent.click(btn('Save'))
+      await settle()
+      expect(b.updateGroup).toHaveBeenCalledWith('g-1', { dailyLimitOn: true, dailyLimitMinutes: 15 })
+    })
+
+    it('deletes after an inline question, and Keep keeps it', async () => {
+      const { b } = blockingBackend([aGroup()])
+      const confirm = vi.spyOn(window, 'confirm')
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Edit Social'))
+      fireEvent.click(btn('Delete group'))
+      expect(screen.getByText('Delete Social?')).toBeInTheDocument()
+      fireEvent.click(btn('Keep'))
+      expect(b.deleteGroup).not.toHaveBeenCalled()
+      fireEvent.click(btn('Delete group'))
+      fireEvent.click(btn('Delete'))
+      await settle()
+      expect(b.deleteGroup).toHaveBeenCalledWith('g-1')
+      expect(screen.queryByRole('switch', { name: 'Social' })).not.toBeInTheDocument()
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('every control of the form has a name', async () => {
+      const { b } = blockingBackend([aGroup({ blockOnSchedule: true, dailyLimitOn: true })])
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Edit Social'))
+      const form = screen.getByRole('group', { name: 'Edit Social' })
+      const controls = form.querySelectorAll('button, input, textarea, select')
+      expect(controls.length).toBeGreaterThan(10)
+      for (const c of controls) {
+        const name = c.getAttribute('aria-label') ?? c.textContent?.trim()
+        expect(name, c.outerHTML).toBeTruthy()
+      }
+    })
   })
 
   describe('the daily allowance (chunk 100, D17)', () => {

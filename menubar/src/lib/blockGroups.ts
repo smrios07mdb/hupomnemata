@@ -1,8 +1,9 @@
 /*
  * Block groups as the menu bar reads them (copied from the old dashboard's
  * `src/db/types.ts` and `src/lib/blockRules.ts` at 427bcac: the type and
- * the rule summary only). Until P8 the menu bar has no source of groups:
- * the blocker and Settings › Blocking get an empty list.
+ * the rule summary only). Since P8 they come from the server's
+ * `/api/v1/block-groups` through `src/ot/blockGroups.ts`, which maps the
+ * server's ISO weekdays to the JS days kept here (0 = Sunday).
  */
 
 export type BlockGroup = {

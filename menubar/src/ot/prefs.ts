@@ -6,6 +6,7 @@
  */
 import type { Client } from './client'
 import { readDayStart, type OtProject, type OtTask } from './today'
+import { clearCachedGroups } from './blockGroups'
 
 export const SERVER_KEY = 'hup:mb:server'
 export const PREFS_KEY = 'hup:mb:ot-prefs'
@@ -176,4 +177,5 @@ export function saveCache(c: CachedToday): void {
 export function clearAccountData(): void {
   write(CACHE_KEY, null)
   write(PREFS_KEY, null)
+  clearCachedGroups()
 }

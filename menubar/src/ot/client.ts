@@ -14,11 +14,14 @@ import { apiFetch } from './http'
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  constructor(status: number, code: string, message: string) {
+  /** The input the server refused (`error.field` of a 400 `invalid_input`). */
+  readonly field?: string
+  constructor(status: number, code: string, message: string, field?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    if (field) this.field = field
   }
 }
 
@@ -74,6 +77,8 @@ export type Client = {
   patch<T>(path: string, body: unknown): Promise<T>
   /** A read that sends a body (`quick-add/parse`). */
   post<T>(path: string, body: unknown): Promise<T>
+  /** A delete; a 204 answers null. */
+  del<T = null>(path: string): Promise<T>
 }
 
 /** Idempotency-Key: 1 to 128 of letters, digits and `. _ : -` (docs/api.md). */
@@ -127,12 +132,14 @@ export function createClient(
       }
     }
     if (!res.ok) {
-      const err = (data as { error?: { code?: string; message?: string } } | null)?.error
+      const err = (data as { error?: { code?: string; message?: string; field?: string } } | null)
+        ?.error
       if (res.status === 401) unauthorized.forEach((fn) => fn())
       throw new ApiError(
         res.status,
         err?.code ?? `http_${res.status}`,
         err?.message ?? res.statusText ?? `HTTP ${res.status}`,
+        err?.field,
       )
     }
     return data as T
@@ -144,6 +151,7 @@ export function createClient(
     create: (path, body, key) => request('POST', path, body, key),
     patch: (path, body) => request('PATCH', path, body),
     post: (path, body) => request('POST', path, body),
+    del: (path) => request('DELETE', path),
   }
 }
 

@@ -1266,3 +1266,45 @@ body::before {
   background: var(--bg-alt);
   color: var(--ink);
 }
+
+/* Settings › Blocking: a group's row and its inline form (P8). */
+.mb-bg-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mb-bg-row .mb-set-note {
+  margin-top: -4px;
+}
+.mb-bgform {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-alt);
+}
+.mb-bg-name {
+  width: 160px;
+}
+.mb-bg-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.mb-bg-sites {
+  height: auto;
+  min-height: 72px;
+  padding: 5px 7px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  resize: vertical;
+}
+.mb-bg-col .mb-set-err {
+  text-align: left;
+}
+.mb-bg-min {
+  width: 64px;
+}

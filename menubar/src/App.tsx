@@ -83,6 +83,13 @@ import PopoverTabs from './PopoverTabs'
 import { saveTab } from './prefs'
 import { createRefresher } from './refresher'
 import { createSessionSync, SETTLE_MS } from './sessionSync'
+import {
+  createGroup,
+  createGroupsStore,
+  deleteGroup,
+  patchGroup,
+  REREAD_MS,
+} from './ot/blockGroups'
 import { createClient, DEFAULT_SERVER, onUnauthorized, type Client, type Me } from './ot/client'
 import { clearToken, readToken, saveToken } from './ot/keychain'
 import {
@@ -130,9 +137,6 @@ type Auth =
   | { phase: 'loading' }
   | { phase: 'out'; notice: string | null }
   | { phase: 'in'; account: number; server: string; client: Client }
-
-/** Block groups reach the menu bar in P8; until then, none, read-only. */
-export const NO_GROUPS_YET = 'Block groups move to the server in P8'
 
 /**
  * One signed-in account's popover state: the Today refresher and the
@@ -284,18 +288,27 @@ export default function App() {
     )
     setAuth({ phase: 'in', account: nextAccount++, server, client: c })
   }
+  // Block groups from the server (P8): one read at a time, the last list
+  // cached for when the server cannot be reached.
+  const groups = useMemo(
+    () =>
+      userId && client
+        ? createGroupsStore(client, async () => (await client.get<Me>('/api/v1/me')).user.id)
+        : null,
+    [userId, client],
+  )
   // Site blocking (chunk 99, D19/D20): the rules go to the shell, signed in
-  // only. The refresher reaches it through a ref (it is built first).
+  // only. Each sync reads the groups again.
   const blocker = useMemo(
     () =>
-      userId
+      groups
         ? createBlockerSync({
-            listGroups: async () => [],
+            listGroups: groups.read,
             configure: blockerConfigure,
             enabled: () => readBlockerPrefs().enabled,
           })
         : null,
-    [userId],
+    [groups],
   )
   useEffect(() => () => blocker?.stop(), [blocker])
   const session = useMemo(
@@ -433,9 +446,12 @@ export default function App() {
       if (shown) void blocker.sync()
     })
     const offPomo = watchPomodoro(() => void blocker.sync())
+    // Every 5 minutes, shown or not, while the web view runs (P8).
+    const every = setInterval(() => void blocker.sync(), REREAD_MS)
     return () => {
       offShown()
       offPomo()
+      clearInterval(every)
     }
   }, [blocker])
   // The daily allowance's five-minute warning (chunk 100, D16): the shell
@@ -470,21 +486,28 @@ export default function App() {
       console.error('menubar: warning not dismissed', e),
     )
   }
-  const blocking = useMemo<BlockingBackend | undefined>(
-    () =>
-      blocker
-        ? {
-            listGroups: async () => [],
-            setGroupEnabled: () => Promise.reject(new Error(NO_GROUPS_YET)),
-            state: blockerState,
-            check: blockerCheck,
-            watch: watchBlocker,
-            openAutomation: openAutomationSettings,
-            sync: () => blocker.sync(),
-          }
-        : undefined,
-    [blocker],
-  )
+  const blocking = useMemo<BlockingBackend | undefined>(() => {
+    if (!blocker || !groups || !client) return undefined
+    // Each write is followed by a read, which sends the rules to the shell.
+    async function after<T>(write: (userId: string) => Promise<T>): Promise<T> {
+      const out = await write(await groups!.owner())
+      void blocker!.sync()
+      return out
+    }
+    return {
+      listGroups: groups.read,
+      cachedGroups: groups.cached,
+      setGroupEnabled: (id, enabled) => after((u) => patchGroup(client, u, id, { enabled })),
+      createGroup: (input, key) => after((u) => createGroup(client, u, input, key)),
+      updateGroup: (id, input) => after((u) => patchGroup(client, u, id, input)),
+      deleteGroup: (id) => after(() => deleteGroup(client, id)),
+      state: blockerState,
+      check: blockerCheck,
+      watch: watchBlocker,
+      openAutomation: openAutomationSettings,
+      sync: () => blocker.sync(),
+    }
+  }, [blocker, groups, client])
   // Every show sends the next 14 days of due times again (chunk 96, D2).
   useEffect(
     () =>

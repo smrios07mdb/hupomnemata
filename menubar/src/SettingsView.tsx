@@ -22,6 +22,8 @@ import {
 
 import type { BlockGroup } from './lib/blockGroups'
 import { ruleSummary } from './lib/blockGroups'
+import { ApiError } from './ot/client'
+import { newGroupKey, type GroupInput } from './ot/blockGroups'
 
 import type { BlockerState, BlockerUsage, BrowserStatus } from './blocker'
 import { readBlockerPrefs, saveBlockerPrefs } from './blockerPrefs'
@@ -82,13 +84,19 @@ const NATIVE: SettingsBackend = {
 }
 
 /**
- * Site blocking's side (chunk 99, D21): the block groups (read and the
- * `enabled` switch), the shell's blocker state, and `sync` to send the
- * rules again after a change here. Injected by App.
+ * Site blocking's side (chunk 99, D21; P8): the block groups on the server
+ * (read, cached, created, edited, deleted), the shell's blocker state, and
+ * `sync` to send the rules again after a change here. Injected by App.
  */
 export type BlockingBackend = {
   listGroups: () => Promise<BlockGroup[]>
+  /** The last list read, without a request. */
+  cachedGroups: () => BlockGroup[]
   setGroupEnabled: (id: string, enabled: boolean) => Promise<BlockGroup>
+  /** `key` is the form's `Idempotency-Key`, reused when Save is pressed again. */
+  createGroup: (input: GroupInput, key: string) => Promise<BlockGroup>
+  updateGroup: (id: string, input: GroupInput) => Promise<BlockGroup>
+  deleteGroup: (id: string) => Promise<void>
   state: () => Promise<BlockerState | null>
   check: () => Promise<BlockerState | null>
   watch: (onState: (s: BlockerState) => void) => () => void
@@ -636,11 +644,314 @@ function usageLine(u: BlockerUsage): string {
   return u.usedMinutes >= u.limitMinutes ? `${line} · blocked until midnight` : line
 }
 
+/** Monday first, as the schedule is read; JS days (0 = Sunday). */
+const WEEK = [1, 2, 3, 4, 5, 6, 0] as const
+
+/** The form's values; `sites` is the textarea, one site per line. */
+type Draft = {
+  name: string
+  sites: string
+  blockInFocus: boolean
+  blockOnSchedule: boolean
+  scheduleDays: number[]
+  scheduleFrom: string
+  scheduleTo: string
+  dailyLimitOn: boolean
+  dailyLimitMinutes: string
+}
+
+const NEW_DRAFT: Draft = {
+  name: '',
+  sites: '',
+  blockInFocus: false,
+  blockOnSchedule: false,
+  scheduleDays: [1, 2, 3, 4, 5],
+  scheduleFrom: '09:00',
+  scheduleTo: '17:00',
+  dailyLimitOn: false,
+  dailyLimitMinutes: '30',
+}
+
+function draftOf(g: BlockGroup): Draft {
+  return {
+    name: g.name,
+    sites: g.domains.join('\n'),
+    blockInFocus: g.blockInFocus,
+    blockOnSchedule: g.blockOnSchedule,
+    scheduleDays: [...g.scheduleDays],
+    scheduleFrom: g.scheduleFrom,
+    scheduleTo: g.scheduleTo,
+    dailyLimitOn: g.dailyLimitOn,
+    dailyLimitMinutes: String(g.dailyLimitMinutes),
+  }
+}
+
+/** The draft as the server's fields; a minutes value that is no number is sent as is, for the server to refuse. */
+function inputOf(d: Draft): Required<Omit<GroupInput, 'enabled'>> {
+  const n = Number(d.dailyLimitMinutes)
+  return {
+    name: d.name,
+    domains: d.sites
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    blockInFocus: d.blockInFocus,
+    blockOnSchedule: d.blockOnSchedule,
+    scheduleDays: [...d.scheduleDays].sort((a, b) => a - b),
+    scheduleFrom: d.scheduleFrom,
+    scheduleTo: d.scheduleTo,
+    dailyLimitOn: d.dailyLimitOn,
+    dailyLimitMinutes: d.dailyLimitMinutes.trim() !== '' && Number.isFinite(n) ? n : (d.dailyLimitMinutes as unknown as number),
+  }
+}
+
+/** Only the fields an edit changed, so a patch leaves the others to whoever wrote them last. */
+function changed(before: BlockGroup, input: ReturnType<typeof inputOf>): GroupInput {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(input)) {
+    if (JSON.stringify(v) !== JSON.stringify(before[k as keyof BlockGroup])) out[k] = v
+  }
+  return out as GroupInput
+}
+
+/** The server's field names, as the form shows them. */
+type FormField = 'name' | 'domains' | 'scheduleDays' | 'schedule' | 'dailyLimitMinutes' | 'form'
+const FIELD_OF: Record<string, FormField> = {
+  name: 'name',
+  domains: 'domains',
+  scheduleDays: 'scheduleDays',
+  scheduleFrom: 'schedule',
+  scheduleTo: 'schedule',
+  dailyLimitMinutes: 'dailyLimitMinutes',
+}
+
+function errorOf(e: unknown): { field: FormField; message: string } {
+  if (e instanceof ApiError && e.status === 400 && e.field && FIELD_OF[e.field]) {
+    return { field: FIELD_OF[e.field], message: e.message }
+  }
+  if (e instanceof ApiError && e.code === 'limit_reached') return { field: 'form', message: e.message }
+  if (e instanceof ApiError && e.status === 404) return { field: 'form', message: 'This group was deleted elsewhere.' }
+  return { field: 'form', message: 'Not saved. The server could not be reached.' }
+}
+
+/**
+ * Add or edit one group, inline (P8, D7). A new group's `Idempotency-Key`
+ * is made when the form opens and kept, so pressing Save again after a lost
+ * answer cannot create the group twice.
+ */
+function BlockGroupForm({
+  group,
+  backend,
+  onDone,
+}: {
+  group: BlockGroup | null
+  backend: BlockingBackend
+  onDone: (next: { saved?: BlockGroup; deleted?: string }) => void
+}) {
+  const [d, setD] = useState<Draft>(() => (group ? draftOf(group) : NEW_DRAFT))
+  const [key] = useState(newGroupKey)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<{ field: FormField; message: string } | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }))
+  const errFor = (f: FormField) => (err?.field === f ? err.message : null)
+  const label = group ? `Edit ${group.name}` : 'New group'
+
+  async function save() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const input = inputOf(d)
+      const saved = group
+        ? await backend.updateGroup(group.id, changed(group, input))
+        : await backend.createGroup(input, key)
+      onDone({ saved })
+    } catch (e) {
+      console.error('menubar: block group not saved', e)
+      setErr(errorOf(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    if (!group) return
+    setBusy(true)
+    setErr(null)
+    try {
+      await backend.deleteGroup(group.id)
+      onDone({ deleted: group.id })
+    } catch (e) {
+      console.error('menubar: block group not deleted', e)
+      setErr(errorOf(e))
+      setConfirming(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toggleDay(day: number) {
+    set({
+      scheduleDays: d.scheduleDays.includes(day)
+        ? d.scheduleDays.filter((x) => x !== day)
+        : [...d.scheduleDays, day],
+    })
+  }
+
+  return (
+    <div className="mb-bgform" role="group" aria-label={label}>
+      <label className="mb-set">
+        <span>Name</span>
+        <input
+          className="mb-in mb-bg-name"
+          aria-label="Name"
+          aria-invalid={errFor('name') ? true : undefined}
+          value={d.name}
+          maxLength={80}
+          onChange={(e) => set({ name: e.target.value })}
+        />
+        {errFor('name') ? <span className="mb-set-err">{errFor('name')}</span> : null}
+      </label>
+      <div className="mb-set mb-bg-col">
+        <span>Sites</span>
+        <textarea
+          className="mb-in mb-bg-sites"
+          aria-label="Sites"
+          aria-invalid={errFor('domains') ? true : undefined}
+          placeholder="example.com"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          value={d.sites}
+          onChange={(e) => set({ sites: e.target.value })}
+        />
+        {errFor('domains') ? <span className="mb-set-err">{errFor('domains')}</span> : null}
+      </div>
+      <Switch label="Block during focus" on={d.blockInFocus} onChange={(on) => set({ blockInFocus: on })} />
+      <Switch
+        label="Block on a schedule"
+        on={d.blockOnSchedule}
+        onChange={(on) => set({ blockOnSchedule: on })}
+      />
+      {d.blockOnSchedule ? (
+        <>
+          <div className="mb-set">
+            <span>Days</span>
+            <div className="mb-days" role="group" aria-label="Schedule days">
+              {WEEK.map((day) => {
+                const [letter, name] = DAYS[day]
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className="mb-day"
+                    aria-label={name}
+                    aria-pressed={d.scheduleDays.includes(day)}
+                    onClick={() => toggleDay(day)}
+                  >
+                    {letter}
+                  </button>
+                )
+              })}
+            </div>
+            {errFor('scheduleDays') ? <span className="mb-set-err">{errFor('scheduleDays')}</span> : null}
+          </div>
+          <div className="mb-set">
+            <span>Hours</span>
+            <span className="mb-set-wrap">
+              <input
+                type="time"
+                className="mb-in mb-time-in"
+                aria-label="From"
+                aria-invalid={errFor('schedule') ? true : undefined}
+                value={d.scheduleFrom}
+                onChange={(e) => set({ scheduleFrom: e.target.value })}
+              />
+              <input
+                type="time"
+                className="mb-in mb-time-in"
+                aria-label="To"
+                aria-invalid={errFor('schedule') ? true : undefined}
+                value={d.scheduleTo}
+                onChange={(e) => set({ scheduleTo: e.target.value })}
+              />
+            </span>
+            {errFor('schedule') ? <span className="mb-set-err">{errFor('schedule')}</span> : null}
+          </div>
+        </>
+      ) : null}
+      <Switch label="Daily allowance" on={d.dailyLimitOn} onChange={(on) => set({ dailyLimitOn: on })} />
+      {d.dailyLimitOn ? (
+        <label className="mb-set">
+          <span>Minutes a day</span>
+          <input
+            type="number"
+            className="mb-in mb-bg-min"
+            aria-label="Minutes a day"
+            aria-invalid={errFor('dailyLimitMinutes') ? true : undefined}
+            min={1}
+            max={1440}
+            value={d.dailyLimitMinutes}
+            onChange={(e) => set({ dailyLimitMinutes: e.target.value })}
+          />
+          {errFor('dailyLimitMinutes') ? (
+            <span className="mb-set-err">{errFor('dailyLimitMinutes')}</span>
+          ) : null}
+        </label>
+      ) : null}
+      {errFor('form') ? (
+        <p className="mb-set-err" role="alert">
+          {errFor('form')}
+        </p>
+      ) : null}
+      {confirming && group ? (
+        <div className="mb-set" role="group" aria-label={`Delete ${group.name}?`}>
+          <span>{`Delete ${group.name}?`}</span>
+          <span className="mb-set-wrap">
+            <button type="button" className="mb-fbtn" disabled={busy} onClick={() => void remove()}>
+              Delete
+            </button>
+            <button type="button" className="mb-fbtn" disabled={busy} onClick={() => setConfirming(false)}>
+              Keep
+            </button>
+          </span>
+        </div>
+      ) : (
+        <div className="mb-set">
+          {group ? (
+            <button type="button" className="mb-fbtn" disabled={busy} onClick={() => setConfirming(true)}>
+              Delete group
+            </button>
+          ) : (
+            <span />
+          )}
+          <span className="mb-set-wrap">
+            <button type="button" className="mb-fbtn" disabled={busy} onClick={() => onDone({})}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="mb-fbtn mb-fbtn-pri"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              Save
+            </button>
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function BlockingSettings({ backend }: { backend: BlockingBackend }) {
   const [onMac, setOnMac] = useState(() => readBlockerPrefs().enabled)
-  const [groups, setGroups] = useState<BlockGroup[] | null>(null)
+  // The last list read shows at once; the read replaces it.
+  const [groups, setGroups] = useState<BlockGroup[]>(() => backend.cachedGroups())
   const [state, setState] = useState<BlockerState | null>(null)
   const [checking, setChecking] = useState(false)
+  /** The group being edited, `'new'` for the add form, or null. */
+  const [editing, setEditing] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -649,10 +960,7 @@ function BlockingSettings({ backend }: { backend: BlockingBackend }) {
       .then((g) => {
         if (live) setGroups(g)
       })
-      .catch((e: unknown) => {
-        console.error('menubar: block groups not read', e)
-        if (live) setGroups([])
-      })
+      .catch((e: unknown) => console.error('menubar: block groups not read', e))
     backend
       .state()
       .then((s) => {
@@ -677,11 +985,22 @@ function BlockingSettings({ backend }: { backend: BlockingBackend }) {
   async function setGroup(id: string, enabled: boolean) {
     try {
       const next = await backend.setGroupEnabled(id, enabled)
-      setGroups((prev) => (prev ?? []).map((g) => (g.id === id ? next : g)))
+      setGroups((prev) => prev.map((g) => (g.id === id ? next : g)))
     } catch (e) {
       console.error('menubar: block group not changed', e)
     }
-    void backend.sync()
+  }
+
+  function done({ saved, deleted }: { saved?: BlockGroup; deleted?: string }) {
+    setEditing(null)
+    if (saved) {
+      setGroups((prev) =>
+        prev.some((g) => g.id === saved.id)
+          ? prev.map((g) => (g.id === saved.id ? saved : g))
+          : [...prev, saved],
+      )
+    }
+    if (deleted) setGroups((prev) => prev.filter((g) => g.id !== deleted))
   }
 
   async function check() {
@@ -697,34 +1016,56 @@ function BlockingSettings({ backend }: { backend: BlockingBackend }) {
   }
 
   const browsers = (state?.browsers ?? []).filter((b) => b.status !== 'not_installed')
-  // Today's count, live through the `blocker` event. Only for a group the
-  // dashboard gave an allowance (the shell lists every such group it holds).
+  // Today's count, live through the `blocker` event. Only for a group with
+  // an allowance (the shell lists every such group it holds).
   const usageOf = (g: BlockGroup) =>
     g.dailyLimitOn ? (state?.usage ?? []).find((u) => u.id === g.id) : undefined
 
   return (
     <Section label="Blocking">
       <Switch label="Block sites on this Mac" on={onMac} onChange={setMac} />
-      {groups !== null && groups.length === 0 ? (
-        <span className="mb-set-note">Block groups move to the server in P8.</span>
-      ) : null}
-      {(groups ?? []).map((g) => (
-        <div key={g.id}>
-          <Switch
-            label={g.name}
-            on={g.enabled}
-            onChange={(on) => void setGroup(g.id, on)}
-          />
-          <span className="mb-set-note">
-            {`${g.domains.length} sites`} · {ruleSummary(g)}
-          </span>
-          {usageOf(g) ? (
-            <span className="mb-set-note" data-usage={g.id}>
-              {usageLine(usageOf(g)!)}
-            </span>
-          ) : null}
+      {groups.map((g) =>
+        editing === g.id ? (
+          <BlockGroupForm key={g.id} group={g} backend={backend} onDone={done} />
+        ) : (
+          <div key={g.id} data-group={g.id}>
+            <Switch label={g.name} on={g.enabled} onChange={(on) => void setGroup(g.id, on)} />
+            <div className="mb-bg-row">
+              <span className="mb-set-note">
+                {`${g.domains.length} sites`} · {ruleSummary(g)}
+              </span>
+              <button
+                type="button"
+                className="mb-mini"
+                aria-label={`Edit ${g.name}`}
+                disabled={editing !== null}
+                onClick={() => setEditing(g.id)}
+              >
+                Edit
+              </button>
+            </div>
+            {usageOf(g) ? (
+              <span className="mb-set-note" data-usage={g.id}>
+                {usageLine(usageOf(g)!)}
+              </span>
+            ) : null}
+          </div>
+        ),
+      )}
+      {editing === 'new' ? (
+        <BlockGroupForm group={null} backend={backend} onDone={done} />
+      ) : (
+        <div className="mb-set">
+          <button
+            type="button"
+            className="mb-fbtn"
+            disabled={editing !== null}
+            onClick={() => setEditing('new')}
+          >
+            Add group
+          </button>
         </div>
-      ))}
+      )}
       {browsers.map((b) => (
         <div className="mb-set" key={b.name} data-browser={b.name}>
           <span>{b.name}</span>

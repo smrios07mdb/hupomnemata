@@ -53,9 +53,10 @@ use crate::pomodoro::json_string;
 use crate::sound::{run_with_timeout, Run, TIMEOUT};
 
 const OSASCRIPT: &str = "/usr/bin/osascript";
-/// The dashboard's own pages, the blocked page among them, are never blocked.
-pub const EXEMPT_PREFIX: &str = "https://smrios07mdb.github.io/dashboard/";
-pub const BLOCKED_PAGE: &str = "https://smrios07mdb.github.io/dashboard/blocked.html";
+/// The Hupomnemata server's pages, the blocked page among them, are never
+/// blocked (P8: the blocked page moved there from the old dashboard).
+pub const EXEMPT_PREFIX: &str = "https://hupomnemata.fly.dev/";
+pub const BLOCKED_PAGE: &str = "https://hupomnemata.fly.dev/hupo/blocked.html";
 /// Joins a window id and its URL in the read's output (ASCII unit separator).
 const SEP: char = '\u{1f}';
 
@@ -1291,14 +1292,14 @@ mod tests {
     }
 
     #[test]
-    fn verdict_exempts_the_dashboard_and_the_blocked_page() {
-        let c = cfg(vec![group(&["github.io", "smrios07mdb.github.io"], true, &[])]);
-        assert_eq!(verdict(&c, true, NOW, "https://smrios07mdb.github.io/dashboard/"), None);
+    fn verdict_exempts_the_server_and_the_blocked_page() {
+        let c = cfg(vec![group(&["fly.dev", "github.io", "smrios07mdb.github.io"], true, &[])]);
+        assert_eq!(verdict(&c, true, NOW, "https://hupomnemata.fly.dev/"), None);
         assert_eq!(verdict(&c, true, NOW, &Reason::Focus.url()), None);
-        assert_eq!(
-            verdict(&c, true, NOW, "https://smrios07mdb.github.io/other/"),
-            Some(Reason::Focus)
-        );
+        assert_eq!(Reason::Focus.url(), "https://hupomnemata.fly.dev/hupo/blocked.html#focus");
+        assert_eq!(verdict(&c, true, NOW, "https://other.fly.dev/"), Some(Reason::Focus));
+        let old_dashboard = "https://smrios07mdb.github.io/dashboard/"; // no longer exempt (P8)
+        assert_eq!(verdict(&c, true, NOW, old_dashboard), Some(Reason::Focus));
     }
 
     // ---- anything_active / next_start ----
@@ -1914,13 +1915,13 @@ end if"
     }
 
     #[test]
-    fn verdict_limit_still_exempts_the_dashboard() {
-        let c = day_cfg(vec![limited("a", &["github.io"], 1)]);
+    fn verdict_limit_still_exempts_the_server() {
+        let c = day_cfg(vec![limited("a", &["fly.dev"], 1)]);
         let u = used("a", 5 * MIN);
-        assert_eq!(super::verdict(&c, false, NOW, &u, DAY0, "https://smrios07mdb.github.io/dashboard/"), None);
+        assert_eq!(super::verdict(&c, false, NOW, &u, DAY0, "https://hupomnemata.fly.dev/"), None);
         assert_eq!(super::verdict(&c, false, NOW, &u, DAY0, &Reason::Limit.url()), None);
         assert_eq!(
-            super::verdict(&c, false, NOW, &u, DAY0, "https://smrios07mdb.github.io/other/"),
+            super::verdict(&c, false, NOW, &u, DAY0, "https://other.fly.dev/"),
             Some(Reason::Limit)
         );
     }

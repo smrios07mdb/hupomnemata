@@ -11,6 +11,12 @@ const h = vi.hoisted(() => ({
   /** Every `watchBlocker` listener, so a test can send the shell's state. */
   blocker: new Set<(s: unknown) => void>(),
   listGroups: vi.fn(async () => [] as unknown[]),
+  /**
+   * The API's answers (P8): every request the client sends in these tests
+   * reaches this, never the network. Unanswered paths are a 503.
+   */
+  api: null as null | ((path: string, method: string) => { status?: number; body?: unknown } | undefined),
+  apiCalls: [] as string[],
   clearToken: vi.fn(async () => {}),
   /** The session sync (P7) is its own module, tested with a fake server. */
   sync: {
@@ -102,6 +108,8 @@ vi.mock('./native', () => {
   }
   return {
     ...h.native,
+    // Outside Tauri: the client's fetch is the page's, stubbed below (P8).
+    inTauri: () => false,
     popoverIsShown: async () => false,
     watchPopover: (on: (shown: boolean) => void) => {
       h.popover.add(on)
@@ -122,6 +130,24 @@ vi.mock('./native', () => {
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+beforeEach(() => {
+  h.api = null
+  h.apiCalls = []
+  vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(url))
+    const method = init?.method ?? 'GET'
+    h.apiCalls.push(`${method} ${u.pathname}`)
+    const r = h.api?.(u.pathname, method) ?? {
+      status: 503,
+      body: { error: { code: 'unavailable', message: 'test' } },
+    }
+    return new Response(r.body === undefined ? null : JSON.stringify(r.body), {
+      status: r.status ?? 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+})
 
 import App from './App'
 import { createClient } from './ot/client'
@@ -545,13 +571,105 @@ describe('menubar App — site blocking (chunk 99, D20)', () => {
       (c) => (c[0] as { enabled: boolean }).enabled,
     ).length
 
-  it('sign-in sends the rules: none until block groups reach the server (P8)', async () => {
+  const GROUP = {
+    id: 'g1',
+    name: 'News',
+    domains: ['example.com'],
+    enabled: true,
+    blockInFocus: true,
+    blockOnSchedule: false,
+    dailyLimitOn: false,
+    scheduleDays: [6, 7],
+    scheduleFrom: '09:00',
+    scheduleTo: '17:00',
+    dailyLimitMinutes: 30,
+    position: 1,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  const reads = () => h.apiCalls.filter((c) => c === 'GET /api/v1/block-groups').length
+  const serve = (groups: unknown[] | number) => {
+    h.api = (path, method) => {
+      if (path === '/api/v1/me') return { body: { user: { id: 'u1' } } }
+      if (path === '/api/v1/block-groups' && method === 'GET') {
+        return typeof groups === 'number'
+          ? { status: groups, body: { error: { code: 'x', message: 'x' } } }
+          : { body: { blockGroups: groups } }
+      }
+      return undefined
+    }
+  }
+  const sentIds = () =>
+    h.native.blockerConfigure.mock.calls.map((c) => (c[0] as { ids: string[] }).ids)
+
+  it('sign-in reads the groups, caches them and sends their rules (P8)', async () => {
+    serve([GROUP])
     h.session = { user: { id: 'u1' }, loading: false }
     render(<App />)
+    await waitFor(() => expect(sentIds()).toContainEqual(['g1']))
+    const cached = JSON.parse(localStorage.getItem('hup:mb:block-groups')!)
+    expect(cached.owner).toBe('u1')
+    expect(cached.groups[0].scheduleDays).toEqual([0, 6])
+    expect(h.native.blockerConfigure).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, domains: [['example.com']] }),
+    )
+  })
+
+  it('a failed read (offline, 500) sends the cached list', async () => {
+    serve([GROUP])
+    h.session = { user: { id: 'u1' }, loading: false }
+    const { unmount } = render(<App />)
+    await waitFor(() => expect(sentIds()).toContainEqual(['g1']))
+    unmount()
+    h.native.blockerConfigure.mockClear()
+    serve(500)
+    render(<App />)
+    await waitFor(() => expect(reads()).toBeGreaterThan(1))
+    await waitFor(() => expect(sentIds()).toContainEqual(['g1']))
+    expect(sentIds().every((ids) => ids.length === 0 || ids[0] === 'g1')).toBe(true)
+  })
+
+  it('reads again on each show and every 5 minutes', async () => {
+    serve([GROUP])
+    const every = vi.spyOn(globalThis, 'setInterval')
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(reads()).toBeGreaterThan(0))
+    await act(async () => {})
+    const launched = reads()
+    show()
+    await waitFor(() => expect(reads()).toBeGreaterThan(launched))
+    await act(async () => {})
+    const before = reads()
+    const tick = every.mock.calls.find((c) => c[1] === 5 * 60 * 1000)![0] as () => void
+    await act(async () => tick())
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    every.mockRestore()
+  })
+
+  it('a 401 on the read signs out', async () => {
+    serve(401)
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    await waitFor(() => expect(h.clearToken).toHaveBeenCalled())
+    await waitFor(() => expect(h.native.blockerConfigure).toHaveBeenCalledWith(DISABLED))
+  })
+
+  it('the enabled switch patches, then reads again', async () => {
+    serve([GROUP])
+    const base = h.api!
+    h.api = (path, method) =>
+      method === 'PATCH' && path === '/api/v1/block-groups/g1'
+        ? { body: { ...GROUP, enabled: false } }
+        : base(path, method)
+    h.session = { user: { id: 'u1' }, loading: false }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'News' }))
+    await waitFor(() => expect(h.apiCalls).toContain('PATCH /api/v1/block-groups/g1'))
+    const at = h.apiCalls.indexOf('PATCH /api/v1/block-groups/g1')
     await waitFor(() =>
-      expect(h.native.blockerConfigure).toHaveBeenCalledWith(
-        expect.objectContaining({ enabled: true, ids: [], domains: [] }),
-      ),
+      expect(h.apiCalls.slice(at + 1)).toContain('GET /api/v1/block-groups'),
     )
   })
 
@@ -580,15 +698,18 @@ describe('menubar App — site blocking (chunk 99, D20)', () => {
     )
   })
 
-  it('Sign out lifts every block', async () => {
+  it('Sign out lifts every block and clears the cached groups', async () => {
+    serve([GROUP])
     h.session = { user: { id: 'u1' }, loading: false }
     render(<App />)
-    await waitFor(() => expect(configured()).toBeGreaterThan(0))
+    await waitFor(() => expect(sentIds()).toContainEqual(['g1']))
+    expect(localStorage.getItem('hup:mb:block-groups')).not.toBeNull()
     h.native.blockerConfigure.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() =>
       expect(h.native.blockerConfigure).toHaveBeenCalledWith(DISABLED),
     )
+    await waitFor(() => expect(localStorage.getItem('hup:mb:block-groups')).toBeNull())
   })
 })
 
