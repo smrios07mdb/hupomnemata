@@ -86,6 +86,9 @@ const (
 	// KindMemory is a fact the assistant remembers (OpenSpec change
 	// assistant-memory, D1), restored verbatim from an own export with its id.
 	KindMemory = "memory"
+	// KindBlockGroup is a Hupomnemata site block group (hupo-site-block-groups),
+	// restored verbatim from an own export with its id.
+	KindBlockGroup = "block_group"
 	// KindComment is a comment on a task (OpenSpec change todoist-notes-comments):
 	// only the Todoist CSV profile creates one, from a note row.
 	KindComment = "comment"

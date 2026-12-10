@@ -373,6 +373,8 @@ func TestUserExportExcludesAudit(t *testing.T) {
 			"habit_tallies",
 			// desks' request forms (desk-forms).
 			"forms",
+			// Hupomnemata site block groups (hupo-site-block-groups).
+			"block-groups",
 			// the caller's workspaces (workspaces).
 			"workspaces":
 		default:

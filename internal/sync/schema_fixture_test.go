@@ -48,6 +48,7 @@ func TestSchemaMatchesSharedFixture(t *testing.T) {
 	for e, fields := range Schema {
 		got[e] = slices.Sorted(maps.Keys(fields))
 	}
+	delete(got, "block_group") // Hupomnemata: declared in hupo_blockgroup.go, outside the generated fixture
 	if !maps.EqualFunc(got, sortedLists(f.Entities), slices.Equal) {
 		t.Fatalf("sync.Schema and testdata/schema_fixture.json differ:\nSchema  %v\nfixture %v", got, f.Entities)
 	}

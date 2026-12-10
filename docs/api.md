@@ -2511,6 +2511,18 @@ Frames (OpenSpec `calendar-frames`; guide: [frames.md](frames.md)) are the synce
 
 Writes are refused to `read` and `agent` tokens with `403 insufficient_scope`. An invalid value answers `422 invalid_input` with `field`: a title of 1 to 200 characters, a weekday list of distinct digits 1 to 7, times `HH:MM` with the end after the start, a hex colour, a source of the forms above (ids are not resolved: a source that no longer exists reads as none), dates with `until_date` not before `from_date`. On an encrypted account the title is returned as stored and a plaintext title is refused with `409 encryption_enabled`; a device encrypts it.
 
+## Site block groups
+
+Block groups (Hupomnemata fork, OpenSpec `hupo-site-block-groups`; guide: [site-blocking.md](site-blocking.md)) are the synced entity `block_group`, personal like a frame: a named list of sites the Hupomnemata menu bar blocks on the Mac during focus, on a schedule, or past a daily allowance. Stored in plain text, also on an encrypted account.
+
+| Method | Path | Auth | Body / answer |
+|---|---|---|---|
+| `GET` | `/api/v1/block-groups` | signed in, any token scope | `{blockGroups: [{id, name, domains, enabled, blockInFocus, blockOnSchedule, dailyLimitOn, scheduleDays, scheduleFrom, scheduleTo, dailyLimitMinutes, position, createdAt, updatedAt}]}`, live groups by position |
+| `POST` | `/api/v1/block-groups` | signed in, write | `{name, domains?, enabled?, blockInFocus?, blockOnSchedule?, dailyLimitOn?, scheduleDays?, scheduleFrom?, scheduleTo?, dailyLimitMinutes?}` → `201` group (enabled, no triggers, ISO days 1–5, 09:00 to 17:00, 30 minutes, last position); honours `Idempotency-Key`; a 51st live group answers `422 limit_reached` |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/block-groups/{id}` | signed in (writes: write) | `PATCH` takes the same fields → `200` group; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found` |
+
+Writes are refused to `read` and `agent` tokens with `403 insufficient_scope`. An invalid value answers `400 invalid_input` with `field`: a name of 1 to 80 characters, up to 200 domains (lowercased, trimmed, duplicates dropped), ISO weekdays 1 to 7, times `HH:MM` with from and to different (from after to runs past midnight), and 1 to 1440 minutes. The export carries the groups under `block-groups`, tombstones included.
+
 ## Calendar slots
 
 Slots (OpenSpec `calendar-slots`; guide: [slots.md](slots.md)) are the synced entity `slot`, personal like a frame: one block on the Day and Week grid that holds a checklist of small tasks, such as "Admin" on Wednesday from 16:00 for 45 minutes. Fields: `title` (content, encrypted for an encrypted account; empty reads as "Slot"), `date` (`YYYY-MM-DD`), `start` (floating wall time `HH:MM`), `minutes` (15 to 480 in steps of 15; the op log accepts 1 to 1440), `task_ids` (ordered task ids, at most 20, written as one whole list), `color` (hex), `created_at`, `deleted_at`. No field is added to tasks: a task is in a slot when the slot lists it and the task is open and due on the slot's date without a time (or has no due date). Devices write slots through `/api/v1/sync`; the REST routes below add the checks.

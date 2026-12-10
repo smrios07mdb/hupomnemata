@@ -6419,6 +6419,695 @@
         "x-opentodo-policy": "owner-only"
       }
     },
+    "/api/v1/block-groups": {
+      "get": {
+        "description": "`{blockGroups: [{id, name, domains, enabled, blockInFocus, blockOnSchedule, dailyLimitOn, scheduleDays, scheduleFrom, scheduleTo, dailyLimitMinutes, position, createdAt, updatedAt}]}`, live groups by position",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#site-block-groups"
+        },
+        "operationId": "getBlockGroups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "blockGroups": [
+                    {}
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "blockGroups": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "blockGroups"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List block groups",
+        "tags": [
+          "Site block groups"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "description": "`{name, domains?, enabled?, blockInFocus?, blockOnSchedule?, dailyLimitOn?, scheduleDays?, scheduleFrom?, scheduleTo?, dailyLimitMinutes?}` → `201` group (enabled, no triggers, ISO days 1–5, 09:00 to 17:00, 30 minutes, last position); honours `Idempotency-Key`; a 51st live group answers `422 limit_reached`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#site-block-groups"
+        },
+        "operationId": "postBlockGroups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "blockInFocus": "example",
+                "blockOnSchedule": "example",
+                "dailyLimitMinutes": "example",
+                "dailyLimitOn": "example",
+                "domains": "example",
+                "enabled": "example",
+                "name": "Ada",
+                "position": "example",
+                "scheduleDays": "example",
+                "scheduleFrom": "example",
+                "scheduleTo": "example"
+              },
+              "schema": {
+                "properties": {
+                  "blockInFocus": {
+                    "type": "string"
+                  },
+                  "blockOnSchedule": {
+                    "type": "string"
+                  },
+                  "dailyLimitMinutes": {
+                    "type": "string"
+                  },
+                  "dailyLimitOn": {
+                    "type": "string"
+                  },
+                  "domains": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "string"
+                  },
+                  "scheduleDays": {
+                    "type": "string"
+                  },
+                  "scheduleFrom": {
+                    "type": "string"
+                  },
+                  "scheduleTo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "blockInFocus",
+                  "blockOnSchedule",
+                  "dailyLimitMinutes",
+                  "dailyLimitOn",
+                  "domains",
+                  "enabled",
+                  "name",
+                  "position",
+                  "scheduleDays",
+                  "scheduleFrom",
+                  "scheduleTo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "blockInFocus": false,
+                  "blockOnSchedule": false,
+                  "createdAt": 1794906000000,
+                  "dailyLimitMinutes": 1,
+                  "dailyLimitOn": false,
+                  "domains": [
+                    "example"
+                  ],
+                  "enabled": false,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "scheduleDays": [
+                    1
+                  ],
+                  "scheduleFrom": "example",
+                  "scheduleTo": "example",
+                  "updatedAt": 1794906000000
+                },
+                "schema": {
+                  "properties": {
+                    "blockInFocus": {
+                      "type": "boolean"
+                    },
+                    "blockOnSchedule": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "dailyLimitMinutes": {
+                      "type": "number"
+                    },
+                    "dailyLimitOn": {
+                      "type": "boolean"
+                    },
+                    "domains": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number"
+                    },
+                    "scheduleDays": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "scheduleFrom": {
+                      "type": "string"
+                    },
+                    "scheduleTo": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "blockInFocus",
+                    "blockOnSchedule",
+                    "createdAt",
+                    "dailyLimitMinutes",
+                    "dailyLimitOn",
+                    "domains",
+                    "enabled",
+                    "id",
+                    "name",
+                    "position",
+                    "scheduleDays",
+                    "scheduleFrom",
+                    "scheduleTo",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "blockInFocus": false,
+                  "blockOnSchedule": false,
+                  "createdAt": 1794906000000,
+                  "dailyLimitMinutes": 1,
+                  "dailyLimitOn": false,
+                  "domains": [
+                    "example"
+                  ],
+                  "enabled": false,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "scheduleDays": [
+                    1
+                  ],
+                  "scheduleFrom": "example",
+                  "scheduleTo": "example",
+                  "updatedAt": 1794906000000
+                },
+                "schema": {
+                  "properties": {
+                    "blockInFocus": {
+                      "type": "boolean"
+                    },
+                    "blockOnSchedule": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "dailyLimitMinutes": {
+                      "type": "number"
+                    },
+                    "dailyLimitOn": {
+                      "type": "boolean"
+                    },
+                    "domains": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number"
+                    },
+                    "scheduleDays": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "scheduleFrom": {
+                      "type": "string"
+                    },
+                    "scheduleTo": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "blockInFocus",
+                    "blockOnSchedule",
+                    "createdAt",
+                    "dailyLimitMinutes",
+                    "dailyLimitOn",
+                    "domains",
+                    "enabled",
+                    "id",
+                    "name",
+                    "position",
+                    "scheduleDays",
+                    "scheduleFrom",
+                    "scheduleTo",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a block group",
+        "tags": [
+          "Site block groups"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/block-groups/{id}": {
+      "delete": {
+        "description": "`PATCH` takes the same fields → `200` group; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#site-block-groups"
+        },
+        "operationId": "deleteBlockGroupsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a block group",
+        "tags": [
+          "Site block groups"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "description": "`PATCH` takes the same fields → `200` group; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#site-block-groups"
+        },
+        "operationId": "getBlockGroupsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "blockInFocus": false,
+                  "blockOnSchedule": false,
+                  "createdAt": 1794906000000,
+                  "dailyLimitMinutes": 1,
+                  "dailyLimitOn": false,
+                  "domains": [
+                    "example"
+                  ],
+                  "enabled": false,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "scheduleDays": [
+                    1
+                  ],
+                  "scheduleFrom": "example",
+                  "scheduleTo": "example",
+                  "updatedAt": 1794906000000
+                },
+                "schema": {
+                  "properties": {
+                    "blockInFocus": {
+                      "type": "boolean"
+                    },
+                    "blockOnSchedule": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "dailyLimitMinutes": {
+                      "type": "number"
+                    },
+                    "dailyLimitOn": {
+                      "type": "boolean"
+                    },
+                    "domains": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number"
+                    },
+                    "scheduleDays": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "scheduleFrom": {
+                      "type": "string"
+                    },
+                    "scheduleTo": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "blockInFocus",
+                    "blockOnSchedule",
+                    "createdAt",
+                    "dailyLimitMinutes",
+                    "dailyLimitOn",
+                    "domains",
+                    "enabled",
+                    "id",
+                    "name",
+                    "position",
+                    "scheduleDays",
+                    "scheduleFrom",
+                    "scheduleTo",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a block group",
+        "tags": [
+          "Site block groups"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "description": "`PATCH` takes the same fields → `200` group; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#site-block-groups"
+        },
+        "operationId": "patchBlockGroupsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "blockInFocus": "example",
+                "blockOnSchedule": "example",
+                "dailyLimitMinutes": "example",
+                "dailyLimitOn": "example",
+                "domains": "example",
+                "enabled": "example",
+                "name": "Ada",
+                "position": "example",
+                "scheduleDays": "example",
+                "scheduleFrom": "example",
+                "scheduleTo": "example"
+              },
+              "schema": {
+                "properties": {
+                  "blockInFocus": {
+                    "type": "string"
+                  },
+                  "blockOnSchedule": {
+                    "type": "string"
+                  },
+                  "dailyLimitMinutes": {
+                    "type": "string"
+                  },
+                  "dailyLimitOn": {
+                    "type": "string"
+                  },
+                  "domains": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "string"
+                  },
+                  "scheduleDays": {
+                    "type": "string"
+                  },
+                  "scheduleFrom": {
+                    "type": "string"
+                  },
+                  "scheduleTo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "blockInFocus",
+                  "blockOnSchedule",
+                  "dailyLimitMinutes",
+                  "dailyLimitOn",
+                  "domains",
+                  "enabled",
+                  "name",
+                  "position",
+                  "scheduleDays",
+                  "scheduleFrom",
+                  "scheduleTo"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "blockInFocus": false,
+                  "blockOnSchedule": false,
+                  "createdAt": 1794906000000,
+                  "dailyLimitMinutes": 1,
+                  "dailyLimitOn": false,
+                  "domains": [
+                    "example"
+                  ],
+                  "enabled": false,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "scheduleDays": [
+                    1
+                  ],
+                  "scheduleFrom": "example",
+                  "scheduleTo": "example",
+                  "updatedAt": 1794906000000
+                },
+                "schema": {
+                  "properties": {
+                    "blockInFocus": {
+                      "type": "boolean"
+                    },
+                    "blockOnSchedule": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "dailyLimitMinutes": {
+                      "type": "number"
+                    },
+                    "dailyLimitOn": {
+                      "type": "boolean"
+                    },
+                    "domains": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "number"
+                    },
+                    "scheduleDays": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "scheduleFrom": {
+                      "type": "string"
+                    },
+                    "scheduleTo": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "blockInFocus",
+                    "blockOnSchedule",
+                    "createdAt",
+                    "dailyLimitMinutes",
+                    "dailyLimitOn",
+                    "domains",
+                    "enabled",
+                    "id",
+                    "name",
+                    "position",
+                    "scheduleDays",
+                    "scheduleFrom",
+                    "scheduleTo",
+                    "updatedAt"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a block group",
+        "tags": [
+          "Site block groups"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/calendar-feeds/events": {
       "get": {
         "description": "at most 92 days; `{events: [{id, subscriptionId, uid, summary, location, start, end, allDay, free, rev?, access?, changedBy?}], subscriptions: [{id, name, color, enabled, lastSuccessAt, managed?, connectionId?, calendarUrl?, caps?, editEvents?}]}` (`managed`: a calendar of a [calendar sync](https://open-todo.app/docs/api/#calendar-sync) connection, which also carries `connectionId`, `calendarUrl`, `caps` and `editEvents`; its events carry `rev`, the version to send with a change, `access: {update, delete, reason?}` ([Calendar events](https://open-todo.app/docs/api/#calendar-events)) and, while an assistant's change can be undone, `changedBy: {kind: \"assistant\", name}`); answers while calendar feeds or calendar sync is on; `start` and `end` are shaped like a task's `due` (`{date, time?, tz?}`; no `tz` means floating)",
@@ -54329,6 +55018,13 @@
         "url": "https://open-todo.app/docs/api/#server-themes"
       },
       "name": "Server themes"
+    },
+    {
+      "description": "Block groups (Hupomnemata fork, OpenSpec `hupo-site-block-groups`; guide: [site-blocking.md](https://open-todo.app/docs/site-blocking/)) are the synced entity `block_group`, personal like a frame: a named list of sites the Hupomnemata menu bar blocks on the Mac during focus, on a schedule, or past a daily allowance. Stored in plain text, also on an encrypted account.",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#site-block-groups"
+      },
+      "name": "Site block groups"
     },
     {
       "description": "Voice capture sends a recorded phrase through the server to the owner's OpenAI-compatible transcription service (guides: [speech to text](https://open-todo.app/docs/self-hosting/speech-to-text/), [quick add](https://open-todo.app/docs/quick-add/)). The audio and the text stay in memory for the request: never stored, logged or audited. `GET /api/v1/me` carries `speech: {connected, host?}` for every user.",

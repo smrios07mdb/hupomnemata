@@ -55,6 +55,8 @@ type State struct {
 	Objectives []opsync.Entity
 	// Memory is what the assistant remembers, deleted items included (assistant-memory D1).
 	Memory []opsync.Entity
+	// BlockGroups are Hupomnemata site block groups, deleted ones included.
+	BlockGroups []opsync.Entity
 	// Notes are standalone notes, deleted ones included (notes-overview D9).
 	Notes []opsync.Entity
 	// Rules are the account's automation rules (automation-rules).
@@ -304,6 +306,10 @@ func BuildPlan(parsed *Parsed, opts Options, st *State, now time.Time, newID fun
 		sectionByKey: map[string]string{}, implicitSec: map[string]*implicit{}, createdBySource: map[string]string{}}
 	if st.Remembered == nil {
 		st.Remembered = map[string][]string{}
+	}
+	pl.byKind[KindBlockGroup] = map[string]opsync.Entity{} // Hupomnemata
+	for _, e := range st.BlockGroups {
+		pl.byKind[KindBlockGroup][e.String("id")] = e
 	}
 	for kind, list := range map[string][]opsync.Entity{KindProject: st.Projects, KindLabel: st.Labels, KindTask: st.Tasks,
 		KindSection: st.Sections, KindReminder: st.Reminders, KindView: st.Views, KindRule: st.Rules, KindUserPrefs: st.UserPrefs, KindAttachment: st.Attachments, KindTimeEntry: st.TimeEntries, KindPlace: st.Places, KindField: st.Fields, KindReview: st.Review, KindProjectPrefs: st.ProjectPrefs, KindNote: st.Notes, KindTheme: st.Themes, KindObjective: st.Objectives, KindMemory: st.Memory, KindComment: st.Comments} {

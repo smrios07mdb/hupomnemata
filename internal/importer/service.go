@@ -234,6 +234,9 @@ func (s *Service) loadState(ctx context.Context, uid, profile string) (*State, e
 	}
 	if profile == "opentodo" { // only an own export carries comments with ids
 		var err error
+		if st.BlockGroups, err = s.sync.List(ctx, uid, KindBlockGroup, true); err != nil { // Hupomnemata
+			return nil, err
+		}
 		if st.Comments, err = s.sync.List(ctx, uid, KindComment, true); err != nil {
 			return nil, err
 		}
@@ -631,6 +634,7 @@ func (s *Service) Undo(ctx context.Context, uid, id string) (*Job, error) {
 		return nil, err
 	}
 	undoKinds := []string{KindComment, KindAttachment, KindTimeEntry, KindReminder, KindTask, KindNote, KindField, KindSection, KindProject, KindLabel, KindView, KindRule, KindPlace, KindTheme, KindObjective, KindMemory}
+	undoKinds = append(undoKinds, KindBlockGroup) // Hupomnemata
 	created := map[string]map[string]bool{}
 	for _, k := range undoKinds {
 		created[k] = map[string]bool{}

@@ -149,6 +149,7 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	s.registerPlaceRoutes(mux)
 	// Calendar frames (OpenSpec change calendar-frames).
 	s.registerFrameRoutes(mux)
+	s.registerBlockGroupRoutes(mux) // Hupomnemata: blockgroups.go
 	// Calendar slots (OpenSpec change calendar-slots).
 	s.registerSlotRoutes(mux)
 	s.registerQuickAddRoutes(mux)

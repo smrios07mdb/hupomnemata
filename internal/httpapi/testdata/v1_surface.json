@@ -2408,6 +2408,23 @@
         "uploaded_at": "nullable_number",
         "url": "nullable_text"
       },
+      "block-groups": {
+        "block_in_focus": "bool",
+        "block_on_schedule": "bool",
+        "created_at": "number",
+        "daily_limit_minutes": "positive_int",
+        "daily_limit_on": "bool",
+        "deleted_at": "nullable_number",
+        "domains": "string_list",
+        "enabled": "bool",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "schedule_days": "weekdays",
+        "schedule_from": "clock",
+        "schedule_to": "clock",
+        "updated_at": "number"
+      },
       "comments": {
         "author_id": "id",
         "body": "string",
@@ -2798,6 +2815,7 @@
     "format": "opentodo-export",
     "members": {
       "attachments": "array",
+      "block-groups": "array",
       "comments": "array",
       "encryption": "object|null",
       "exportedAt": "string",
@@ -3627,6 +3645,22 @@
       "uploaded_at": "nullable_number",
       "url": "nullable_text"
     },
+    "block_group": {
+      "block_in_focus": "bool",
+      "block_on_schedule": "bool",
+      "created_at": "number",
+      "daily_limit_minutes": "positive_int",
+      "daily_limit_on": "bool",
+      "deleted_at": "nullable_number",
+      "domains": "string_list",
+      "enabled": "bool",
+      "name": "string",
+      "position": "number",
+      "schedule_days": "weekdays",
+      "schedule_from": "clock",
+      "schedule_to": "clock",
+      "updated_at": "number"
+    },
     "comment": {
       "author_id": "id",
       "body": "string",
@@ -4044,6 +4078,28 @@
     },
     "DELETE /api/v1/backups/restore/{id}": {
       "policy": "owner-only"
+    },
+    "DELETE /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
+      },
+      "statuses": [
+        "204"
+      ]
     },
     "DELETE /api/v1/calendar-feeds/feed": {
       "policy": "signed-in"
@@ -4835,6 +4891,37 @@
         "settings.webdav.allowHttp": "boolean",
         "settings.webdav.url": "string",
         "settings.webdav.username": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/block-groups": {
+      "policy": "signed-in",
+      "response": {
+        "blockGroups": "array"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
       },
       "statuses": [
         "200"
@@ -7854,6 +7941,41 @@
         "200"
       ]
     },
+    "PATCH /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "blockInFocus": "string",
+        "blockOnSchedule": "string",
+        "dailyLimitMinutes": "string",
+        "dailyLimitOn": "string",
+        "domains": "string",
+        "enabled": "string",
+        "name": "string",
+        "position": "string",
+        "scheduleDays": "string",
+        "scheduleFrom": "string",
+        "scheduleTo": "string"
+      },
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
     "PATCH /api/v1/calendar-feeds/subscriptions/{id}": {
       "policy": "signed-in",
       "request": {
@@ -9178,6 +9300,42 @@
       },
       "statuses": [
         "200"
+      ]
+    },
+    "POST /api/v1/block-groups": {
+      "policy": "signed-in",
+      "request": {
+        "blockInFocus": "string",
+        "blockOnSchedule": "string",
+        "dailyLimitMinutes": "string",
+        "dailyLimitOn": "string",
+        "domains": "string",
+        "enabled": "string",
+        "name": "string",
+        "position": "string",
+        "scheduleDays": "string",
+        "scheduleFrom": "string",
+        "scheduleTo": "string"
+      },
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
+      },
+      "statuses": [
+        "200",
+        "201"
       ]
     },
     "POST /api/v1/calendar-feeds/feed": {
