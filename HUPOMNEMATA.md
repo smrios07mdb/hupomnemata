@@ -69,7 +69,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Preferences (`day_start`, focus fields) come from `GET /api/v1/export` at sign-in and at most once a day. Pomodoro still uses its local preferences.
 - Offline, the last good list is cached and shown with an "Offline" line. There is no write queue beyond the scratchpad draft.
 - Block groups get an empty, read-only backend ("Block groups move to the server in P8"; done in P8, see Decisions (P8)). The sessions ledger is not drained, and no code path deletes a row.
-- The footer button "Open Hupomnemata" opens the signed-in server. MCP on the server stays off.
+- The footer button "Open Hupomnemata" opens the signed-in server. MCP on the server is on (Krisp K-1, 2026-12-10): writes enabled for one claude.ai OAuth client (agent); see Decisions (Krisp K-1).
 - **API calls go through Rust (fourth Rust edit).** The server's CORS parser (`ParseOrigin`, `internal/config/cors.go`) accepts only http and https origins. The popover's origin is `tauri://localhost`, so it cannot be allowed without changing upstream Go, and the web view's own fetch failed the preflight (405).
   - The client uses `tauri-plugin-http` 2.9.0, crate and `@tauri-apps/plugin-http` both. 2.10 needs Tauri 2.13, and Tauri stays at 2.12.5. The crate is built without default features, so it has no cookie jar.
   - `http:default` is granted in the popover's capability only, with the allowlist `https://hupomnemata.fly.dev/*`, `http://127.0.0.1:*/*`, `http://localhost:*/*`. The client refuses any other server before a request.
@@ -213,6 +213,25 @@ The migration script lives in the old repo, `scripts/hupo-migrate/` (`caa7702`);
 - **Cleanup.** Fixture deleted by id (204); groups equal the before-state (2); no running entry. Windows: this run's example.com window closed by URL (1) and its app window by id (1). P8b's 4 leftover windows did not match the URL rule and were no longer open: no Chrome window was on `/hupo/`, one on the app's origin (left, not ours).
 - **Run deviations.** (1) `SERVER_PAGES.push(...)` on its own line instead of a spread in the upstream array (decision 2), so the edit is additive. (2) The first Step 5.2 attempt took the worker's precache list as its version, which does not change when only sw.js's own code changes, and it lost the old-worker profile; the check was redone with the rebuilt pre-deploy sw.js and the CDP script fetch time. (3) The Chrome title was read through Chrome's AppleScript by the new window's id, not System Events, so no other window was read; class printed only.
 - **P8b follow-up resolved:** a blocked tab shows the blocked page in a browser with the web app installed.
+
+### Decisions (Krisp K-1)
+
+Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (not in this repo). In short: after Sergio's Krisp meetings, a Claude scheduled task in the cloud reads Krisp and writes a summary note plus Sergio's own action items (Inbox, label `meeting`) into Hupomnemata through the fork's MCP server. K-1 prepares the server side only: no fork code, no deploy, no image run, nothing to OpenTodoApp/OpenTodo, the fork's `main` untouched, `list_block_groups` stays out of MCP.
+
+1. **Owner switches through a short-lived session.** curl login with the owner password from Keychain (`hupo-owner-password`), email from `GET /api/v1/me` held in a variable; cookie jar in the run folder (600), deleted at the end.
+2. **All three switches on.** `PUT /api/v1/settings/mcp {"enabled": true, "writes_enabled": true}` (session); `PUT /api/v1/me/agent-access {"allow_writes": true}` (full token).
+3. **One OAuth client for claude.ai.** `{"name": "Claude (claude.ai)", "scope": "agent", "platform": "anthropic"}`; client id and secret only in Keychain (account `hupomnemata`, services `hupo-claude-oauth-client-id`, `hupo-claude-oauth-secret`).
+4. **Server smoke with a temporary agent token** (`krisp-k1-<runId>`), made with the session, deleted by id at the end; its secret never left one process.
+5. **Label `meeting`** created once with the full token through `POST /api/v1/labels`; the scheduled task uses its id.
+
+- **Run** `k112101504`. R1: `hupo` = `origin/hupo` = `7bd9400`, `origin/main` `1624757`, health `dev+652d76d`, encryption off, MCP off (enabled false, writes false), allow_writes false, clients 200 (0 clients), owner password present, both OAuth Keychain items absent.
+- **Backup** `opentodo-20261210-200454-85182aa2.tar.gz.enc`, 455,417 B (manual, `POST /backups/run` 202).
+- **Session** login 200, no `mfaRequired`; logout 204; jar and script deleted.
+- **Switches** `settings/mcp` `{enabled: true, writes_enabled: true, endpoint: https://hupomnemata.fly.dev/mcp}`; `agent-access` `{allow_writes: true, owner_allows_writes: true, mcp_enabled: true}`. Discovery: `/.well-known/oauth-protected-resource/mcp` 200 (resource `https://hupomnemata.fly.dev/mcp`), `/.well-known/oauth-authorization-server` 200 (registration `https://hupomnemata.fly.dev/oauth/register`).
+- **OAuth client** clients before: 0. Created 201, scope `agent`, redirect URIs `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`; Keychain lengths: client id 36, secret 43. Grants after the run: 0 (claude.ai not connected yet).
+- **Label** `meeting` = `d120e6ed-213b-4d85-b853-1ff06ff803c6` (created).
+- **Smoke** (agent token `7905bd86-…`): `initialize` 200 (2025-06-18); `tools/list` 59 tools incl. `list_projects`, `create_tasks`, `trash_tasks`, `create_note`, `append_to_note`; `list_projects` 22; `create_tasks` `Smoke-k112101504-K1` with label `meeting` → `0394cb8b-dbd8-881f-bff1-ff191e83c5a3`, Inbox (`project_id` null); the same `client_request_id` again → same id; `trash_tasks` → `trashed`; token `DELETE` 204, no `krisp-k1` token left. After: the task has `deleted_at` set (`GET /tasks/{id}` 404, listed with `include_deleted=true`), label `meeting` on it; `settings/mcp` still enabled with writes.
+- **Next (Sergio):** add the claude.ai custom connector with the Keychain client id and secret, consent with All workspaces; then K-2 smoke and the scheduled task from the cloud session.
 
 ## Port progress
 
