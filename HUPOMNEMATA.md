@@ -25,6 +25,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | 2026-12-10 | Menu bar block groups (`hupo-menubar-block-groups`): read from the server with a cache, edited in Settings › Blocking, enforced by the blocker; the blocker exempts `https://hupomnemata.fly.dev/` | `menubar/`, `openspec/specs/hupo-menubar/`, `changelog.d/Added/hupo-menubar-block-groups.md` |
 | 2026-12-10 | Blocked page served by the server at `/hupo/blocked.html` (no script, same-origin mark) | `web/public/hupo/` |
 | 2026-12-10 | Menu bar blocker reads and writes every process of a browser by pid (`hupo-blocker-multi-instance`): Apple Events from Rust addressed by process id, so a second Chrome no longer stops blocking; unique accessible names in Settings (Block on <day>, Block from, Block until); "1 site" | `menubar/`, `openspec/specs/hupo-menubar/`, `changelog.d/Fixed/hupo-blocker-multi-instance.md` |
+| 2026-12-10 | Blocked page shown in a browser that has the web app installed (`hupo-blocked-page-sw`): the service worker leaves `/hupo/` navigations to the server. Second upstream web edit (3 added lines in `web/src/sw.ts`) | `web/src/lib/hupo/swPaths.ts`, `web/src/sw.ts` (+3), `openspec/specs/hupo-site-block-groups/`, `changelog.d/Fixed/hupo-blocked-page-sw.md` |
 
 ## Deploy
 
@@ -192,6 +193,20 @@ The migration script lives in the old repo, `scripts/hupo-migrate/` (`caa7702`);
 - **Settings (native).** Row `1 site · Thu 1:27 PM – 2:14 PM`; form: `Block on Thursday` pressed, `Block on Monday` not, `Block from` and `Block until` present; Cancel saved nothing (`updatedAt` = `createdAt`). One control named `Thursday` in the whole popover (meditation's).
 - **Harness.** The redirected tab in Sergio's signed-in Chrome shows the app, not "Blocked · Hupomnemata": `web/src/sw.ts` answers any navigation it does not list (including `/hupo/blocked.html`) with the app shell. The probe classified windows by a title containing "Hupomnemata" and counted deltas. Opening the popover needs a non-full-screen app in front, and the first ⌥H after launch was lost. `open -na` briefly starts a second Chrome process of its own.
 - **Follow-up (not a P8b fix).** The service worker serves the app for `/hupo/blocked.html` in a signed-in browser, so a blocked tab shows the app instead of the blocked page. A `web/` change (outside P8b's scope).
+
+### Decisions (P8c)
+
+1. **Route.** A navigation whose path starts with `/hupo/` is answered by `serverDocument(event)`, like `SERVER_PAGES`: the server's document from the network, sandboxed (`sandbox allow-forms allow-same-origin`) once refusal is on. The page runs no script, so the sandbox changes nothing it does. Production's signed list has `refuse: false` (report-only), so today it passes unchanged.
+2. **Fork-only module, minimal upstream edit.** `web/src/lib/hupo/swPaths.ts` exports `HUPO_SERVER_PAGES = [/^\/hupo\//]`. `web/src/sw.ts` gains 3 lines, 0 removed: `import { HUPO_SERVER_PAGES } from './lib/hupo/swPaths'` (after the `pagePolicy` import), and after the upstream `const SERVER_PAGES = [/^\/app\/sign-in$/]`, which stays unchanged, `// Hupomnemata: the blocked page is the server's (lib/hupo/swPaths.ts).` and `SERVER_PAGES.push(...HUPO_SERVER_PAGES)`. A `push` on its own line instead of a spread inside the upstream array literal keeps the upstream line intact (an in-literal spread changed it: +2 −1). This is the fork's second upstream web edit, after P2's `web/src/main.tsx` import. The monthly upstream merge (D14) must keep these 3 lines; if upstream renames `SERVER_PAGES`, the build fails rather than dropping the route silently.
+3. **Mark.** `hupo/hupomnemata-mark.svg` and `hupo/blocked.html` are in the signed file list (`scripts/app-manifest.mjs` lists all of `dist`; production's list has both, load `install`), so the worker serves the mark checked from its cache. Nothing added for sub-resources; no `/hupo/` script, worker or stylesheet request is let through.
+4. **Tests.** `web/src/lib/hupo/swPaths.test.ts`: `/hupo/blocked.html` matches; `/`, `/hupo`, `/t/x`, `/api/v1/tasks`, `/hupomnemata` do not. Red first: an empty list failed "names the blocked page" (1 failed, 5 passed); `/^\/hupo/` without the slash failed `/hupo` and `/hupomnemata` (2 failed, 4 passed). No test in `web/src` drives the worker's fetch handler (the only other file naming `sw.ts` is `plainHttp.test.ts`, as an allow-list entry), so the routing is proven live by Step 5.
+5. **OpenSpec.** `hupo-blocked-page-sw`, MODIFIED `hupo-site-block-groups` "Blocked page" (shown in a browser with the web app installed; new scenario "Web app installed"), archived in the same commit.
+6. **Changelog.** `changelog.d/Fixed/hupo-blocked-page-sw.md`, one bullet.
+7. **One commit, image, backup, deploy, then a SHA follow-up** (`**/*.md` only).
+8. **Leftover windows** closed through Chrome's AppleScript, matched inside the script by active-tab URL (`https://hupomnemata.fly.dev/hupo/blocked.html…` or `https://example.com…`), never by title; counts only.
+
+- **Run** `p8c12101413`. Before: 2 block groups, no running entry.
+- **Red (production `dev+80b9b55`).** Headless Chromium, fresh persistent context: `/` controlled after 8.4 s; `/hupo/blocked.html#schedule` → 200, from the service worker, title "Hupomnemata", app root present, blocked heading absent, the app's build policy as CSP.
 
 ## Port progress
 

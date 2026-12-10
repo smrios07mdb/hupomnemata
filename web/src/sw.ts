@@ -10,6 +10,7 @@ import { checkForUpdate, cachedFile, fetchLazy, pruneCaches, type CheckOutcome, 
 import { loadTrust, rememberedMode, trustReader, updateTrust, trustsOwnKey, type TrustRecord, type TrustState } from './lib/appTrust'
 import { taskPageId, withAppBanner } from './lib/appBanner'
 import { pagePolicy, sandboxed } from './lib/pagePolicy'
+import { HUPO_SERVER_PAGES } from './lib/hupo/swPaths'
 import { entryFromForm, entrySize, putInboxEntry, SHARE_MAX_BYTES, shareRequestVerdict } from './lib/shareInbox'
 // Reminder push, notification actions and the shown set (OpenSpec `reminders`).
 import './push-sw.js'
@@ -149,6 +150,8 @@ self.addEventListener('message', (event) => {
 // answered with the app shell, the sign-in sheet showed the web app instead of the
 // confirmation, in every browser that had opened the web app before.
 const SERVER_PAGES = [/^\/app\/sign-in$/]
+// Hupomnemata: the blocked page is the server's (lib/hupo/swPaths.ts).
+SERVER_PAGES.push(...HUPO_SERVER_PAGES)
 // A task page, a note page and a routine email's stop page (task-pages D8,
 // note-public-links D1, routines-shared-email D5) are t.html, never the app.
 const TASK_PAGES = [/^\/t\//, /^\/n\//, /^\/routine-emails\//]

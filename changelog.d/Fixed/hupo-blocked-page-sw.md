@@ -1,0 +1,1 @@
+- **A blocked tab shows the blocked page in a browser that has opened the web app.** It showed the app instead; the web app's service worker now leaves `/hupo/` pages to the server.
