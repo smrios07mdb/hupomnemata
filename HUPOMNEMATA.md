@@ -214,6 +214,30 @@ The migration script lives in the old repo, `scripts/hupo-migrate/` (`caa7702`);
 - **Run deviations.** (1) `SERVER_PAGES.push(...)` on its own line instead of a spread in the upstream array (decision 2), so the edit is additive. (2) The first Step 5.2 attempt took the worker's precache list as its version, which does not change when only sw.js's own code changes, and it lost the old-worker profile; the check was redone with the rebuilt pre-deploy sw.js and the CDP script fetch time. (3) The Chrome title was read through Chrome's AppleScript by the new window's id, not System Events, so no other window was read; class printed only.
 - **P8b follow-up resolved:** a blocked tab shows the blocked page in a browser with the web app installed.
 
+### Decisions (P11)
+
+1. **No proxy, no old-app write.** Plan §6 steps 1–3 went through the old proxy and the old app's Settings. With 0 blocks (P10 snapshot) and the old app frozen, nothing can write a new mirror event, so P11 looked for `hupo-block-*` events directly over CalDAV with the new app password, in every calendar of the account (wider than the proxy's `/busy`). Supabase got no write; `planner_writeout` stays as it is.
+2. **Calendar made over CalDAV.** `Hupomnemata` created with `MKCALENDAR` (plan step 4 had Sergio do it in Calendar.app).
+3. **Connection by API.** Owner switches through an owner session (curl, owner password read from Keychain inside the command); the connection through the full token `hupo-menubar-token` (bearer requests are never step-up challenged). The app password went in a 600 JSON body file built from Keychain, deleted right after the request; never in argv, the terminal or a log.
+4. **Connection settings.** Name `iCloud`; target `Hupomnemata`; `include_date_only` false; scope all; `edit_events` and `assistant_edits` off.
+5. **Shown calendars.** The old `settings.caldav_read_calendars` (P10 snapshot) is `null`, so every event calendar except the target is shown: Calendar, MDB/PatentVest, Shared (3).
+6. **Outlook.** Only with Keychain `hupo-outlook-ics`: owner switch `PUT /api/v1/settings/calendar-feeds {enabled: true}`, then `POST /api/v1/calendar-feeds/subscriptions {url, name: "Outlook"}` with the full token; the link is a secret (body-file rule of decision 3).
+7. **CalDAV helper.** `/tmp/hupo-p11/dav.py`, Python 3 standard library, never committed, deleted at the end. Reads both iCloud Keychain items through `security`, follows iCloud's redirect to `p67-caldav.icloud.com`, refuses any host outside `*.icloud.com`, prints counts, UIDs, times and statuses only (a SUMMARY only for a `Smoke-` fixture).
+8. **Run record here only.** `docs/calendar-sync.md` "Tested servers" is upstream and stays as it is; the iCloud results are below.
+
+- **Run** `p1112101637`, driver: Claude Code on Sergio's Mac, curl + dav.py, no browser.
+- **R1.** `hupo` = `origin/hupo` = `b2708ed`, `origin/main` `1624757`, health `dev+652d76d`; Keychain lengths token 46, owner password 20, Apple ID 19, app password 19 (`xxxx-xxxx-xxxx-xxxx`), Outlook 128; snapshot present. The Apple ID item held the app password (both items equal); the first Step 2 request got 401 and the run stopped. Sergio stored the Apple ID (13 characters, an email); the run resumed with the same id.
+- **R2.** Calendar sync off; connections `404 calendar_sync_disabled`; calendar feeds off; tasks 215, 13 open with a date and no time, 0 open timed tasks in −30…+365 days (expected events: 0).
+- **Backup** `opentodo-20261210-213748-85182aa2.tar.gz.enc`, 469,773 B (manual, succeeded in 265 ms), before the stop; not repeated at the resume.
+- **Inventory** (home `/277334629/calendars/`, 4 calendars): Calendar 521 events, 0 `hupo-block-*`; MDB/PatentVest 360, 0; Shared 208, 0; Reminders ⚠️ VTODO only. No UID or href in the account contains `hupo`. Unbounded `calendar-query` accepted by iCloud (no fallback). Deletions: none needed (0 × 204, 0 × 404, 0 × 412). Re-check: 0.
+- **Calendar.** `MKCALENDAR` 201, `/277334629/calendars/E28A3A92-7933-4AB3-B2D5-D56AF7189D65/`; rediscovered writable, VEVENT, 0 events.
+- **Connection** `dbf24dcb-680f-46df-9c8c-2760f920c177`: switch `{enabled: true}` 200; create 201 `choose_calendar`, `password_set` true, 4 calendars discovered (all read-write); `PATCH` 200 with target Hupomnemata (America/New_York), read Calendar, MDB/PatentVest, Shared, `include_date_only` false, scope all, edits off; first Sync now `ok: true`, state `ok`, `last_run` all zero, `event_count` 0.
+- **Outlook.** Feeds switch on (200); subscription `a6a25364-7f5d-411b-8a8e-ded24a8daaf9` created 201, first fetch `lastError: http_400`, 0 events. The stored link's path ends with its token and has no `/calendar.ics` file part. The subscription is disabled (`PATCH {enabled: false}` 200) until Sergio stores the full ICS link; the feeds switch stays on.
+- **Smoke** (T = 2026-12-11): (1) Task → event ☑: `Smoke-p1112101637-A` `e181d511-c75e-8d23-9b2d-ebc0f30afbb5`, Sync now written 1; one event, UID = task id, SUMMARY the title, `DTSTART;TZID=America/New_York:20261211T100000`, `DTEND …T104500`; calendar time zone America/New_York. (2) Event → task ☑: DTSTART/DTEND +1 h, LAST-MODIFIED and DTSTAMP now, SEQUENCE added as 1 (the event had none); `PUT` If-Match 204; Sync now moved 1; task due 2026-12-11 11:00, estimate 45. (3) Complete → gone ☑: `completed_at` 200, Sync now removed 1, Hupomnemata 0 events. (4) Shown calendars ☑: 2026-12-10…24, managed Shared 18 events (14 UIDs), MDB/PatentVest 1, Calendar 0; every UID is in its calendar; the time-range REPORT returned all but one (see deviation 4). (5) No duplicates ☑: 0 `hupo-block-*` in all calendars; Hupomnemata 0 events = R2's 0. (6) Cleanup ☑: prefix `Smoke-p1112101637-` matched 1 task, `DELETE` 204, Sync now `ok`, 0 events, 0 `Smoke-` tasks.
+- **Rate limit.** Discovery + Sync now: 6 of 12 (create 1, Sync now 5).
+- **iCloud verified (2026-12-10):** Connect, Task to event, Move back, Delete back (completion). Not run: incremental sync on its own line, resize back, deleting an event in the calendar.
+- **Run deviations.** (1) Keychain mismatch (R1) found by the 401, fixed by Sergio, resumed. (2) The helper first counted each calendar's own collection entry as an event (+1 each); fixed before any decision, counts above are the fixed ones. (3) iCloud reported US/Pacific for every calendar, and a floating task is written in the target's time zone, so 10:00 tasks would have shown at 13:00 ET. `PROPPATCH` set `Hupomnemata`'s `calendar-timezone` to America/New_York (207) before the first sync. Afterwards iCloud reports America/New_York for all 5 calendars, so it seems to keep this property per account; not reverted. (4) Smoke 4: one Shared UID is a weekly series whose Tue 2026-12-08 instance was moved to Fri 2026-12-11 10:00–14:30 ET (`RECURRENCE-ID` override). OpenTodo shows it on the 11th, as the event's data says, but iCloud's time-range REPORT does not return it even with a wider window. Counted as a pass. (5) Outlook not fetched (http_400, link incomplete); subscription disabled.
+
 ### Decisions (Krisp K-1)
 
 Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (not in this repo). In short: after Sergio's Krisp meetings, a Claude scheduled task in the cloud reads Krisp and writes a summary note plus Sergio's own action items (Inbox, label `meeting`) into Hupomnemata through the fork's MCP server. K-1 prepares the server side only: no fork code, no deploy, no image run, nothing to OpenTodoApp/OpenTodo, the fork's `main` untouched, `list_block_groups` stays out of MCP.
@@ -233,6 +257,17 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 - **Smoke** (agent token `7905bd86-…`): `initialize` 200 (2025-06-18); `tools/list` 59 tools incl. `list_projects`, `create_tasks`, `trash_tasks`, `create_note`, `append_to_note`; `list_projects` 22; `create_tasks` `Smoke-k112101504-K1` with label `meeting` → `0394cb8b-dbd8-881f-bff1-ff191e83c5a3`, Inbox (`project_id` null); the same `client_request_id` again → same id; `trash_tasks` → `trashed`; token `DELETE` 204, no `krisp-k1` token left. After: the task has `deleted_at` set (`GET /tasks/{id}` 404, listed with `include_deleted=true`), label `meeting` on it; `settings/mcp` still enabled with writes.
 - **Next (Sergio):** add the claude.ai custom connector with the Keychain client id and secret, consent with All workspaces; then K-2 smoke and the scheduled task from the cloud session.
 
+- **K1** Target is the fork, not the old Supabase app.
+- **K2** Set up after the P10 cut-over.
+- **K3** Claude is the bridge: a cloud scheduled task with the Krisp and Hupomnemata connectors; no webhook receiver, no fork code.
+- **K4** Only action items assigned to Sergio become tasks; others stay in the note. Needs Sergio as a named speaker in Krisp.
+- **K5** Claude creates the tasks in the Inbox with label `meeting`; the description holds the suggested project, a due date if given, the meeting name and date; Claude never moves them.
+- **K6** One run per weekday at 17:40 ET; light parts only, never transcripts; cheapest model; cost per run logged and reviewed after 10 runs.
+- **K7** Compliance approval stated by Sergio on 2026-12-10; not verified by Claude.
+- **K8** A meeting without notes gets one Krisp `generate_notes` call, never `replace_existing`.
+- **K9** Meetings under 5 minutes are skipped.
+- **K-2 (2026-12-10):** connector added by Sergio (claude.ai custom connector, "Your own OAuth client"); cloud smoke `k212101521` passed; scheduled task "Krisp meetings to Hupomnemata" `trig_011gVTz2Zh2svyfAVsymKPpY`, `CRON_TZ=America/New_York 40 17 * * 1-5`.
+
 ## Port progress
 
 | Chunk | Scope | Status | Commit | Notes |
@@ -249,6 +284,6 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 | P8c | Blocked page through the service worker | ☑ | `652d76d` | Deployed `dev+652d76d` after backup `opentodo-20261210-193649-85182aa2`. Red on `dev+80b9b55` (worker served the app); green in a fresh context, after an upgrade (0 reloads) and in Sergio's Chrome (blocked page within 1 s). See Decisions (P8c) |
 | P9 | Migration script and rehearsal | ☑ | `caa7702` (old repo) | Run `p912101220` on localhost: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201, maps identical; checks 5/5. See Decisions (P9) |
 | P10 | Production migration | ☑ | `4bcfec0`, `38f6279` (old repo) | Run `p1012101306` on production: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201; checks 5/5; pre-run archive `opentodo-20261210-180634-85182aa2.tar.gz.enc`. See Decisions (P10) |
-| P11 | Calendar cut-over | ☐ | | |
+| P11 | Calendar cut-over | ☑ | | Run `p1112101637`: 0 `hupo-block-*` deleted (none found in 4 calendars); iCloud `Hupomnemata` created; connection state `ok`; smoke 6/6; pre-run archive `opentodo-20261210-213748-85182aa2.tar.gz.enc`; Outlook link incomplete (http_400), subscription disabled. See Decisions (P11) |
 | P12 | Configuration | ☐ | | |
 | P13 | Retire the old stack | ☐ | | |
