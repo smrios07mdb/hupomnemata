@@ -288,6 +288,28 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 - **Live.** Refresh 200: enabled, `eventCount` 586 (was 592), `lastError` empty, no warnings, `lastSuccessAt` 2026-12-10 23:42:47 UTC. Events 2026-12-03…2027-01-09: A-total 72 = 75 − 3, A-cancelled 0. The drop of 6, not 17: 6 of the 17 cancelled events fall in the store window (−62…+400 days), the other 11 start before it and were never stored. The first refresh fetched the new feed (no 304), so decision 8's validator reset was not needed. iCloud connection `dbf24dcb-…` state `ok`, no error.
 - **Step 1 tally** (feed fetched 2026-12-10): 484 VEVENTs; 17 with a `Canceled:`/`Cancelled:` SUMMARY: STATUS `CONFIRMED` 17; TRANSP `TRANSPARENT` 17; `X-MICROSOFT-CDO-BUSYSTATUS` `FREE` 17; 12 carry `RECURRENCE-ID`. Others: 2 of 467 are `TRANSPARENT` (not matched: no prefix). Production before: subscription enabled, `eventCount` 592, `lastError` empty; events 2026-12-03…2027-01-09: B-total 75 from the subscription, B-cancelled 3.
 
+### Decisions (P12)
+
+- **Saved views** (personal, pinned): **Near** `0583f088-d94c-8f74-92af-7ef02deed94a`, query `(workspace: Personal | workspace: Work) & !habit & (p1 | p2 | due <= 14 days | deadline <= 14 days)`; **Long** `b31a0bea-0918-89ec-af0d-99a5999d547a`, same scope `& !(p1 | p2 | due <= 14 days | deadline <= 14 days)`. Created by REST with `Idempotency-Key` `hupo-p12-view-near` / `hupo-p12-view-long`. The rule is the old app's `src/lib/horizon.ts` (P1/P2, or due or reminder within 14 days), with the reminder read as the deadline (D9); habits are left out; both workspaces. On 2026-12-11: Near 3 + Long 83 = 86 open non-habit tasks, equal to a count from `GET /api/v1/tasks`. Every migrated task is p4, so Near is only the dated ones.
+- **Habits:** the 9 migrated routines and "Breathe" all show in Today.
+- **Assistant:** owner switch on; provider Anthropic with Sergio's own key (pasted by him, stored in the server's secrets file); model `claude-haiku-5-5` at first, then `claude-sonnet-5-5` the same day at Sergio's choice (Test connection passed with the saved key); monthly cap 500,000 tokens per person; members' own keys off. Disclosure accepted for the owner account. Check: "add P12 assistant test to my Inbox" → one proposal, applied (task `b36b8a17-30b9-45e1-beab-5140df5cefdb`), Undo → `deleted_at` set. One such turn on Haiku used about 60,600 tokens (23,700 cached), 8% of the cap.
+- **Phone:** PWA installed from Safari to the home screen, signed in, Settings › Notifications › Push notifications on; Sergio confirmed the test notification. The push switch is under **Push notifications**, a sibling of **Reminders** (default reminder offsets), not inside it.
+- **Task streak** (plan §4): not looked for; dropped.
+
+### Decisions (P13)
+
+Plan §7. Nothing is deleted before the 14-day soak, which ends 2026-12-25.
+
+| Row | Action | Gate | Date | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Freeze | P10, P11 done | 2026-12-11 | Old PWA signed out in Sergio's Chrome by Claude (iPhone copy not checked); no process from the parked old bundle; daily app is the fork build |
+| 2 | Tag + superseded note | — | 2026-12-11 | Tag `final-pre-opentodo` → `38f6279`; note commit `d0f5424` `[skip ci]`, no Pages run |
+| 3 | Soak; daily backup green; restore drill | — | started 2026-12-11 | `opentodo-20261211-080000-85182aa2.tar.gz.enc` (555993 B) restored into a throwaway dir with `bin/opentodo` at `08612fb`; ids equal to production's created at or before 2026-12-11 08:00:00 UTC in every collection |
+| 4 | Vercel proxy: disconnect, revoke old Apple app password and old Anthropic key, delete project | Soak done; calendar sync clean 14 days | — | — |
+| 5 | GitHub Pages: last build unregisters the worker and redirects; disable Pages after 30 days | New blocked page live, new menu bar in use | — | — |
+| 6 | Supabase: `pg_dump`, pause, delete after 90 days | Rows 4 and 5 | — | — |
+| 7 | Archive `dashboard` and `dashboard-caldav-proxy` | Row 6 paused | — | — |
+
 ## Port progress
 
 | Chunk | Scope | Status | Commit | Notes |
@@ -306,5 +328,5 @@ Plan: claude.ai project doc `claude/krisp-meetings-plan.md`, decisions K1–K7 (
 | P10 | Production migration | ☑ | `4bcfec0`, `38f6279` (old repo) | Run `p1012101306` on production: 205 tasks, 133 projects, 9 habits, 1 entry, 2 block groups; run 2 zero 201; checks 5/5; pre-run archive `opentodo-20261210-180634-85182aa2.tar.gz.enc`. See Decisions (P10) |
 | P11 | Calendar cut-over | ☑ | | Run `p1112101637`: 0 `hupo-block-*` deleted (none found in 4 calendars); iCloud `Hupomnemata` created; connection state `ok`; smoke 6/6; pre-run archive `opentodo-20261210-213748-85182aa2.tar.gz.enc`; Outlook subscribed after the link was fixed: 592 events. See Decisions (P11) |
 | P11b | Hide cancelled Outlook meetings | ☑ | `45f8e3d` | Run `p11b12101806`: B 75 total / 3 cancelled → A 72 / 0 (2026-12-03…2027-01-09); `eventCount` 592 → 586; backup `opentodo-20261210-234205-85182aa2.tar.gz.enc`. See Decisions (P11b) |
-| P12 | Configuration | ☐ | | |
-| P13 | Retire the old stack | ☐ | | |
+| P12 | Configuration | ☑ | | Saved views Near and Long (pinned); 10 habits in Today; assistant on (Anthropic, Sonnet 5.5); one proposal applied and undone; PWA on the iPhone with push. Done by Claude in Sergio's Chrome, no code. See Decisions (P12) |
+| P13 | Retire the old stack | ◐ rows 1–3 | | Run p13a12111044. Old PWA signed out, old menu bar parked; old repo tagged `final-pre-opentodo` (`38f6279`), superseded note `d0f5424`; restore drill of `opentodo-20261211-080000-85182aa2.tar.gz.enc` matched production by id. Soak ends 2026-12-25; rows 4–7 then. See Decisions (P13) |
