@@ -1,0 +1,1 @@
+- **The breathing overlay in the Hupomnemata menu bar is now a bloom.** Sixteen translucent petals in violet, blue and rose open as you breathe in and fold back as you breathe out, in light and dark. The words, the time left and the timing are the same.

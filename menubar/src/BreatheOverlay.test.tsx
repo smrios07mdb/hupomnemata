@@ -123,4 +123,41 @@ describe('BreatheOverlay', () => {
     act(() => h.emit({ ...running(NOW, NOW + 300_000), status: 'none', startedAt: null, endsAt: null }))
     expect(screen.queryByText('Breathe in')).toBeNull()
   })
+
+  it('a running session draws one bloom: a glow, two layers of eight petals, a core', async () => {
+    const { container } = await mount(running(NOW, NOW + 300_000))
+    const count = (selector: string) => container.querySelectorAll(selector).length
+    expect(count('.bo-bloom')).toBe(1)
+    expect(container.querySelector('.bo-bloom')).toHaveAttribute('aria-hidden', 'true')
+    expect(count('.bo-petal')).toBe(16)
+    expect(count('.bo-layer-outer .bo-petal')).toBe(8)
+    expect(count('.bo-layer-inner .bo-petal')).toBe(8)
+    expect(count('.bo-glow')).toBe(1)
+    expect(count('.bo-core')).toBe(1)
+  })
+
+  it('the orb is gone', async () => {
+    const { container } = await mount(running(NOW, NOW + 300_000))
+    expect(container.querySelector('.bo-orb, .bo-orbwrap')).toBeNull()
+  })
+
+  it('the petals stand 45° apart, the inner ones between the outer ones', async () => {
+    const { container } = await mount(running(NOW, NOW + 300_000))
+    const turns = (layer: string) =>
+      [...container.querySelectorAll<HTMLElement>(`${layer} .bo-arm`)].map(
+        (arm) => arm.style.transform,
+      )
+    const steps = [0, 45, 90, 135, 180, 225, 270, 315]
+    expect(turns('.bo-layer-outer')).toEqual(steps.map((d) => `rotate(${d}deg)`))
+    expect(turns('.bo-layer-inner')).toEqual(steps.map((d) => `rotate(${d + 22.5}deg)`))
+  })
+
+  it('without a session there is no bloom', async () => {
+    const { container } = await mount(null)
+    expect(container.querySelector('.bo-bloom')).toBeNull()
+    act(() => h.emit(running(NOW, NOW + 300_000)))
+    expect(container.querySelector('.bo-bloom')).not.toBeNull()
+    act(() => h.emit({ ...running(NOW, NOW + 300_000), status: 'none', startedAt: null, endsAt: null }))
+    expect(container.querySelector('.bo-bloom')).toBeNull()
+  })
 })

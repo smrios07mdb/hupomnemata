@@ -58,7 +58,16 @@ html:root[data-mode="dark"] {
 
   /* Meditation (chunk 96) */
   --calm: #b9a2ff;
+  --calm-rose: #ff8fcb;
   --calm-soft: rgba(185, 162, 255, 0.14);
+
+  /* Breathing overlay's bloom (P15) */
+  --bo-petal-outer: 0.34;
+  --bo-petal-inner: 0.4;
+  --bo-blend: screen;
+  --bo-glow: 0.42;
+  --bo-core: 0.9;
+  --bo-lift: rgba(120, 96, 220, 0.16);
 
   /* shadcn slots (HSL triplets) */
   --background: 257 14% 10%; /* --bg         #17151c */

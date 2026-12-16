@@ -7,6 +7,9 @@
  * gives its animations a negative delay from it, so all displays breathe
  * together whenever each one loaded. The time left is `endsAt − now`, never
  * counted. Esc ends the session here too, besides the shell's global Esc.
+ *
+ * The shape is a bloom (P15): two layers of eight petals that open on the
+ * breath in and fold on the breath out. It is all in `menubar.css`.
  */
 import { type CSSProperties, useEffect, useState } from 'react'
 
@@ -16,6 +19,9 @@ import {
   type MeditationSnapshot,
 } from './meditation'
 import { meditationEnd, meditationState, watchMeditation } from './native'
+
+/** One bloom layer: eight petals, 45° apart. */
+const PETALS = [0, 1, 2, 3, 4, 5, 6, 7]
 
 type Session = { startedAt: number; endsAt: number; delay: number }
 
@@ -103,8 +109,23 @@ export default function BreatheOverlay() {
       {session ? (
         // Keyed by session, so a new one starts its animations afresh.
         <div className="bo-stage" key={session.startedAt}>
-          <div className="bo-orbwrap">
-            <div className="bo-orb" />
+          <div className="bo-bloom" aria-hidden="true">
+            <div className="bo-glow" />
+            <div className="bo-layer bo-layer-outer">
+              {PETALS.map((k) => (
+                <div className="bo-arm" key={k} style={{ transform: `rotate(${k * 45}deg)` }}>
+                  <div className="bo-petal" />
+                </div>
+              ))}
+            </div>
+            <div className="bo-layer bo-layer-inner">
+              {PETALS.map((k) => (
+                <div className="bo-arm" key={k} style={{ transform: `rotate(${22.5 + k * 45}deg)` }}>
+                  <div className="bo-petal" />
+                </div>
+              ))}
+            </div>
+            <div className="bo-core" />
           </div>
           <div className="bo-words">
             <span className="bo-in">Breathe in</span>

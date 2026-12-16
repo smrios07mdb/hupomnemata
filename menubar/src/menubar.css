@@ -16,7 +16,16 @@
 
   /* Meditation (chunk 96) — the prototype's light values. */
   --calm: #6a3fe0;
+  --calm-rose: #e0569f;
   --calm-soft: rgba(106, 63, 224, 0.1);
+
+  /* Breathing overlay's bloom (P15) */
+  --bo-petal-outer: 0.24;
+  --bo-petal-inner: 0.3;
+  --bo-blend: normal;
+  --bo-glow: 0.3;
+  --bo-core: 0.85;
+  --bo-lift: rgba(255, 255, 255, 0.7);
 }
 
 /* The window is frameless and transparent: the card is the only surface. */
@@ -168,7 +177,9 @@ body::before {
 .bo-veil {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  background:
+    radial-gradient(120% 90% at 50% 40%, var(--bo-lift), transparent 60%),
+    color-mix(in srgb, var(--bg) 84%, transparent);
   color: var(--ink);
   font-family: var(--font-ui);
 }
@@ -181,42 +192,108 @@ body::before {
   justify-content: center;
   gap: 6vh;
 }
-.bo-orbwrap {
-  width: min(24vw, 38vh);
+/* The bloom (P15): a glow, two layers of eight petals, a core. Every
+ * animation runs the 10 s cycle, opens fully at 40% and takes `--bo-delay`.
+ * The base styles are the open bloom, which is what reduced motion shows. */
+.bo-bloom {
+  width: min(34vw, 52vh);
   aspect-ratio: 1;
   position: relative;
 }
-.bo-orbwrap::before,
-.bo-orbwrap::after {
-  content: '';
+.bo-glow {
   position: absolute;
-  border-radius: 50%;
-  background: var(--calm);
-  animation: mb-breathe 10s ease-in-out infinite;
-}
-.bo-orbwrap::before {
   inset: -22%;
-  opacity: 0.13;
-  animation-delay: calc(var(--bo-delay, 0ms) + 350ms);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--calm) 0%, var(--break) 45%, transparent 70%);
+  filter: blur(calc(min(34vw, 52vh) * 0.11));
+  opacity: var(--bo-glow);
+  animation: bo-swell 10s ease-in-out infinite;
+  animation-delay: var(--bo-delay, 0ms);
 }
-.bo-orbwrap::after {
-  inset: -48%;
-  opacity: 0.07;
-  animation-delay: calc(var(--bo-delay, 0ms) + 700ms);
+.bo-layer {
+  position: absolute;
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: var(--bo-delay, 0ms);
 }
-.bo-orb {
+.bo-layer-outer {
+  inset: 0;
+  animation-name: bo-open-outer;
+}
+.bo-layer-inner {
+  inset: 21%;
+  animation-name: bo-open-inner;
+}
+.bo-arm {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  mix-blend-mode: var(--bo-blend);
+}
+.bo-petal {
+  position: absolute;
+  left: 27%;
+  top: 27%;
+  width: 46%;
+  height: 46%;
   border-radius: 50%;
-  animation: mb-breathe 10s ease-in-out infinite;
+  transform: translateY(-50%);
+  animation: bo-petal 10s ease-in-out infinite;
   animation-delay: var(--bo-delay, 0ms);
-  background: radial-gradient(
-    circle at 35% 30%,
-    color-mix(in srgb, var(--calm) 35%, white),
-    var(--calm) 58%,
-    color-mix(in srgb, var(--calm) 55%, var(--break))
-  );
+}
+.bo-layer-outer .bo-petal {
+  background: linear-gradient(to top, var(--calm) 0%, var(--break) 60%, var(--calm-rose) 100%);
+  opacity: var(--bo-petal-outer);
+}
+.bo-layer-inner .bo-petal {
+  background: linear-gradient(to top, #fff 0%, var(--calm-rose) 55%, var(--calm) 100%);
+  opacity: var(--bo-petal-inner);
+}
+.bo-core {
+  position: absolute;
+  inset: 41%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, transparent 70%);
+  filter: blur(6px);
+  opacity: var(--bo-core);
+  animation: bo-swell 10s ease-in-out infinite;
+  animation-delay: var(--bo-delay, 0ms);
+}
+@keyframes bo-swell {
+  0%,
+  100% {
+    transform: scale(0.46);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+@keyframes bo-open-outer {
+  0%,
+  100% {
+    transform: scale(0.42) rotate(-100deg);
+  }
+  40% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes bo-open-inner {
+  0%,
+  100% {
+    transform: scale(0.5) rotate(80deg);
+  }
+  40% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes bo-petal {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-50%);
+  }
 }
 .bo-words {
   position: relative;
@@ -261,17 +338,19 @@ body::before {
   }
 }
 /* Reduced motion: nothing moves, and the words stay on "Breathe in". */
-.bo-veil[data-still] .bo-orb,
-.bo-veil[data-still] .bo-orbwrap::before,
-.bo-veil[data-still] .bo-orbwrap::after,
+.bo-veil[data-still] .bo-glow,
+.bo-veil[data-still] .bo-layer,
+.bo-veil[data-still] .bo-petal,
+.bo-veil[data-still] .bo-core,
 .bo-veil[data-still] .bo-in {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .mb-med-orb,
-  .bo-orb,
-  .bo-orbwrap::before,
-  .bo-orbwrap::after,
+  .bo-glow,
+  .bo-layer,
+  .bo-petal,
+  .bo-core,
   .bo-in {
     animation: none;
   }

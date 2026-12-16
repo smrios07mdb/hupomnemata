@@ -17,6 +17,8 @@ It signs in with a server URL and a full API token kept in the Keychain, and use
 
 The breathing length is one value per Mac, 1 to 60 whole minutes, in `localStorage['hup:mb:meditation']`. The stepper in `menubar/src/BreatheLength.tsx` edits it in the reminder panel, in the `Breathe` row under the focus header and in Settings › Meditation. Each step saves through `savePrefs`, which sends the length to the shell; a running session keeps its end.
 
+The full-screen overlay (`menubar/src/BreatheOverlay.tsx`) draws a bloom, two layers of eight petals around a core with a glow behind, and every one of its animations shares the 10 s cycle and `--bo-delay`, so all displays breathe together.
+
 ## Build and test
 
 Build, test, signing and native-run notes: `menubar/README.md`.
