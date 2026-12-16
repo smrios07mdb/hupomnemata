@@ -68,6 +68,8 @@ html:root[data-mode="dark"] {
   --bo-glow: 0.42;
   --bo-core: 0.9;
   --bo-lift: rgba(120, 96, 220, 0.16);
+  --bo-left-ink: var(--ink);
+  --bo-left-halo: 0 0 8px var(--bg), 0 0 3px var(--bg), 0 0 1px var(--bg);
 
   /* shadcn slots (HSL triplets) */
   --background: 257 14% 10%; /* --bg         #17151c */

@@ -26,6 +26,8 @@
   --bo-glow: 0.3;
   --bo-core: 0.85;
   --bo-lift: rgba(255, 255, 255, 0.7);
+  --bo-left-ink: var(--ink-2);
+  --bo-left-halo: 0 0 6px var(--bg), 0 0 2px var(--bg);
 }
 
 /* The window is frameless and transparent: the card is the only surface. */
@@ -325,7 +327,8 @@ body::before {
   font-family: var(--font-mono);
   font-size: clamp(11px, 0.9vw, 14px);
   letter-spacing: 0.06em;
-  color: var(--ink-2);
+  color: var(--bo-left-ink);
+  text-shadow: var(--bo-left-halo);
   font-variant-numeric: tabular-nums;
 }
 /* A small display (the prototype's .disp.sm): smaller words, no time left. */
