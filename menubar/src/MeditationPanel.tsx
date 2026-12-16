@@ -11,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { timeText } from './lib/whenLabel'
 
+import BreatheLength, { useBreatheLength } from './BreatheLength'
 import { hotkeyLabel } from './hotkeys'
 import { countdownText, type Meditation } from './meditation'
 import { watchPopover } from './native'
@@ -35,6 +36,7 @@ export default function MeditationPanel({
     meditation.subscribe,
     meditation.getState,
   )
+  const length = useBreatheLength(meditation)
   const [shown, setShown] = useState(false)
   const [tick, setTick] = useState(0)
 
@@ -72,8 +74,8 @@ export default function MeditationPanel({
     ? 'Time to breathe'
     : `Breathe at ${timeText(new Date(s.dueAt), localZone())}`
   const sub = due
-    ? `${s.length} minutes. ${s.pauseSpotify ? 'Spotify pauses, ' : ''}Esc ends it.`
-    : `${s.length}-minute session · in ${countdownText(s.dueAt - Math.max(tick, at))}`
+    ? `${length} ${length === 1 ? 'minute' : 'minutes'}. ${s.pauseSpotify ? 'Spotify pauses, ' : ''}Esc ends it.`
+    : `${length}-minute session · in ${countdownText(s.dueAt - Math.max(tick, at))}`
 
   return (
     <section className="mb-med" aria-label="Meditation reminder">
@@ -83,6 +85,10 @@ export default function MeditationPanel({
           <b>{title}</b>
           <small>{sub}</small>
         </div>
+      </div>
+      <div className="mb-set">
+        <span>Length</span>
+        <BreatheLength meditation={meditation} />
       </div>
       {due ? (
         <button

@@ -56,7 +56,7 @@ describe('meditationPrefs', () => {
   it('an invalid field falls back on its own', () => {
     store({
       enabled: 'yes',
-      length: 4,
+      length: 61,
       mode: 'weekly',
       every: 14,
       headsUp: 31,
@@ -73,6 +73,17 @@ describe('meditationPrefs', () => {
     expect(readMeditationPrefs()).toMatchObject({ every: 90, headsUp: 5 })
     store({ every: 241 })
     expect(readMeditationPrefs().every).toBe(90)
+  })
+
+  // P14, D2: any whole number of minutes the shell accepts.
+  it.each([1, 3, 5, 7, 10, 37, 60])('length %s is kept', (length) => {
+    store({ length })
+    expect(readMeditationPrefs().length).toBe(length)
+  })
+
+  it.each([0, -1, 61, 4.5, '7', null])('length %j falls back to 5 on its own', (length) => {
+    store({ length, every: 45 })
+    expect(readMeditationPrefs()).toEqual({ ...DEFAULT_MEDITATION, every: 45 })
   })
 
   it('from must be a time before to', () => {

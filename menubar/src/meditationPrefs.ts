@@ -7,13 +7,16 @@
 
 export const MEDITATION_KEY = 'hup:mb:meditation'
 
-export type MeditationLength = 3 | 5 | 10
+/** Session length in whole minutes, as `configure` in `meditation.rs` accepts. */
+export const MIN_LENGTH = 1
+export const MAX_LENGTH = 60
+
 export type MeditationMode = 'every' | 'times'
 
 export type MeditationPrefs = {
   enabled: boolean
-  /** Session length in minutes. */
-  length: MeditationLength
+  /** Session length in minutes, 1–60. */
+  length: number
   /** `every`: from `from`, every `every` minutes, before `to`. `times`: the list. */
   mode: MeditationMode
   /** Minutes between reminders, 15–240. */
@@ -86,7 +89,7 @@ export function readMeditationPrefs(): MeditationPrefs {
     }
     const o = stored as Record<string, unknown>
     if (typeof o.enabled === 'boolean') prefs.enabled = o.enabled
-    if (o.length === 3 || o.length === 5 || o.length === 10) prefs.length = o.length
+    if (intIn(o.length, MIN_LENGTH, MAX_LENGTH)) prefs.length = o.length
     if (o.mode === 'every' || o.mode === 'times') prefs.mode = o.mode
     if (intIn(o.every, 15, 240)) prefs.every = o.every
     if (isClockTime(o.from)) prefs.from = o.from

@@ -8,8 +8,8 @@ vi.mock('./native', () => ({
 }))
 
 import { createHotkeys, HOTKEYS_KEY, type HotkeyBackend } from './hotkeys'
-import type { Meditation } from './meditation'
-import { MEDITATION_KEY, readMeditationPrefs } from './meditationPrefs'
+import { createMeditation } from './meditation'
+import { DEFAULT_MEDITATION, MEDITATION_KEY, readMeditationPrefs } from './meditationPrefs'
 import type { LoginItemState } from './native'
 import type { Pomodoro } from './pomodoro'
 import { prefsFromRow, PREFS_KEY } from './ot/prefs'
@@ -51,7 +51,17 @@ function setup({
 } = {}) {
   const pomodoro = { saveCompact: vi.fn(async () => {}) }
   const onOpenFocusSettings = vi.fn()
-  const meditation = { savePrefs: vi.fn(async () => {}) }
+  const none = async () => null
+  const meditation = createMeditation({
+    state: none,
+    configure: none,
+    start: none,
+    snooze: none,
+    skip: none,
+    end: none,
+    watch: () => () => {},
+  })
+  vi.spyOn(meditation, 'savePrefs')
   const keys = keyBackend(failKeys)
   const handlers = { scratchpad: vi.fn(), focus: vi.fn(), meditate: vi.fn() }
   const hotkeys = createHotkeys(keys, handlers)
@@ -68,7 +78,7 @@ function setup({
   const view = render(
     <SettingsView
       pomodoro={pomodoro as unknown as Pomodoro}
-      meditation={meditation as unknown as Meditation}
+      meditation={meditation}
       hotkeys={hotkeys}
       theme="auto"
       onTheme={onTheme}
@@ -239,10 +249,34 @@ describe('SettingsView (chunk 97)', () => {
     expect(screen.getByLabelText('Time 1')).toBeEnabled()
   })
 
+  // P14, D5: the stepper in place of 3 / 5 / 10.
+  it('length is the stepper: a stored 7 shows 7 min', () => {
+    localStorage.setItem(MEDITATION_KEY, JSON.stringify({ length: 7 }))
+    setup()
+    expect(screen.getByRole('group', { name: 'Breathing length' })).toHaveTextContent('7 min')
+    for (const n of ['3 min', '5 min', '10 min']) {
+      expect(screen.queryByRole('button', { name: n })).toBeNull()
+    }
+  })
+
+  it('a length stepped outside Settings shows here and survives the next save', async () => {
+    const { meditation } = setup()
+    // The reminder panel stays above Settings and steps the same value.
+    await act(async () => {
+      await meditation.savePrefs({ ...readMeditationPrefs(), length: 12 })
+    })
+    expect(screen.getByRole('group', { name: 'Breathing length' })).toHaveTextContent('12 min')
+    fireEvent.change(screen.getByLabelText('Every'), { target: { value: '45' } })
+    expect(readMeditationPrefs()).toEqual({ ...DEFAULT_MEDITATION, length: 12, every: 45 })
+    // …and a step here keeps what Settings saved.
+    fireEvent.click(btn('Shorter breathing session'))
+    expect(readMeditationPrefs()).toEqual({ ...DEFAULT_MEDITATION, length: 11, every: 45 })
+  })
+
   it('length, every, heads-up and the switches save', () => {
     const { meditation } = setup()
-    fireEvent.click(btn('10 min'))
-    expect(meditation.savePrefs).toHaveBeenLastCalledWith(expect.objectContaining({ length: 10 }))
+    fireEvent.click(btn('Longer breathing session'))
+    expect(meditation.savePrefs).toHaveBeenLastCalledWith(expect.objectContaining({ length: 6 }))
     fireEvent.change(screen.getByLabelText('Every'), { target: { value: '45' } })
     expect(meditation.savePrefs).toHaveBeenLastCalledWith(expect.objectContaining({ every: 45 }))
     fireEvent.change(screen.getByLabelText('Heads-up'), { target: { value: '0' } })
@@ -322,7 +356,7 @@ describe('SettingsView (chunk 97)', () => {
     expect(btn('Wednesday')).toBeEnabled()
     // The full names are the accessible names; the faces are letters.
     expect(btn('Sunday')).toHaveTextContent('S')
-    expect(readMeditationPrefs().days).toEqual([1, 3]) // savePrefs is mocked
+    expect(readMeditationPrefs().days).toEqual([0, 3])
   })
 
   // ---- Hotkeys (D8–D10) ----

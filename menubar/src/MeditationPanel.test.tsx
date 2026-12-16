@@ -10,11 +10,17 @@ import {
   type MeditationSnapshot,
 } from './meditation'
 import MeditationPanel from './MeditationPanel'
-import { DEFAULT_MEDITATION } from './meditationPrefs'
+import { DEFAULT_MEDITATION, MEDITATION_KEY, readMeditationPrefs } from './meditationPrefs'
 
 const NOW = new Date(2027, 0, 15, 10, 25, 1).getTime()
 const DUE = new Date(2027, 0, 15, 10, 30).getTime()
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** The stored length is the one shown (P14, D7). */
+const storeLength = (length: number) =>
+  localStorage.setItem(MEDITATION_KEY, JSON.stringify({ length }))
+
+const STEPPER = ['−', '+']
 
 const snap = (over: Partial<MeditationSnapshot> = {}): MeditationSnapshot => ({
   ...idleMeditation(DEFAULT_MEDITATION),
@@ -46,11 +52,12 @@ function mount(first: MeditationSnapshot, hotkeyError: string | null = null) {
     />,
   )
   act(() => emit(first))
-  return { b, emit: (s: MeditationSnapshot) => act(() => emit(s)) }
+  return { b, meditation, emit: (s: MeditationSnapshot) => act(() => emit(s)) }
 }
 
 describe('MeditationPanel', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
   })
@@ -69,6 +76,7 @@ describe('MeditationPanel', () => {
     expect(screen.getByText('Breathe at 10:30 AM')).toBeInTheDocument()
     expect(screen.getByText('5-minute session · in 4:59')).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      ...STEPPER,
       'Start now',
       'Snooze 5',
       'Snooze 15',
@@ -77,6 +85,7 @@ describe('MeditationPanel', () => {
   })
 
   it('the countdown moves once a second while shown', () => {
+    storeLength(3)
     mount(snap({ status: 'heads_up', dueAt: DUE, length: 3 }))
     expect(screen.getByText('3-minute session · in 4:59')).toBeInTheDocument()
     act(() => void vi.advanceTimersByTime(1000))
@@ -94,6 +103,7 @@ describe('MeditationPanel', () => {
       screen.getByText('5 minutes. Spotify pauses, Esc ends it.'),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      ...STEPPER,
       'Start session ⌥⇧M',
       'Snooze 5',
       'Snooze 15',
@@ -103,8 +113,34 @@ describe('MeditationPanel', () => {
   })
 
   it('drops "Spotify pauses" when the session will not pause it', () => {
+    storeLength(10)
     mount(snap({ status: 'due', dueAt: DUE, length: 10, pauseSpotify: false }))
     expect(screen.getByText('10 minutes. Esc ends it.')).toBeInTheDocument()
+  })
+
+  // P14, D4a: the length, on its own row above the buttons.
+  it.each([
+    ['heads_up', '6-minute session · in 4:59', '5-minute session · in 4:59'],
+    ['due', '6 minutes. Spotify pauses, Esc ends it.', '5 minutes. Spotify pauses, Esc ends it.'],
+  ] as const)('%s: a step saves the length and the text follows at once', (status, six, five) => {
+    const { b, meditation } = mount(snap({ status, dueAt: DUE }))
+    const savePrefs = vi.spyOn(meditation, 'savePrefs')
+    expect(screen.getByRole('group', { name: 'Breathing length' })).toHaveTextContent('5 min')
+    fireEvent.click(screen.getByRole('button', { name: 'Longer breathing session' }))
+    expect(savePrefs).toHaveBeenLastCalledWith({ ...DEFAULT_MEDITATION, length: 6 })
+    // Before the shell has answered.
+    expect(screen.getByText(six)).toBeInTheDocument()
+    expect(b.configure).toHaveBeenLastCalledWith(expect.objectContaining({ length: 6 }))
+    expect(readMeditationPrefs().length).toBe(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Shorter breathing session' }))
+    expect(screen.getByText(five)).toBeInTheDocument()
+    expect(b.start).not.toHaveBeenCalled()
+  })
+
+  it('one minute is a minute', () => {
+    storeLength(1)
+    mount(snap({ status: 'due', dueAt: DUE, length: 1 }))
+    expect(screen.getByText('1 minute. Spotify pauses, Esc ends it.')).toBeInTheDocument()
   })
 
   it('each button sends its command', () => {

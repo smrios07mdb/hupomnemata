@@ -423,6 +423,7 @@ body::before {
   filter: brightness(0.96);
 }
 .mb-fbtn:focus-visible,
+.mb-step button:focus-visible,
 .mb-go:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;

@@ -282,6 +282,62 @@ describe('menubar App — pomodoro wiring (chunk 94)', () => {
     h.native.meditationConfigure.mockResolvedValue(null)
   })
 
+  // P14, D4b: the length and Start on the main view.
+  describe('the Breathe row', () => {
+    const snapshot = (status: string) => ({
+      status,
+      dueAt: status === 'due' || status === 'heads_up' ? Date.now() + 60_000 : null,
+      startedAt: status === 'running' ? Date.now() : null,
+      endsAt: status === 'running' ? Date.now() + 300_000 : null,
+      length: 5,
+      pauseSpotify: true,
+      nextDueAt: null,
+    })
+    const row = () => screen.queryByRole('region', { name: 'Breathe' })
+    afterEach(() => {
+      h.native.meditationConfigure.mockResolvedValue(null)
+      h.native.meditationStart.mockResolvedValue(null)
+    })
+
+    it('sits under the focus header; a step is sent and Start breathing starts', async () => {
+      h.session = { user: { id: 'u1' }, loading: false }
+      h.native.meditationStart.mockResolvedValue(snapshot('running'))
+      render(<App />)
+      const focus = await screen.findByRole('region', { name: 'Focus' })
+      expect(row()).toHaveTextContent('5 min')
+      expect(focus.nextElementSibling).toBe(row())
+      fireEvent.click(screen.getByRole('button', { name: 'Longer breathing session' }))
+      expect(row()).toHaveTextContent('6 min')
+      await waitFor(() =>
+        expect(h.native.meditationConfigure).toHaveBeenLastCalledWith(
+          expect.objectContaining({ length: 6 }),
+        ),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Start breathing' }))
+      expect(h.native.meditationStart).toHaveBeenCalledTimes(1)
+      // Running: the row goes.
+      await waitFor(() => expect(row()).toBeNull())
+      expect(screen.getByRole('region', { name: 'Focus' })).toBeInTheDocument()
+    })
+
+    it.each(['heads_up', 'due'])('%s: one stepper, the reminder’s', async (status) => {
+      h.session = { user: { id: 'u1' }, loading: false }
+      h.native.meditationConfigure.mockResolvedValue(snapshot(status))
+      render(<App />)
+      await screen.findByRole('region', { name: 'Meditation reminder' })
+      expect(row()).toBeNull()
+      expect(screen.getAllByRole('group', { name: 'Breathing length' })).toHaveLength(1)
+    })
+
+    it('not while signed out', async () => {
+      h.session = { user: null, loading: false }
+      render(<App />)
+      await screen.findByLabelText('API token')
+      expect(row()).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Start breathing' })).toBeNull()
+    })
+  })
+
   it('while the session is loading, nothing is sent', () => {
     h.session = { user: null, loading: true }
     render(<App />)

@@ -13,4 +13,10 @@ This page exists only in the Hupomnemata fork (`HUPOMNEMATA.md`). The macOS menu
 
 It signs in with a server URL and a full API token kept in the Keychain, and uses the REST API through Tauri's HTTP plugin.
 
+## Meditation
+
+The breathing length is one value per Mac, 1 to 60 whole minutes, in `localStorage['hup:mb:meditation']`. The stepper in `menubar/src/BreatheLength.tsx` edits it in the reminder panel, in the `Breathe` row under the focus header and in Settings › Meditation. Each step saves through `savePrefs`, which sends the length to the shell; a running session keeps its end.
+
+## Build and test
+
 Build, test, signing and native-run notes: `menubar/README.md`.

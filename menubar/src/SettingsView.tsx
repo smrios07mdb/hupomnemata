@@ -25,6 +25,7 @@ import { ruleSummary } from './lib/blockGroups'
 import { ApiError } from './ot/client'
 import { newGroupKey, type GroupInput } from './ot/blockGroups'
 
+import BreatheLength from './BreatheLength'
 import type { BlockerState, BlockerUsage, BrowserStatus } from './blocker'
 import { readBlockerPrefs, saveBlockerPrefs } from './blockerPrefs'
 import {
@@ -40,7 +41,6 @@ import {
   clockMinutes,
   isClockTime,
   readMeditationPrefs,
-  type MeditationLength,
   type MeditationPrefs,
 } from './meditationPrefs'
 import {
@@ -422,9 +422,10 @@ function MeditationSettings({ meditation }: { meditation: Meditation }) {
   const [win, setWin] = useState({ from: prefs.from, to: prefs.to })
   const [times, setTimes] = useState<string[]>(prefs.times)
 
+  // The length is not this view's: the reminder panel above steps it too.
   function save(next: MeditationPrefs) {
     setPrefs(next)
-    void meditation.savePrefs(next)
+    void meditation.savePrefs({ ...next, length: readMeditationPrefs().length })
   }
 
   const winBad =
@@ -473,16 +474,7 @@ function MeditationSettings({ meditation }: { meditation: Meditation }) {
       />
       <div className="mb-set">
         <span>Length</span>
-        <Seg<MeditationLength>
-          label="Length"
-          options={[
-            { value: 3, text: '3 min' },
-            { value: 5, text: '5 min' },
-            { value: 10, text: '10 min' },
-          ]}
-          value={prefs.length}
-          onChange={(length) => save({ ...prefs, length })}
-        />
+        <BreatheLength meditation={meditation} />
       </div>
       <div className="mb-set">
         <span>Schedule</span>

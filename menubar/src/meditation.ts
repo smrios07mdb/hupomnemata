@@ -115,10 +115,14 @@ export function createMeditation(
   let signedIn = false
   const listeners = new Set<() => void>()
 
+  const notify = () => {
+    for (const l of listeners) l()
+  }
+
   const set = (snapshot: MeditationSnapshot | null) => {
     if (!snapshot) return
     state = { snapshot, at: now().getTime() }
-    for (const l of listeners) l()
+    notify()
   }
 
   async function refresh() {
@@ -180,9 +184,13 @@ export function createMeditation(
       await run(backend.end())
       await configure({ ...configFor(readMeditationPrefs(), now()), due: [] })
     },
-    /** For the settings panel (chunk 97): store and reconfigure. */
+    /**
+     * Store and reconfigure (chunk 97). Subscribers hear at once: the
+     * breathing length is drawn from the stored value (P14).
+     */
     savePrefs(prefs: MeditationPrefs) {
       saveMeditationPrefs(prefs)
+      notify()
       return configure(configFor(prefs, now()))
     },
     startSession: () => run(backend.start()),

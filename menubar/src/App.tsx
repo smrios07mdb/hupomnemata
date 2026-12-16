@@ -34,6 +34,7 @@ import {
   type CheckOffState,
 } from './checkOff'
 import AllowancePanel from './AllowancePanel'
+import { BreatheRow } from './BreatheLength'
 import FocusHeader from './FocusHeader'
 import { createHotkeys } from './hotkeys'
 import { loadToday, type TodaySource } from './loadToday'
@@ -644,6 +645,7 @@ export default function App() {
                 timeZone={deviceZone()}
                 hotkeyError={hk.failed.focus ?? null}
               />
+              <BreatheRow meditation={meditation} />
               <PopoverTabs
                 todayCount={view ? `${view.done}/${view.total}` : null}
                 forceScratch={forceScratch}
