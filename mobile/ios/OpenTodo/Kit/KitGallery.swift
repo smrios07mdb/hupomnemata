@@ -71,6 +71,17 @@ enum KitGallery {
                 EmptyState(title: "No tasks")
             })
         },
+        GalleryState(name: "tab-bar") { AnyView(TabBarStates()) },
+        GalleryState(name: "tablet-rail") { AnyView(RailStates()) },
+        // calm-mobile 4.3: Upcoming's week, nothing chosen, a busy day chosen, an empty day chosen (pinned), an older web app's.
+        GalleryState(name: "week-strip") {
+            AnyView(VStack(spacing: 16) {
+                WeekStrip(days: galleryWeek, nothing: "Nothing planned") { _ in }
+                WeekStrip(days: galleryWeek, picked: "d1", nothing: "Nothing planned") { _ in }
+                WeekStrip(days: galleryWeek, picked: "d2", nothing: "Nothing planned", pinned: true) { _ in }
+                WeekStrip(days: galleryWeek) { _ in }
+            })
+        },
         GalleryState(name: "undo-toast") {
             AnyView(VStack(spacing: 8) {
                 UndoToast(message: "Completed “Call the dentist”", undoLabel: "Undo", duration: .seconds(3600), onUndo: {}, onGone: {})
@@ -78,6 +89,54 @@ enum KitGallery {
             })
         },
     ]
+}
+
+private let galleryWeek: [ShellListStripDay] = [("Fri", 2), ("Sat", 0), ("Sun", 1), ("Mon", 0), ("Tue", 4), ("Wed", 0), ("Thu", 0)].enumerated().map { i, d in
+    ShellListStripDay(id: "d\(i)", label: d.0, day: String(23 + i), count: d.1, a11y: "\(d.0) \(23 + i)")
+}
+
+/// The frame's tab bar (native-chrome-ios D5): counts, the current tab, the add button, minimised, another order.
+private struct TabBarStates: View {
+    private static func ui(current: ShellTab?, add: Bool, minimised: Bool = false, tabs: [ShellTab] = FrameUi.defaultTabs) -> FrameUi {
+        let ui = FrameUi()
+        ui.shown = true
+        ui.current = current
+        ui.add = add
+        ui.minimised = minimised
+        ui.tabs = tabs
+        ui.inbox = 3
+        ui.today = 12
+        return ui
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            FrameTabBar(ui: Self.ui(current: .today, add: true), onTap: { _ in }, onHold: { _ in }, onAdd: {})
+            FrameTabBar(ui: Self.ui(current: nil, add: false), onTap: { _ in }, onHold: { _ in }, onAdd: {})
+            FrameTabBar(ui: Self.ui(current: .upcoming, add: true, tabs: [.upcoming, .today, .inbox]), onTap: { _ in }, onHold: { _ in }, onAdd: {})
+            FrameTabBar(ui: Self.ui(current: .inbox, add: true, minimised: true), onTap: { _ in }, onHold: { _ in }, onAdd: {})
+        }
+    }
+}
+
+/// The tablet's rail (calm-mobile 4.2): Today current with counts, and an older web app's (Search among the tabs).
+private struct RailStates: View {
+    private static func ui(current: ShellTab?, projects: Bool) -> FrameUi {
+        let ui = FrameUi()
+        ui.current = current
+        ui.projects = projects
+        ui.inbox = 3
+        ui.today = 12
+        return ui
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            FrameTabletRail(ui: Self.ui(current: .today, projects: true), onMenu: {}, onTap: { _ in }, onAdd: {})
+            FrameTabletRail(ui: Self.ui(current: .projects, projects: true), onMenu: {}, onTap: { _ in }, onAdd: {})
+            FrameTabletRail(ui: Self.ui(current: .inbox, projects: false), onMenu: {}, onTap: { _ in }, onAdd: {})
+        }
+    }
 }
 
 private struct InterWeights: View {

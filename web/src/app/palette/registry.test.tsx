@@ -84,6 +84,23 @@ describe('registry completeness', () => {
   })
 })
 
+describe('Version history (task-panel-timeline D4)', () => {
+  it('"Version history of <title>" opens the selected task with its Version history', async () => {
+    const task = { id: 't1', title: 'Write the report', completed_at: null, deleted_at: null } as unknown as Task
+    const list = { readOnly: () => true, open: () => {}, toggleComplete: () => {} } as unknown as ListState
+    const cmds = commands({ ...ctx, project: undefined, view: undefined, label: undefined, section: undefined, route: { view: 'inbox' }, list, task })
+    const history = cmds.find((x) => x.id === 'task:history')!
+    expect(history.label).toBe('Version history of “Write the report”')
+    const { onTaskDialog } = await import('../task-detail/taskDialogs')
+    const asked: string[] = []
+    const stop = onTaskDialog((id, dialog) => asked.push(`${id}:${dialog}`))
+    await history.run()
+    stop()
+    expect(asked).toEqual(['t1:history'])
+    expect(location.pathname).toBe('/task/t1')
+  })
+})
+
 describe('Focus commands (focus-mode D8)', () => {
   const task = { id: 't1', title: 'Write the report', completed_at: null, deleted_at: null } as unknown as Task
   const list = { readOnly: () => false, open: () => {}, toggleComplete: () => {} } as unknown as ListState
@@ -133,8 +150,8 @@ describe('Trash command (single-action undo everywhere)', () => {
   })
 })
 
-// voice-ramble 6.1: "Ramble into tasks" only while the assistant is available, with no default key.
-describe('Ramble into tasks', () => {
+// voice-ramble 6.1 (talk-it-into-tasks): "Talk it into tasks" only while the assistant is available, with no default key.
+describe('Talk it into tasks', () => {
   it('is listed only when the assistant is available and opens it with capture and the microphone', async () => {
     const { resetAssistantStatus, setAssistantStatus, takeAssistantPrefill } = await import('../../lib/assistantStatus')
     resetAssistantStatus()
@@ -143,7 +160,7 @@ describe('Ramble into tasks', () => {
     expect(commands(ctx).some((c) => c.id === 'assistant:ramble')).toBe(false)
     setAssistantStatus({ available: true, enabled: true, reason: '' } as never)
     const ramble = commands(ctx).find((c) => c.id === 'assistant:ramble')!
-    expect(ramble.label).toBe('Ramble into tasks')
+    expect(ramble.label).toBe('Talk it into tasks')
     expect(ramble.shortcut).toBeUndefined()
     ramble.run()
     expect(takeAssistantPrefill()).toEqual({ skill: 'capture', listen: true })

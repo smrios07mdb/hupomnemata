@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"math"
 	"slices"
 	"sort"
@@ -15,7 +16,6 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/daypart"
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
 	"github.com/OpenTodoApp/opentodo/internal/inbox"
-	"github.com/OpenTodoApp/opentodo/internal/location"
 	"github.com/OpenTodoApp/opentodo/internal/origin"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"github.com/OpenTodoApp/opentodo/internal/timetrack"
@@ -437,6 +437,8 @@ type taskText struct {
 	Location *locationText `json:"location,omitempty"`
 	// BillingText is the text for the invoice (billable-tasks), when set.
 	BillingText string `json:"billing_text,omitempty"`
+	// Requester is who opened a desk request through a public form (desk-forms).
+	Requester *requesterText `json:"requester,omitempty"`
 }
 
 // locationText is the user-written part of a task's location.
@@ -498,6 +500,9 @@ type taskOut struct {
 	// (OpenSpec change completed-date-filters).
 	CompletedBy *string `json:"completed_by,omitempty"`
 	CreatedAt   *string `json:"created_at,omitempty"`
+	// CreatedBy is the account id of whoever created the task, when known
+	// (OpenSpec change task-created-by).
+	CreatedBy *string `json:"created_by,omitempty"`
 	// Shared is true for tasks of a shared project: other members may have
 	// written its text (design D9.6).
 	Shared bool `json:"shared,omitempty"`
@@ -564,6 +569,9 @@ type taskOut struct {
 	// (OpenSpec change urgency-sort): the score and its non-zero components.
 	Urgency      *float64        `json:"urgency,omitempty"`
 	UrgencyParts *[]urgency.Part `json:"urgency_parts,omitempty"`
+	// RequestStatus is a desk request's status (desk-forms); its requester is
+	// in untrusted_text.
+	RequestStatus *string `json:"request_status,omitempty"`
 }
 
 // render builds the assistant-facing view of a task, evaluating dates in loc
@@ -575,6 +583,7 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 		Priority: priority(t), LabelIDs: []string{},
 		Recurrence: strPtr(t, "recurrence"), Habit: string(t["habit"]) == "true", Completed: !isOpen(t), TrackedMinutes: snap.tracked[str(t, "id")],
 		CompletedAt: isoTime(t.Number("completed_at")), CreatedAt: isoTime(t.Number("created_at")),
+		CreatedBy: strPtr(t, "created_by"),
 	}
 	if out.Completed {
 		out.CompletedBy = strPtr(t, "completed_by")
@@ -656,6 +665,7 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 	}
 	out.Blocked = snap.blockedNow(t)
 	snap.renderLocation(t, &out)
+	renderRequest(t, &out)
 	if d := taskDue(t); d != nil {
 		o := &dueOut{due: *d}
 		date, clock := localDue(d, loc)
@@ -663,7 +673,7 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 			o.LocalDate, o.LocalTime = date, clock
 		}
 		out.Due = o
-		out.Overdue = isOpen(t) && date < today
+		out.Overdue = isOpen(t) && date < today && !isTargetHabit(t)
 		out.NextOccurrences = snap.nextOccurrences(t, d.Date, today)
 	}
 	return out
@@ -1065,36 +1075,12 @@ func (a args) date(name string) (string, error) {
 	return v, nil
 }
 
-// renderLocation fills a task's location: an encrypted one marks the task
-// encrypted and shows nothing; one linked to a live saved location shows that
-// location's current values (task-locations D2).
-func (snap *snapshot) renderLocation(t opsync.Entity, out *taskOut) {
-	v, ok := t["location"]
-	if !ok || string(v) == "null" {
-		return
+// isTargetHabit reports a habit measured over periods ("2 times a week"): its
+// series stands on a past day between check-ins and is never late (#2948).
+func isTargetHabit(t opsync.Entity) bool {
+	if !habits.IsHabit(t) {
+		return false
 	}
-	if e2ee.IsCiphertextJSON(v) {
-		out.Encrypted = true
-		return
-	}
-	l, err := location.Decode(v)
-	if err != nil {
-		return
-	}
-	if pl, ok := snap.places[l.PlaceID]; ok && l.PlaceID != "" {
-		if name := plainOrEmpty(pl, "name"); name != "" {
-			l.Name = name
-		}
-		if addr := plainOrEmpty(pl, "address"); addr != "" {
-			l.Address = addr
-		}
-		if g, err := location.DecodeGeo(pl["geo"]); err == nil {
-			lat, lon := g.Lat, g.Lon
-			l.Lat, l.Lon = &lat, &lon
-		}
-	}
-	out.Location = &locationOut{Lat: l.Lat, Lon: l.Lon, PlaceID: l.PlaceID}
-	if l.Name != "" || l.Address != "" {
-		out.Untrusted.Location = &locationText{Name: l.Name, Address: l.Address}
-	}
+	_, _, ok := habits.Target(t)
+	return ok
 }

@@ -20,6 +20,7 @@ type Case = (typeof vectors.cases)[number] & {
   projects?: unknown[]
   evening?: string[]
   today?: string
+  clock?: string
   now_local?: string
   day_start?: string
 }
@@ -51,7 +52,7 @@ function tasksOf(c: Case): OtTask[] {
 function ctxOf(c: Case) {
   const today =
     c.today ?? logicalDay(localMs(c.now_local!), readDayStart(c.day_start))
-  return { today, zone: c.zone, me: c.me ?? null }
+  return { today, zone: c.zone, clock: c.clock ?? `${today}T12:00`, me: c.me ?? null }
 }
 
 describe('Hupomnemata Today vector (menu bar port)', () => {

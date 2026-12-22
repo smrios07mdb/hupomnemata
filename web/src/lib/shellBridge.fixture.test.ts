@@ -10,12 +10,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { shellGeofences } from './geofences'
-import { allowUrgentAlarms, announcePainted, backgroundDone, forgetShellData, openAlarmSettings, setSystemBars, shellHaptic, shellVisible, takeOverPull, type OpenTodoShell, type ShellCapability, type ShellGeofencePayload, type ShellHaptic } from './shell'
+import { allowUrgentAlarms, announcePainted, appLock, backgroundDone, forgetShellData, onRootBack, openAlarmSettings, ROOT_BACK_EVENT, setSystemBars, shellHaptic, shellVisible, takeOverPull, type OpenTodoShell, type ShellCapability, type ShellGeofencePayload, type ShellHaptic } from './shell'
 import { fileChunks } from './saveFile'
 import { shellUrlAction } from './shellActions'
 import { parsePushState, parsePushSubscription, pushState, pushSubscribe, pushUnsubscribe } from './shellPush'
-import { shellCalendar, shellCompleted, shellInbox, shellProjects, shellReminders, shellUpcoming, shellWidget } from './shellPublish'
+import { shellCalendar, shellCompleted, shellInbox, shellProjects, shellReminders, shellUpcoming, shellWidget, shellWithdrawals } from './shellPublish'
 import { progressMap } from './subtasks'
+import { projectedOccurrences } from './occurrences'
 import { parseRoute } from '../app/router'
 import { shellBadge } from './appBadge'
 import { focusPayload } from './focus/shellPublish'
@@ -31,7 +32,18 @@ import { publishEncryption } from './e2ee'
 import { quickAddNotificationState, setQuickAddNotification } from './shellQuickAdd'
 import { CHANNEL, METHODS, validate } from '../generated/bridgeSchema'
 import { shellCounts, tabCountsOf } from '../app/tabCounts'
-import type { ShellChannelMessage, ShellCounts, ShellRoles, ShellTheme } from '../generated/bridge'
+import type { ShellChannelMessage, ShellCounts, ShellFindQuery, ShellListView, ShellQuickAddLine, ShellQuickAddPreview, ShellRoles, ShellTheme } from '../generated/bridge'
+import { CONTRACT_VERSION } from '../generated/bridge'
+import { todayView, type TodayInput } from '../app/surfaces/todayView'
+import { SECTION_PAGE } from '../app/surfaces/listParts'
+import { listView, notNative, type ListInput } from '../app/surfaces/listView'
+import { quickAddPreview } from '../app/surfaces/quickAddView'
+import { sidebarView, type SidebarInput } from '../app/surfaces/sidebarView'
+import { findTasks } from '../app/surfaces/findQuery'
+import { buildProjectTree } from './projects'
+import type { Label, Project, View } from './types'
+import { resolveDateTime } from './dates'
+import type { ListGroup, ListRow } from './listGroups'
 import css from '../index.css?raw'
 import { parseRgba, toHex } from '../ui/tokens/resolve'
 import { deriveTheme } from './theme/derive'
@@ -133,7 +145,7 @@ const regionExpect = (p: ShellGeofencePayload) => p.regions.map((r) => ({ id: r.
 interface Fixture {
   description: string
   /** The bridge method and the exact argument string the web app passes. */
-  method: 'scheduleReminders' | 'publishWidget' | 'scheduleGeofences' | 'publishFocus'
+  method: 'scheduleReminders' | 'withdrawReminders' | 'publishWidget' | 'scheduleGeofences' | 'publishFocus'
   payload: string
   now: number
   expect: unknown
@@ -211,11 +223,15 @@ function fixtures(): Record<string, Fixture> {
   // A row's details as the shells read them: null when not published (widget-rows-like-app D1).
   const details = (t: { deadline?: string; subtasks?: { done: number; total: number } }) => ({ deadline: t.deadline ?? null, subtasks: t.subtasks ?? null })
   const inboxExpect = (i: typeof widget.inbox) => ({ count: i.count, rows: i.tasks.map((t) => ({ id: t.id, title: t.title ?? null, priority: t.priority, ...details(t) })), more: Math.max(0, i.count - i.tasks.length) })
-  const upcomingExpect = (u: typeof widget.upcoming) => ({ count: u.count, rows: u.tasks.map((t) => ({ id: t.id, title: t.title ?? null, date: t.date, time: t.time ?? null, due: t.due ?? null, project: t.project ?? null, priority: t.priority, ...details(t) })), more: Math.max(0, u.count - u.tasks.length) })
+  const upcomingExpect = (u: typeof widget.upcoming) => ({ count: u.count, rows: u.tasks.map((t) => ({ id: t.id, title: t.title ?? null, date: t.date, time: t.time ?? null, due: t.due ?? null, project: t.project ?? null, priority: t.priority, ...details(t), projected: t.projected ?? false })), more: Math.max(0, u.count - u.tasks.filter((t) => !t.projected).length) })
   const projectsExpect = (ps: typeof widget.projects) => ps.map((p) => ({ id: p.id, name: p.name ?? null, count: p.count, rows: p.tasks.map((t) => ({ id: t.id, title: t.title ?? null, time: t.time ?? null, due: t.due ?? null, priority: t.priority, ...details(t) })), more: Math.max(0, p.count - p.tasks.length) }))
   const calendarExpect = (c: typeof widget.calendar) => ({ weekStart: c.weekStart, dayView: c.dayView, days: c.days ?? {} })
   const widgetExpect = { updatedAt: NOW, locked: false, count: widget.count, overdue: widget.overdue, canComplete: true, canCompleteOn: true, today: TODAY, dayStart: 240, rows: widget.tasks.map((t) => ({ id: t.id, title: t.title ?? null, time: t.time ?? null, date: t.date ?? null, due: t.due ?? null, project: t.project ?? null, priority: t.priority, overdue: t.overdue, ...details(t) })), more: Math.max(0, widget.count - widget.tasks.length), deadlineDates: false, upcoming: upcomingExpect(widget.upcoming), calendar: calendarExpect(widget.calendar), inbox: inboxExpect(widget.inbox), projects: projectsExpect(widget.projects) }
   const datesWidget = { ...widget, deadlineDates: true as const }
+  // Upcoming's own options (upcoming-widget-options): Start with Today, and Show repeating occurrences with a series every 2 days.
+  const series = task('water', { title: 'Gießen 🌱', due: { date: '2026-10-23' }, recurrence: 'every 2 days', project_id: 'home' } as Partial<Task>)
+  const projections = projectedOccurrences([series], [series], TODAY, '2026-10-23', '2026-10-27')
+  const optionsWidget = { ...widget, upcoming: shellUpcoming([...all, series], TODAY, false, null, projects, progress, { withToday: true, projections }) }
   const completedWidget = { ...widget, completed: shellCompleted(doneTasks, [], [], null, TODAY, false) }
   const completedLocked = { ...locked, completed: shellCompleted(doneTasks, [], [], null, TODAY, true) }
   // The app icon badge (ios-app-icon-badge D1, D2): the counts of the next 7 days, and when the shell reads which.
@@ -230,6 +246,13 @@ function fixtures(): Record<string, Fixture> {
     // Past the 7 days published: no count for the day, so the badge is left alone.
     { now: Date.UTC(2026, 10, 5, 12, 0), count: off ? 0 : null },
   ]
+  // ios-withdraw-reminders D2: a completed task, and an occurrence of a series completed three hours ago.
+  const withdrawals = shellWithdrawals([
+    ...reminders,
+    reminder('r-water', 'water', NOW + 21 * HOUR),
+    reminder('r-water-early', 'water', NOW + 20 * HOUR),
+  ], [...tasks, series, task('water-1', { series_id: 'water', completed_at: NOW - 3 * HOUR } as Partial<Task>)], NOW)
+  const shown = (id: string, at: number, removed: boolean) => ({ identifier: `opentodo.reminder.${id}`, at, removed })
   const signOut = captureSignOut()
   const signedOutWidget = { ...JSON.parse(signOut.widget), updatedAt: NOW }
   const geo = shellGeofences(locationReminders, placeTasks, places, { titles: true, encrypted: false })
@@ -278,6 +301,11 @@ function fixtures(): Record<string, Fixture> {
       method: 'scheduleReminders', payload: JSON.stringify(urgent), now: NOW,
       expect: urgent.map((r) => ({ id: r.id, taskId: r.taskId, fireAt: r.fireAt, title: r.title ?? null, due: r.due ?? null, urgent: r.urgent === true })),
     },
+    'reminders-withdraw.json': {
+      description: 'Withdrawals (ios-withdraw-reminders): the reminders of tasks completed in the last 7 days, each with the time of the completion, newest first; for an occurrence of a repeating task, its series\' reminders. A shell removes a delivered reminder notification of a listed reminder only when it showed at or before `before`: delivered lists what a phone shows and whether it goes. The next occurrence\'s notification, shown after the completion, stays.',
+      method: 'withdrawReminders', payload: JSON.stringify(withdrawals), now: NOW,
+      expect: { delivered: [shown('r-done', NOW - 2 * HOUR, true), shown('r-water-early', NOW - 4 * HOUR, true), shown('r-water', NOW - 2 * HOUR, false), shown('r-soon', NOW - 60_000, false), shown('test', NOW - 2 * HOUR, false)] },
+    },
     'reminders-signed-out.json': {
       description: 'Sign-out: the schedule is emptied.',
       method: 'scheduleReminders', payload: signOut.reminders, now: NOW, expect: [],
@@ -286,6 +314,11 @@ function fixtures(): Record<string, Fixture> {
       description: "The widgets' lists: Today overdue first, titles, times, the project's name and an overdue task's date while readable, and the completion circle (actions: complete, android-widget-list D3); Upcoming by day, each row with the day it is listed under; the calendar's open tasks per day, the first day of the week and whether a day opens Day (android-upcoming-calendar-widgets D1); the Inbox in its order, each subtask after its parent, with title and priority (inbox-widget D1); the sidebar's projects in its order, each with its name, count and tasks in the project's order with their due date and time (android-project-widget D1). Each row's details, as the app's row: the deadline as stored and the subtasks done of all, when set (widget-rows-like-app D1); deadlineDates absent, so the shells write a deadline as the countdown.",
       method: 'publishWidget', payload: JSON.stringify(widget), now: NOW,
       expect: widgetExpect,
+    },
+    'widget-upcoming-options.json': {
+      description: "Upcoming as the person set it up in the app (upcoming-widget-options): Start with Today, so Today's tasks lead under today (Earlier first) and are counted; Show repeating occurrences, so each day's projected dates of a repeating task follow its tasks, marked projected, outside the count and drawn without a completion circle (a tap opens the series' task). A projection's due is its own date, so a shell that ignores projected and ticks it completes nothing.",
+      method: 'publishWidget', payload: JSON.stringify(optionsWidget), now: NOW,
+      expect: { ...widgetExpect, upcoming: upcomingExpect(optionsWidget.upcoming) },
     },
     'widget-deadline-dates.json': {
       description: 'The account shows deadlines as dates (deadline-dates D1): the same lists with deadlineDates true, so the shells write a row\'s deadline as its date in the countdown\'s place, and still say the countdown in its accessible name (widget-rows-like-app D2).',
@@ -460,7 +493,7 @@ function haptics() {
  * has a screen" from `links`, so no background run may list anything of visibleOnly.
  */
 function capabilities() {
-  const visibleOnly = ['share', 'links', 'obsidian-links', 'app-links', 'system-bars', 'microphone', 'files', 'haptics', 'completion-sound', 'alarm-settings', 'urgent-alarms', 'first-paint', 'focus', 'quick-add-notification', 'surfaces']
+  const visibleOnly = ['share', 'links', 'obsidian-links', 'app-links', 'system-bars', 'microphone', 'files', 'haptics', 'completion-sound', 'alarm-settings', 'urgent-alarms', 'first-paint', 'focus', 'quick-add-notification', 'surfaces', 'frame', 'root-back']
   const backgroundOnly = ['background']
   const both = ['reminders', 'widgets', 'push']
   const called: string[] = []
@@ -472,7 +505,7 @@ function capabilities() {
   const background = { shellVisible: shellVisible(), openAlarmSettings: openAlarmSettings(), allowUrgentAlarms: allowUrgentAlarms(), backgroundDone: backgroundDone() }
   delete window.opentodoShell
   return {
-    description: 'Capabilities by kind of run (shell-reminders-on): visibleOnly is listed only by the app a person sees (biometric and geofences depend on the device and the store build and are not listed here), backgroundOnly only by a background run, both by either. methods names the capability each new method needs; expect is what the web app does in each run.',
+    description: 'Capabilities by kind of run (shell-reminders-on): visibleOnly is listed only by the app a person sees (biometric, app-lock and geofences depend on the device and the store build and are not listed here), backgroundOnly only by a background run, both by either. methods names the capability each new method needs; expect is what the web app does in each run.',
     visibleOnly, backgroundOnly, both,
     methods: { openAlarmSettings: 'alarm-settings', allowUrgentAlarms: 'urgent-alarms', backgroundDone: 'background', playCompletionSound: 'completion-sound', painted: 'first-paint' },
     expect: { visible, background, called },
@@ -586,6 +619,30 @@ function scrollTop() {
 }
 
 /**
+ * android-back-opens-sidebar: the script the Android shell runs on Back at its first screen and
+ * what it answers, run here against the real listener: "true" when the page took Back (the shell
+ * stays), "false" when it declined or nothing listens (an older page, a shell without the
+ * capability): the shell then leaves as before, also when no answer comes within waitMs.
+ */
+function rootBack() {
+  const script = `!window.dispatchEvent(new CustomEvent('${ROOT_BACK_EVENT}', { cancelable: true }))`
+  const run = () => String((0, eval)(script) as boolean)
+  const answer = (caps: ShellCapability[], take: boolean) => {
+    window.opentodoShell = { bridge: 1, platform: 'android', app: '1.9.0', capabilities: caps }
+    const stop = onRootBack(() => take)
+    try { return run() } finally { stop(); delete window.opentodoShell }
+  }
+  return {
+    description: 'Back on the first screen (android-back-opens-sidebar): a shell that lists the capability runs the script instead of leaving at once. The answer is the string evaluateJavascript returns: handled means the page took Back (it opened the drawer) and the app stays; anything else (declined, nothing listening, no answer within waitMs) means the app goes to the background as before.',
+    capability: 'root-back' satisfies ShellCapability,
+    event: ROOT_BACK_EVENT,
+    script,
+    waitMs: 500,
+    answers: { handled: answer(['root-back'], true), declined: answer(['root-back'], false), withoutCapability: answer([], true), nothingListens: run() },
+  }
+}
+
+/**
  * bridge-contract D8: the `counts` view from the real builder over the fixture's tasks, at noon
  * local time: signed in with titles, signed in to an encrypted account (no titles), locked, and
  * an account with no tasks. `expect` is what a shell shows.
@@ -597,13 +654,200 @@ function countsFixtures(): Record<string, unknown> {
     description: `The counts view (bridge-contract D8): ${description}`,
     view: 'counts',
     data: JSON.stringify(c),
-    expect: { inbox: c.inbox, today: c.today, locked: c.locked, next: c.nextTimedToday ? { id: c.nextTimedToday.id, time: c.nextTimedToday.time, title: c.nextTimedToday.title ?? null } : null },
+    expect: { inbox: c.inbox, today: c.today, locked: c.locked, encrypted: c.encrypted ?? false, tabs: c.tabs ?? null, next: c.nextTimedToday ? { id: c.nextTimedToday.id, time: c.nextTimedToday.time, title: c.nextTimedToday.title ?? null } : null },
   })
   return {
-    'counts-signed-in.json': view('the Inbox and Today counted as the tab bar counts them, and the first timed task still ahead today with its title.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: false, titles: true })),
-    'counts-encrypted.json': view('an encrypted account: the same counts, the next task without its title.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: false, titles: false })),
-    'counts-locked.json': view('a locked account: nothing counted, no next task.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: true, titles: true })),
+    'counts-signed-in.json': view('the Inbox and Today counted as the tab bar counts them, the first timed task still ahead today with its title, and the order of the tab bar.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: false, titles: true, tabs: ['today', 'upcoming', 'inbox'] })),
+    'counts-encrypted.json': view('an encrypted account: the same counts, the next task without its title.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: false, titles: false, encrypted: true })),
+    'counts-locked.json': view('a locked account: nothing counted, no next task.', shellCounts(tabCountsOf(live, TODAY, 'me', false), live, TODAY, now, { locked: true, titles: true, encrypted: true })),
     'counts-empty.json': view('no tasks: zero, no next task; the shell shows no badge.', shellCounts(tabCountsOf([], TODAY, 'me', false), [], TODAY, now, { locked: false, titles: true })),
+  }
+}
+
+/**
+ * native-today-android D1: the `today` view from the real builder (todayView) over groups as
+ * the list model hands them: a seeded day (Earlier, Today, the glance, the briefing, Close the
+ * day), an empty day, a locked account and an Earlier of 250 tasks sent a page at a time.
+ * `expect` is what the native Today draws.
+ */
+function todayFixtures(): Record<string, unknown> {
+  const row = (t: Task, extra: Partial<ListRow> = {}): ListRow => ({ task: t, depth: 0, parent: null, hasChildren: false, collapsed: false, breadcrumb: null, ...extra })
+  const projectMap = new Map([['home', { id: 'home', name: 'Zuhause', color: 'blue' }]]) as unknown as TodayInput['projectMap']
+  const progress = progressMap([...tasks, ...inboxed])
+  const base = (groups: ListGroup[], extra: Partial<TodayInput> = {}): TodayInput => ({
+    title: 'Today', subtitle: 'Thursday 22 October', groups, today: TODAY, projectMap, labelMap: new Map(), progress,
+    collapsedGroups: new Set(), reorderable: (g) => g.key !== 'earlier' && g.key !== 'done', glance: { done: 1, total: 3, next: null, late: 0, open: 2 },
+    formatTime: (hhmm) => hhmm, briefing: null, habits: false, locked: false, ...extra,
+  })
+  const byId = (id: string) => tasks.find((t) => t.id === id)!
+  const earlier: ListGroup = { key: 'earlier', heading: 'Earlier', rows: [row(byId('late'), { hasChildren: true })] }
+  const day: ListGroup = { key: 'today', heading: null, rows: [row(byId('call')), row(byId('plain'))], daySlot: {} }
+  const many: ListGroup = { key: 'earlier', heading: 'Earlier', count: 250, rows: Array.from({ length: 250 }, (_, i) => row(task(`old-${i}`, { title: `Old ${i + 1}`, due: { date: '2026-10-01' } }))) }
+  const view = (description: string, v: ShellListView) => ({
+    description: `The today view (native-today-android D1): ${description}`,
+    view: 'today',
+    data: JSON.stringify(v),
+    expect: {
+      locked: v.locked, empty: v.empty?.title ?? null, tiles: v.tiles.map((t) => t.kind), cards: v.cards.map((c) => c.kind),
+      sections: v.sections.map((s) => ({ id: s.id, title: s.title ?? null, count: s.count ?? null, rows: s.rows.length, more: s.more ?? 0, folded: s.folded ?? false, reorderable: s.reorderable })),
+    },
+  })
+  return {
+    'today-seeded.json': view('a late task with subtasks, a timed task with a passed deadline and a plain one; Up next, Done today and Late, the briefing and Close the day.', todayView(base([earlier, day], {
+      glance: { done: 1, total: 3, next: byId('call'), late: 1, open: 3 },
+      briefing: { mode: 'today', facts: [], open: 3, planned: 0 },
+    }))),
+    'today-empty.json': view('nothing due: the empty line, Close the day alone.', todayView(base([{ key: 'today', heading: null, rows: [] }], { glance: { done: 0, total: 0, next: null, late: 0, open: 0 } }))),
+    'today-locked.json': view('a locked account: the title alone, nothing listed.', todayView(base([earlier, day], { locked: true }))),
+    'today-paged.json': view(`an Earlier of 250 tasks: the first ${SECTION_PAGE} sent, the rest counted in more.`, todayView(base([many], { glance: { done: 0, total: 0, next: null, late: 250, open: 0 } }))),
+  }
+}
+
+/**
+ * native-lists-android D1, D2: the `list` view from the real builder (listView) over groups as
+ * the list model hands them: Upcoming with its week and a day's events, a project with its
+ * colour, a folded section, its completed tasks and its note, and a board (not native).
+ * `expect` is what the native list draws.
+ */
+function listFixtures(): Record<string, unknown> {
+  const row = (t: Task): ListRow => ({ task: t, depth: 0, parent: null, hasChildren: false, collapsed: false, breadcrumb: null })
+  const projectMap = new Map([['home', { id: 'home', name: 'Zuhause', color: 'blue' }]]) as unknown as ListInput['projectMap']
+  const progress = progressMap([...tasks, ...inboxed])
+  const base = (list: ListInput['list'], route: string, title: string, groups: ListGroup[], extra: Partial<ListInput> = {}): ListInput => ({
+    list, route, title, groups, today: TODAY, projectMap, labelMap: new Map(), progress, reorderable: () => false, earlierActions: false,
+    fold: { view: list, collapsedGroups: new Set(), sectioned: list === 'project' }, locked: false, ...extra,
+  })
+  const byId = (id: string) => tasks.find((t) => t.id === id)!
+  const view = (description: string, v: ShellListView) => ({
+    description: `The list view (native-lists-android D1): ${description}`,
+    view: 'list',
+    data: JSON.stringify(v),
+    expect: {
+      native: v.native ?? true, hue: v.hue ?? null, strip: (v.strip ?? []).map((d) => ({ id: d.id, count: d.count })), cards: v.cards.map((c) => c.kind),
+      sections: v.sections.map((s) => ({ id: s.id, title: s.title ?? null, rows: s.rows.length, folded: s.folded ?? false, events: s.events?.length ?? 0, add: s.add ?? null })),
+      // native-lists-polish: the header's button, the project's dot, the menu and the rows' folds.
+      primary: v.primary?.label ?? null, mark: v.mark ?? null, menu: v.menu.map((a) => a.id),
+      folds: v.sections.flatMap((s) => s.rows.filter((r) => r.fold).map((r) => ({ id: r.id, open: r.fold!.open }))),
+      // native-row-details: the Detailed rows, their notes and how many facts they show.
+      detailed: v.sections.flatMap((s) => s.rows.filter((r) => r.detailed).map((r) => ({ id: r.id, notes: r.notes ?? null, facts: r.facts.length }))),
+    },
+  })
+  const section = (id: string, name: string) => ({ id, name, project_id: 'home' }) as unknown as NonNullable<ListGroup['section']>
+  return {
+    'list-upcoming.json': view('Upcoming: tomorrow with two tasks and an event, the third day with one; the week counts them.', listView(base('upcoming', '/upcoming', 'Upcoming', [
+      { key: '2026-10-23', heading: 'Tomorrow', rows: [row(byId('call')), row(byId('plain'))] },
+      { key: '2026-10-25', heading: 'Sunday 25 October', rows: [row(byId('late'))] },
+    ], { eventsFor: (key) => (key === '2026-10-23' ? [{ title: 'Dentist', when: '09:00–10:00' }] : undefined) }))),
+    'list-project.json': view('a project: its colour and dot, a plain group with a parent and its subtask, a folded section, both taking an add, its completed tasks folded, its note, and its layouts in the menu.', listView(base('project', '/project/home', 'Zuhause', [
+      { key: 'section:', heading: 'No section', section: null, rows: [{ ...row(byId('call')), hasChildren: true }, { ...row(byId('late')), depth: 1, parent: 'call' }] },
+      { key: 'section:s-later', heading: 'Later', section: section('s-later', 'Later'), sectionCollapsed: true, rows: [row(byId('plain'))] },
+    ], {
+      color: 'blue', mark: 'blue', subtitle: '50% done', folds: true, sectionAdd: true, displayOptions: true, layouts: true,
+      completed: { tasks: [task('was', { title: 'Paid the rent', completed_at: 1 })], open: false }, note: { title: 'Moving checklist', route: '/project/home' },
+    }))),
+    'list-inbox.json': view('the Inbox with a task and a folded parent: Process in the header.', listView(base('inbox', '/inbox', 'Inbox', [
+      { key: 'all', heading: null, rows: [{ ...row(byId('plain')), hasChildren: true, collapsed: true }] },
+    ], { folds: true, displayOptions: true, primary: { label: 'Process', icon: 'inbox', route: '/triage' } }))),
+    // native-row-details: a shell that lists `row-details`, the Inbox in Detailed: the notes' start under the title, every fact.
+    'list-detailed.json': view('the Inbox in Detailed rows: a task with notes, a start, an estimate, its energy, an assignee and an origin; a plain one.', listView(base('inbox', '/inbox', 'Inbox', [
+      { key: 'all', heading: null, rows: [row(task('report', {
+        title: 'Write the quarterly report', due: { date: TODAY }, deadline: '2026-10-30', start: '2026-10-20', estimate_minutes: 90, energy: 'deep', assignee_id: 'u1',
+        origin: { kind: 'email', title: 'Q4 numbers' }, description: '## Outline\n- numbers from **finance**\n- notes from the offsite in Lisbon',
+      } as Partial<Task>)), row(byId('plain'))] },
+    ], { details: { layout: 'detailed', assignee: (t) => (t.assignee_id === 'u1' ? 'You' : null) }, dateTime: { order: 'DM', hour12: false, weekStart: 1 } as unknown as ListInput['dateTime'] }))),
+    'list-board.json': view('a project shown as a board: the title alone, not native; the page shows.', notNative('Zuhause')),
+  }
+}
+
+/**
+ * The `sidebar` view (native-tablet-android D2) from the real builder: the seeded account's places,
+ * favourites, a project tree with a sub-project, labels and a filter, and the same account locked.
+ * The tablet's native sidebar (SidebarSurface, TabletShots) draws these.
+ */
+function sidebarFixtures(): Record<string, unknown> {
+  const project = (id: string, name: string, color: string, parent: string | null = null, position = 0): Project =>
+    ({ id, name, color, position, archived: false, parent_id: parent, created_at: 1, deleted_at: null }) as Project
+  const projects = [project('home', 'Zuhause', 'blue', null, 0), project('garden', 'Garden', 'green', 'home', 0), project('work', 'Work', 'orange', null, 1), project('trip', 'Lisbon trip', 'violet', null, 2)]
+  const input = (locked: boolean): SidebarInput => ({
+    primary: [
+      { id: 'inbox', route: { view: 'inbox' }, label: 'Inbox', icon: 'inbox', count: 3 },
+      { id: 'today', route: { view: 'today' }, label: 'Today', icon: 'calendar-check', count: 2 },
+      { id: 'upcoming', route: { view: 'upcoming' }, label: 'Upcoming', icon: 'calendar-days' },
+    ],
+    more: [{ id: 'completed', route: { view: 'completed' }, label: 'Completed', icon: 'circle-check-big' }],
+    favourites: [{ kind: 'project', id: 'work', item: projects[2] }],
+    tree: buildProjectTree(projects),
+    collapsed: new Set(),
+    projectCounts: new Map([['home', 3], ['garden', 1], ['work', 4], ['trip', 6]]),
+    labels: [{ id: 'l1', name: 'errand', color: 'green' } as Label, { id: 'l2', name: 'waiting', color: 'amber' } as Label],
+    labelCounts: new Map([['l1', 2]]),
+    views: [{ id: 'v1', name: 'Quick wins' } as View],
+    viewCounts: new Map([['v1', { ok: true, count: 5 }]]),
+    open: { more: false, projects: true, labels: true, filters: true },
+    route: '/today',
+    locked,
+  })
+  const view = (description: string, locked: boolean) => {
+    const v = sidebarView(input(locked))
+    return {
+      description: `The sidebar view (native-tablet-android D2): ${description}`,
+      view: 'sidebar',
+      data: JSON.stringify(v),
+      expect: { destinations: v.destinations.map((d) => d.title), groups: v.groups.map((g) => ({ id: g.id, entries: g.entries.length, folded: g.folded ?? false })), selected: v.selected ?? null, locked: v.locked ?? false },
+    }
+  }
+  return {
+    'sidebar-seeded.json': view('the places with their counts, More folded, a favourite, a project with a sub-project, labels and a filter; Today selected.', false),
+    'sidebar-locked.json': view('a locked encrypted account: the places and their counts only.', true),
+  }
+}
+
+/**
+ * The `find` query (app-intents-engine D1) from the real function: Siri's "Find tasks" and the
+ * task entities read these. Two tasks found by their words, and a locked account.
+ */
+function findFixtures(): Record<string, unknown> {
+  const project = (id: string, name: string): Project =>
+    ({ id, name, color: 'blue', position: 0, archived: false, parent_id: null, created_at: 1, deleted_at: null }) as Project
+  const task = (id: string, title: string, project_id: string | null, date?: string): Task =>
+    ({ id, title, project_id, parent_id: null, due: date ? { date } : null, labels: [], completed_at: null, deleted_at: null }) as unknown as Task
+  const tasks = [task('t-plumber', 'Call the plumber', 'home', '2026-12-16'), task('t-anna', 'Call Anna', 'work', '2026-12-15'), task('t-milk', 'Buy milk', null)]
+  const projects = [project('home', 'Zuhause'), project('work', 'Work')]
+  const entry = (description: string, query: ShellFindQuery, locked: boolean) => ({
+    description: `The find query (app-intents-engine D1): ${description}`,
+    view: 'find',
+    args: JSON.stringify(query),
+    data: JSON.stringify(findTasks(query, tasks, projects, locked)),
+  })
+  return {
+    'find-found.json': entry('the open tasks whose title holds "call", by due day.', { text: 'call' }, false),
+    'find-locked.json': entry('a locked encrypted account: nothing read.', { text: 'call' }, true),
+  }
+}
+
+/** The `quick-add` view (native-quick-add D1): a line's preview as the native sheet draws it. */
+function quickAddFixtures(): Record<string, unknown> {
+  const projects = [{ id: 'home', name: 'Home', color: '#2563eb' }, { id: 'work', name: 'Work' }]
+  const labels = [{ id: 'l1', name: 'errand', color: '#16a34a' }]
+  const dateTime = resolveDateTime({ date_format: 'iso', time_format: '24h', week_start: 'mon' })
+  const context = (languages: string[]) => ({ today: TODAY, now: '08:00', languages, projects, weekStart: 1 })
+  const preview = (description: string, line: ShellQuickAddLine, languages: string[] | null) => {
+    const v: ShellQuickAddPreview = quickAddPreview({ line, context: languages ? context(languages) : null, projects, labels, today: TODAY, dateTime, locked: false, reminder: true })
+    return {
+      description: `The quick-add view (native-quick-add D1): ${description}`,
+      view: 'quick-add',
+      line: JSON.stringify(line),
+      data: JSON.stringify(v),
+      expect: { parsing: v.parsing, chips: v.chips.map((c) => ({ kind: c.kind, text: c.text })), spans: v.spans.length, dates: v.dates.map((d) => d.id), tools: v.tools.map((t) => ({ id: t.id, options: t.options.length })) },
+    }
+  }
+  const line = (text: string, extra: Partial<ShellQuickAddLine> = {}): ShellQuickAddLine => ({ text, caret: text.length, route: '/', ...extra })
+  return {
+    'quick-add-en.json': preview('an English line with a date, a time, a priority and a project.', line('Call Sam tomorrow 9 p1 #Home'), ['en']),
+    'quick-add-de.json': preview('a German line with a date and a label.', line('Zahnarzt anrufen morgen @errand'), ['de']),
+    'quick-add-plain.json': preview('a line with a title alone: the dashed dates offered.', line('Water the plants'), ['en']),
+    'quick-add-dismissed.json': preview('the date chip of a line dismissed: its words stay in the title.', line('Read Friday notes', { dismissed: [{ start: 5, end: 11 }] }), ['en']),
+    'quick-add-off.json': preview('parsing off on this device: no tint, no chips.', line('Call Sam tomorrow'), null),
   }
 }
 
@@ -619,7 +863,7 @@ function channelFixtures(): Record<string, unknown> {
   return {
     'channel-messages.json': {
       description: 'Version 2 channel messages (bridge-contract D4 to D7). from says who sends it; the receiver validates the envelope, then reads args or data with the definition CHANNEL names for name. Fields a side does not know are ignored; an error code it does not know reads as absent, and the request still failed.',
-      version: 1,
+      version: CONTRACT_VERSION,
       messages: [
         m('shell', { v: 2, id: 'q-1', kind: 'query', name: 'counts' }, 'a one-off read of counts'),
         m('page', { v: 2, id: 'q-1', kind: 'answer', data: counts as unknown as Record<string, unknown> }, 'the answer to q-1: ShellCounts'),
@@ -634,6 +878,18 @@ function channelFixtures(): Record<string, unknown> {
         m('page', { v: 2, id: 'e-2', kind: 'event', name: 'navigated', data: { route: '/today', title: 'Today', canGoBack: false } }, 'the navigated event: ShellNavigated'),
         m('page', { v: 2, id: 'e-3', kind: 'event', name: 'locked', data: { future: true } }, 'the locked event with a field this shell does not know: read as locked'),
         m('shell', { v: 2, id: 'e-4', kind: 'event', name: 'hidden' }, 'the hidden event from the shell'),
+        // native-chrome-android: the frame's messages.
+        m('shell', { v: 2, id: 'e-5', kind: 'event', name: 'frame', data: { setting: true, hosted: true, insetBottom: 64 } }, 'the frame event: ShellFrame, Native screens on and drawing the chrome'),
+        m('page', { v: 2, id: 'e-6', kind: 'event', name: 'navigated', data: { route: '/task/a', title: 'Call Mum', canGoBack: true, depth: 2, step: 'push', painted: false } }, 'a pushed page, before it is painted: the frame starts its push'),
+        m('page', { v: 2, id: 'e-7', kind: 'event', name: 'navigated', data: { route: '/task/a', title: 'Call Mum', canGoBack: true, depth: 2, step: 'push', painted: true } }, 'the same page painted: the frame lets the snapshot go'),
+        m('page', { v: 2, id: 'e-8', kind: 'event', name: 'chrome', data: { shown: true, minimised: true, add: false } }, 'the chrome event: ShellChrome, the bar minimised by scrolling, no add button on this page'),
+        m('page', { v: 2, id: 'e-9', kind: 'event', name: 'frame-setting', data: { on: false } }, 'the frame-setting event: ShellFrameSetting, turned off in Settings'),
+        m('shell', { v: 2, id: 'i-1', kind: 'intent', name: 'tab', args: { tab: 'inbox', hold: true } }, 'the tab intent: ShellTabPress, a hold on Inbox'),
+        m('shell', { v: 2, id: 'i-2', kind: 'intent', name: 'navigate', args: { route: '/upcoming' } }, 'the navigate intent: ShellNavigate'),
+        m('shell', { v: 2, id: 'i-3', kind: 'intent', name: 'back' }, 'the back intent: no args'),
+        m('shell', { v: 2, id: 'i-4', kind: 'intent', name: 'open-drawer' }, 'the open-drawer intent'),
+        m('shell', { v: 2, id: 'i-5', kind: 'intent', name: 'open-quick-add' }, 'the open-quick-add intent'),
+        m('page', { v: 2, id: 'i-1', kind: 'answer', data: { status: 'applied' } }, 'the answer to i-1: ShellIntentResult'),
       ],
     },
     'channel-refused.json': {
@@ -689,14 +945,38 @@ function themeFixtures(): Record<string, unknown> {
   }
 }
 
+/**
+ * android-app-lock D1: the arguments appLock is called with, from the real calls (none reads the
+ * state, `on` asks first and turns it on, `off` turns it off), and the answers the web app reads.
+ */
+async function appLockCalls() {
+  const calls: unknown[][] = []
+  window.opentodoShell = { bridge: 1, platform: 'android', app: '1.21.0', capabilities: ['app-lock'], appLock: (...args: unknown[]) => { calls.push(args); return 'on' } }
+  await appLock()
+  await appLock('on')
+  await appLock('off')
+  // A shell that does not list it is never called.
+  window.opentodoShell = { bridge: 1, platform: 'android', app: '1.21.0', capabilities: [], appLock: (...args: unknown[]) => { calls.push(args); return 'on' } }
+  const unlisted = await appLock('on')
+  delete window.opentodoShell
+  return {
+    description: 'The app lock (android-app-lock): a shell that lists the capability takes appLock with one of calls (no argument: only read the state; on: ask for a fingerprint or the screen lock, then turn it on; off: turn it off) and answers one of answers, the state after the call. A shell without a screen lock does not list it.',
+    capability: 'app-lock' satisfies ShellCapability,
+    method: 'appLock',
+    calls,
+    answers: ['on', 'off'],
+    unlisted,
+  }
+}
+
 afterEach(() => {
   delete window.opentodoShell
 })
 
 describe('Android bridge fixtures', () => {
-  it('are current (mobile/contract/fixtures)', () => {
-    const want: Record<string, string> = { 'actions.json': text(actions()), 'external-links.json': text(externalLinks()), 'app-links.json': text(appLinks()), 'system-bars.json': text(systemBars()), 'save-file.json': text(saveFileCalls()), 'haptics.json': text(haptics()), 'capabilities.json': text(capabilities()), 'pull.json': text(pull()), 'painted.json': text(painted()), 'push-bridge.json': text(pushBridge()), 'scroll-top.json': text(scrollTop()), 'quick-add-notification.json': text(quickAdd()) }
-    for (const [name, f] of Object.entries({ ...fixtures(), ...focusFixtures(), ...countsFixtures(), ...channelFixtures(), ...themeFixtures() })) want[name] = text(f)
+  it('are current (mobile/contract/fixtures)', async () => {
+    const want: Record<string, string> = { 'app-lock.json': text(await appLockCalls()), 'actions.json': text(actions()), 'external-links.json': text(externalLinks()), 'app-links.json': text(appLinks()), 'system-bars.json': text(systemBars()), 'save-file.json': text(saveFileCalls()), 'haptics.json': text(haptics()), 'capabilities.json': text(capabilities()), 'pull.json': text(pull()), 'painted.json': text(painted()), 'push-bridge.json': text(pushBridge()), 'scroll-top.json': text(scrollTop()), 'root-back.json': text(rootBack()), 'quick-add-notification.json': text(quickAdd()) }
+    for (const [name, f] of Object.entries({ ...fixtures(), ...focusFixtures(), ...countsFixtures(), ...todayFixtures(), ...listFixtures(), ...quickAddFixtures(), ...sidebarFixtures(), ...findFixtures(), ...channelFixtures(), ...themeFixtures() })) want[name] = text(f)
     if (update) {
       mkdirSync(dir, { recursive: true })
       for (const [name, body] of Object.entries(want)) writeFileSync(path.join(dir, name), body)
@@ -739,6 +1019,16 @@ describe('Android bridge fixtures', () => {
 
   it('channel messages and views follow the contract (mobile/contract/schema/channel.json)', () => {
     for (const [name, f] of Object.entries(countsFixtures()) as [string, { data: string }][]) expect(validate('ShellCounts', JSON.parse(f.data)), name).toBeNull()
+    for (const [name, f] of Object.entries({ ...todayFixtures(), ...listFixtures() }) as [string, { data: string }][]) expect(validate('ShellListView', JSON.parse(f.data)), name).toBeNull()
+    for (const [name, f] of Object.entries(sidebarFixtures()) as [string, { data: string }][]) expect(validate('ShellSidebarView', JSON.parse(f.data)), name).toBeNull()
+    for (const [name, f] of Object.entries(findFixtures()) as [string, { data: string; args: string }][]) {
+      expect(validate('ShellFound', JSON.parse(f.data)), name).toBeNull()
+      expect(validate('ShellFindQuery', JSON.parse(f.args)), name).toBeNull()
+    }
+    for (const [name, f] of Object.entries(quickAddFixtures()) as [string, { data: string; line: string }][]) {
+      expect(validate('ShellQuickAddPreview', JSON.parse(f.data)), name).toBeNull()
+      expect(validate('ShellQuickAddLine', JSON.parse(f.line)), name).toBeNull()
+    }
     const ch = channelFixtures()
     const known = (code: unknown) => validate('ShellChannelErrorCode', code) === null
     for (const { message } of (ch['channel-messages.json'] as { messages: { message: string }[] }).messages) {
@@ -748,6 +1038,9 @@ describe('Android bridge fixtures', () => {
       expect(validate('ShellChannelMessage', JSON.parse(JSON.stringify(strict))), message).toBeNull()
       const entry = msg.name ? (msg.kind === 'event' ? CHANNEL.events : CHANNEL.views)[msg.name] : undefined
       if (entry?.data && msg.data && !('future' in msg.data)) expect(validate(entry.data, msg.data), message).toBeNull()
+      const intent = msg.kind === 'intent' ? CHANNEL.intents[msg.name!] : undefined
+      if (msg.kind === 'intent') expect(intent, message).toBeDefined()
+      if (intent?.args) expect(validate(intent.args, msg.args), message).toBeNull()
     }
     for (const { message, why } of (ch['channel-refused.json'] as { refused: { message: string; why: string }[] }).refused) {
       let v: unknown

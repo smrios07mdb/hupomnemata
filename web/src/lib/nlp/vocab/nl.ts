@@ -33,6 +33,7 @@ export const nl: Vocabulary = {
   before: ['op', 'uiterlijk'],
   deadlineWords: ['deadline'],
   byWords: ['uiterlijk'],
+  startOnWords: ['start', 'begint'],
   somedayWords: ['ooit'],
   // Time sectors (time-sectors D8), read only while the switch is on; "next week" alone stays a date.
   sectorPhrases: {
@@ -89,4 +90,5 @@ export const nl: Vocabulary = {
   remindWords: ['herinner me', 'herinner mij', 'herinnering'],
   beforeWords: ['van tevoren', 'tevoren', 'vooraf', 'ervoor', 'eerder'],
   afterWords: ['erna', 'daarna', 'later'],
+  dueTimeWords: ['op de vervaldatum', 'bij de deadline'],
 }

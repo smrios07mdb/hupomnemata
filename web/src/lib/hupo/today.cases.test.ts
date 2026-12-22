@@ -4,11 +4,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { logicalDay, refreshViewerZone } from '../dates'
 import { groupToday, todayList, withoutArchived } from '../dayLists'
+import { advanceStartClock } from '../startClock'
 import type { Project, Task } from '../types'
 import { readDayStart } from '../userPrefs'
 import vectors from './today.cases.json'
 
-type Case = (typeof vectors.cases)[number] & { me?: string; projects?: unknown[]; evening?: string[]; today?: string; now_local?: string; day_start?: string }
+type Case = (typeof vectors.cases)[number] & { me?: string; projects?: unknown[]; evening?: string[]; today?: string; clock?: string; now_local?: string; day_start?: string }
 
 /** A local wall time `YYYY-MM-DDTHH:MM` as an instant in the process's zone. */
 function localMs(wall: string): number {
@@ -34,6 +35,7 @@ describe('Hupomnemata Today vector (web functions)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     refreshViewerZone()
+    advanceStartClock([])
   })
 
   it.each(vectors.day_start)('logical day at $now_local with day start "$day_start"', (v) => {
@@ -46,6 +48,7 @@ describe('Hupomnemata Today vector (web functions)', () => {
 
   it.each(vectors.cases as Case[])('$name', (c) => {
     useZone(c.zone)
+    if (c.clock) advanceStartClock([], localMs(c.clock))
     const today = c.today ?? logicalDay(localMs(c.now_local!), readDayStart({ day_start: c.day_start }))
     const projects = (c.projects ?? []) as Project[]
     const live = withoutArchived(tasksOf(c).filter((t) => !t.deleted_at), projects)

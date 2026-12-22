@@ -18,7 +18,7 @@ import {
   trimTask,
   type CachedToday,
 } from './ot/prefs'
-import { deviceZone, logicalDay, type OtProject, type OtTask } from './ot/today'
+import { deviceZone, logicalDay, wallMinute, type OtProject, type OtTask } from './ot/today'
 import { buildTodayView, type TodayView } from './todayView'
 
 export type TodayLoad = {
@@ -51,7 +51,7 @@ function build(c: CachedToday, keep: ReadonlySet<string> | undefined, now: numbe
     view: buildTodayView({
       tasks: c.tasks,
       projects: c.projects,
-      ctx: { today, zone, me: c.me.id },
+      ctx: { today, zone, clock: wallMinute(now), me: c.me.id },
       keep,
     }),
   }

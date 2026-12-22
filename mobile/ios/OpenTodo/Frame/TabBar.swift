@@ -1,0 +1,279 @@
+import SwiftUI
+import UIKit
+
+/// What the frame's tab bar shows (native-chrome-ios D5, as Android's `FrameUi`): set from the
+/// channel, read by `FrameTabBar`.
+final class FrameUi: ObservableObject {
+    /// The frame draws the chrome and the page wants its bar (`chrome.shown`).
+    @Published var shown = false
+    @Published var minimised = false
+    @Published var add = false
+    @Published var tabs: [ShellTab] = FrameUi.defaultTabs
+    @Published var inbox = 0
+    @Published var today = 0
+    /// The tab whose list is open, if any.
+    @Published var current: ShellTab?
+    /// The bar ends with Projects (calm-mobile D2): false only for a web app whose `chrome` does not say so.
+    @Published var projects = true
+
+    static let defaultTabs: [ShellTab] = [.inbox, .today, .upcoming]
+
+    /// The tab a route belongs to: the three lists by their addresses, and Projects with a project's page.
+    static func tabOf(_ route: String) -> ShellTab? {
+        let path = route.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first
+            .flatMap { $0.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first }
+            .map(String.init) ?? route
+        switch path {
+        case "/": return .inbox
+        case "/today": return .today
+        case "/upcoming": return .upcoming
+        case "/projects": return .projects
+        case let p where p.hasPrefix("/project/"): return .projects
+        default: return nil
+        }
+    }
+
+    /// The bar's destinations: the person's order of the lists, then Projects (calm-mobile D2); on a
+    /// web app from before it, Search in its place, as that web app has no Search of its own.
+    static func order(_ tabs: [ShellTab]?, projects: Bool = true) -> [ShellTab] {
+        var seen = Set<ShellTab>()
+        let lists = (tabs ?? []).filter { $0 != .search && $0 != .projects && seen.insert($0).inserted }
+        return (lists.isEmpty ? defaultTabs : lists) + [projects ? .projects : .search]
+    }
+
+    /// The count a tab shows: open tasks of the Inbox and Today, none on the tab that is open (its screen lists them).
+    static func count(of tab: ShellTab, current: ShellTab?, inbox: Int, today: Int) -> Int {
+        guard tab != current else { return 0 }
+        switch tab {
+        case .inbox: return inbox
+        case .today: return today
+        default: return 0
+        }
+    }
+}
+
+/// The bar's measures, shared with the frame: a 56 pt tab with 4 pt padding each side, 8 pt above
+/// the home indicator. The page keeps `room` plus the bottom safe area free (`frame.insetBottom`).
+enum FrameBar {
+    static let room: CGFloat = 72
+    static let gap: CGFloat = 2
+}
+
+/// The native tab bar (app-shell "Phone navigation", as `web/src/app/TabBar.tsx` and the Android
+/// frame draw it): a capsule 12 pt in from the sides and 8 pt above the home indicator, four icons
+/// (calm-mobile D2: the name is the tab's spoken name), the current one in the accent on a raised
+/// pill, one accent dot where a list has open tasks, shorter while minimised, and the add button
+/// beside it where the page offers quick add. Under Reduce Motion nothing minimises.
+struct FrameTabBar: View {
+    @ObservedObject var ui: FrameUi
+    let onTap: (ShellTab) -> Void
+    let onHold: (ShellTab) -> Void
+    let onAdd: () -> Void
+
+    @Environment(\.kit) private var kit
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let minimised = ui.minimised && !reduceMotion
+        let tabs = FrameUi.order(ui.tabs, projects: ui.projects)
+        HStack(alignment: .bottom, spacing: 8) {
+            HStack(spacing: FrameBar.gap) {
+                ForEach(tabs, id: \.self) { tab in
+                    FrameTab(tab: tab, active: tab == ui.current,
+                             count: FrameUi.count(of: tab, current: ui.current, inbox: ui.inbox, today: ui.today),
+                             minimised: minimised,
+                             onTap: { onTap(tab) },
+                             onHold: tab == .inbox || tab == .today ? { onHold(tab) } : nil)
+                }
+            }
+            .padding(4)
+            .background(Capsule().fill(kit.color(kit.dark ? "raised" : "surface").opacity(0.9)))
+            .overlay(Capsule().strokeBorder(kit.color("borderSoft"), lineWidth: 1))
+            .clipShape(Capsule())
+            .shadow(color: .black.opacity(kit.dark ? 0.4 : 0.12), radius: 8, y: 2)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Primary destinations"))
+            .accessibilityIdentifier("frame-tab-bar")
+            if ui.add && !minimised {
+                FrameAddButton(onAdd: onAdd)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .animation(reduceMotion ? nil : .easeOut(duration: Double(Tokens.Duration.ui) / 1000), value: minimised)
+    }
+
+    /// Inbox and Upcoming have the bar's own keys (GitHub issue #2267), as the web tab bar's `tab` context:
+    /// a language whose full name is too long for a tab gives the short word its phone apps use there.
+    static func label(_ tab: ShellTab) -> String {
+        switch tab {
+        case .inbox: return String(localized: "Inbox|tab", defaultValue: "Inbox")
+        case .today: return String(localized: "Today")
+        case .upcoming: return String(localized: "Upcoming|tab", defaultValue: "Upcoming")
+        case .search: return String(localized: "Search")
+        case .projects: return String(localized: "Projects")
+        }
+    }
+
+    static func icon(_ tab: ShellTab) -> String {
+        switch tab {
+        case .inbox: return "FrameInbox"
+        case .today: return "FrameToday"
+        case .upcoming: return "FrameUpcoming"
+        case .search: return "FrameSearch"
+        case .projects: return "FrameProjects"
+        }
+    }
+
+    /// A tab's spoken name: its label, and its open tasks when it has some.
+    static func spokenName(_ tab: ShellTab, count: Int) -> String {
+        let label = label(tab)
+        guard count > 0 else { return label }
+        let tasks = count == 1 ? String(localized: "1 task") : String(localized: "\(count) tasks")
+        return "\(label), \(tasks)"
+    }
+}
+
+private struct FrameTab: View {
+    let tab: ShellTab
+    let active: Bool
+    let count: Int
+    let minimised: Bool
+    let onTap: () -> Void
+    let onHold: (() -> Void)?
+
+    @Environment(\.kit) private var kit
+
+    var body: some View {
+        Image(FrameTabBar.icon(tab))
+            .renderingMode(.template)
+            .resizable()
+            .frame(width: 22, height: 22)
+            .foregroundColor(kit.color(active ? "accent" : "muted"))
+            // Open tasks there: one accent dot on the icon, never a filled count; the name says the number.
+            .overlay(alignment: .topTrailing) {
+                if count > 0 { Circle().fill(kit.color("accent")).frame(width: 6, height: 6).offset(x: 4, y: -2) }
+            }
+            .frame(maxWidth: .infinity, minHeight: minimised ? 40 : 56, maxHeight: minimised ? 40 : 56)
+            .background(active ? Capsule().fill(kit.color("raised")).shadow(color: .black.opacity(kit.dark ? 0.3 : 0.1), radius: 2, y: 1) : nil)
+            .contentShape(Capsule())
+            .onTapGesture(perform: onTap)
+            .onLongPressGesture(minimumDuration: 0.5) {
+                guard let onHold else { return onTap() }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                onHold()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(FrameTabBar.spokenName(tab, count: count)))
+            .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { onTap() }
+            .accessibilityIdentifier("frame-tab-\(tab.rawValue)")
+    }
+}
+
+private struct FrameAddButton: View {
+    let onAdd: () -> Void
+    @Environment(\.kit) private var kit
+
+    var body: some View {
+        Button(action: onAdd) {
+            Image("FrameAdd")
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 24, height: 24)
+                .foregroundColor(kit.color("onAccent"))
+                .frame(width: 64, height: 64)
+                .background(Circle().fill(kit.color("accent")))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Add task"))
+        .accessibilityIdentifier("frame-add")
+    }
+}
+
+/// The tablet rail's measures (calm-mobile, as the web's `TabletRail` and the Android frame's): a
+/// 60 pt pill 12 pt in from the leading edge, so the content starts 84 pt in; the task's panel is
+/// 480 pt wide at most, 12 pt in, and leaves at least 112 pt of the list beside it.
+enum FrameRail {
+    static let width: CGFloat = 60
+    static let room: CGFloat = 84
+    static let panelInset: CGFloat = 12
+    static func panelWidth(_ window: Double) -> Double { min(480, window - Double(room) - 112) }
+}
+
+/// The tablet's rail (calm-mobile "Tablet bar and panel"): a pill that floats on the leading edge
+/// with the menu (the sidebar as a drawer), Search, the phone's four tabs with the current one in
+/// the accent on a raised pill, and Add. On a web app from before calm-mobile the tabs end with
+/// Search, so the rail has no Search of its own.
+struct FrameTabletRail: View {
+    @ObservedObject var ui: FrameUi
+    let onMenu: () -> Void
+    let onTap: (ShellTab) -> Void
+    let onAdd: () -> Void
+
+    @Environment(\.kit) private var kit
+
+    var body: some View {
+        VStack(spacing: 4) {
+            RailButton(icon: "FrameMenu", name: String(localized: "Open menu"), id: "frame-rail-menu", tint: kit.color("muted"), action: onMenu)
+            if ui.projects {
+                RailButton(icon: "FrameSearch", name: String(localized: "Search"), id: "frame-rail-search", tint: kit.color("muted")) { onTap(.search) }
+            }
+            Divider().frame(width: 24).padding(.vertical, 2)
+            ForEach(FrameUi.order(ui.tabs, projects: ui.projects), id: \.self) { tab in
+                let active = tab == ui.current
+                let count = FrameUi.count(of: tab, current: ui.current, inbox: ui.inbox, today: ui.today)
+                RailButton(icon: FrameTabBar.icon(tab), name: FrameTabBar.spokenName(tab, count: count), id: "frame-rail-\(tab.rawValue)",
+                           tint: kit.color(active ? "accent" : "muted"), tab: true, active: active, dot: count > 0) { onTap(tab) }
+            }
+            Divider().frame(width: 24).padding(.vertical, 2)
+            RailButton(icon: "FrameAdd", name: String(localized: "Add task"), id: "frame-rail-add", tint: kit.color("onAccent"), fill: kit.color("accent"), action: onAdd)
+        }
+        .padding(6)
+        .frame(width: FrameRail.width)
+        .background(Capsule().fill(kit.color(kit.dark ? "raised" : "surface").opacity(0.9)))
+        .overlay(Capsule().strokeBorder(kit.color("borderSoft"), lineWidth: 1))
+        .clipShape(Capsule())
+        .shadow(color: .black.opacity(kit.dark ? 0.4 : 0.12), radius: 8, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Primary destinations"))
+        .accessibilityIdentifier("frame-rail")
+    }
+}
+
+private struct RailButton: View {
+    let icon: String
+    let name: String
+    let id: String
+    let tint: Color
+    var tab = false
+    var active = false
+    var dot = false
+    var fill: Color?
+    let action: () -> Void
+
+    @Environment(\.kit) private var kit
+
+    var body: some View {
+        Button(action: action) {
+            Image(icon)
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 22, height: 22)
+                .foregroundColor(tint)
+                // Open tasks there: one accent dot on the icon, as on the phone's bar.
+                .overlay(alignment: .topTrailing) {
+                    if dot { Circle().fill(kit.color("accent")).frame(width: 6, height: 6).offset(x: 4, y: -2) }
+                }
+                .frame(width: 48, height: 48)
+                .background(fill.map { Circle().fill($0) } ?? (active ? Circle().fill(kit.color("raised")) : nil))
+                .shadow(color: .black.opacity(active ? (kit.dark ? 0.3 : 0.1) : 0), radius: 2, y: 1)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(name))
+        .accessibilityAddTraits(tab && active ? [.isSelected] : [])
+        .accessibilityIdentifier(id)
+    }
+}

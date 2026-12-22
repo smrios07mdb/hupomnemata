@@ -21,7 +21,6 @@ import { ShellChannelGate } from './ShellChannelGate'
 import type { AuthStatus, User } from '../lib/types'
 import { takePendingInvite } from './pendingInvite'
 import { followPendingThemeLink } from './themeLink'
-import { ResetScreen } from './ResetScreen'
 import { setOutgoingEmail } from '../lib/outgoingEmail'
 import { setServerRowClick } from '../lib/rowClickPref'
 import { ACCOUNT_CHANGED_EVENT } from './accountChanged'
@@ -36,7 +35,6 @@ import { setHosted } from '../lib/hosted'
 import { setBranding } from '../lib/branding'
 import { rememberServerVersion } from '../lib/serverVersion'
 import { PanelBoundary } from './PanelBoundary'
-import { RecordMissingScreen, UnlockScreen } from './UnlockScreen'
 import { UpdateBanner } from './UpdateBanner'
 import { DemoBanner } from './DemoBanner'
 import { useOauthAuthorizeReturn } from './oauthReturn'
@@ -48,6 +46,11 @@ export { DemoBanner }
 
 // Display mode (display-mode): its own chunk, fetched when a display route opens.
 // The enrolment gate (mfa-totp) is the two-factor panel's wizard: loaded for the restricted session that needs it.
+// Reached only from a password reset link.
+const ResetScreen = lazy(() => import('./ResetScreen').then((m) => ({ default: m.ResetScreen })))
+// Only an encrypted account without its key on this device sees these screens.
+const UnlockScreen = lazy(() => import('./UnlockScreen').then((m) => ({ default: m.UnlockScreen })))
+const RecordMissingScreen = lazy(() => import('./UnlockScreen').then((m) => ({ default: m.RecordMissingScreen })))
 const EnrolmentGate = lazy(() => import('./TwoFactorPanel').then((m) => ({ default: m.EnrolmentGate })))
 // Whole-page screens most visits never show (a public link, the email links, a share
 // from another app): each loads when its route is opened, not with the first load.
@@ -285,7 +288,7 @@ export function App() {
     if (phase.kind === 'loading') return <ColdStart route={route} />
     if (route.view === 'reset') {
       return (
-        <ResetScreen
+        <Suspense fallback={null}><ResetScreen
           token={route.token}
           user={phase.kind === 'ready' || phase.kind === 'restricted' ? phase.user : null}
           onDone={() => {
@@ -293,8 +296,8 @@ export function App() {
             navigate({ view: 'inbox' }, { replace: true })
             void refresh()
           }}
-          onLogout={() => void logout()}
-        />
+          onLogout={logout}
+        /></Suspense>
       )
     }
     if (route.view === 'forgot') {
@@ -311,7 +314,7 @@ export function App() {
             navigate({ view: 'inbox' }, { replace: true })
             void refresh()
           }}
-          onLogout={() => void logout()}
+          onLogout={logout}
         /></Suspense>
       )
     }
@@ -320,7 +323,7 @@ export function App() {
       return <Suspense fallback={null}><ConfirmEmailScreen token={route.token} onDone={() => void refresh()} /></Suspense>
     }
     if (phase.kind === 'restricted' && route.view !== 'invite') {
-      return <Suspense fallback={null}><EnrolmentGate user={phase.user} onEnrolled={() => void refresh()} onLogout={() => void logout()} /></Suspense>
+      return <Suspense fallback={null}><EnrolmentGate user={phase.user} onEnrolled={() => void refresh()} onLogout={logout} /></Suspense>
     }
     if (route.view === 'invite') {
       // The invite link works for anonymous visitors, offline visitors (it waits for
@@ -334,7 +337,7 @@ export function App() {
             navigate({ view: 'inbox' })
             void refresh()
           }}
-          onLogout={() => void logout()}
+          onLogout={logout}
         />)
       )
     }
@@ -351,7 +354,7 @@ export function App() {
           user={phase.kind === 'ready' ? phase.user : null}
           status={phase.kind === 'anonymous' ? phase.status : null}
           onAuthenticated={() => void refresh()}
-          onLogout={() => void logout()}
+          onLogout={logout}
         />)
       )
     }
@@ -374,11 +377,11 @@ export function App() {
     }
     // The server lost the key record of an encrypted account (encryption-state-integrity).
     if (enc.enabled && enc.recordMissing) {
-      return <RecordMissingScreen unlocked={enc.unlocked} onLogout={() => void logout()} />
+      return <Suspense fallback={null}><RecordMissingScreen unlocked={enc.unlocked} onLogout={logout} /></Suspense>
     }
     // Encrypted account without the key on this device (OpenSpec e2ee, design D5).
     if (enc.enabled && !enc.unlocked) {
-      return <UnlockScreen onLogout={() => void logout()} />
+      return <Suspense fallback={null}><UnlockScreen onLogout={logout} /></Suspense>
     }
     if (route.view === 'share') {
       return <Suspense fallback={null}><ShareCapture /></Suspense>
@@ -399,10 +402,10 @@ export function App() {
           // The banner takes its own row so the shell still fills the rest of the screen.
           <div className="flex h-full flex-col">
             <DemoBanner notice={sync.state === 'limited' ? t(DEMO_LIMIT_NOTICE) : undefined} />
-            <div className="min-h-0 flex-1"><Shell user={phase.user} onLogout={() => void logout()} /></div>
+            <div className="min-h-0 flex-1"><Shell user={phase.user} onLogout={logout} /></div>
           </div>
         ) : (
-          <Shell user={phase.user} onLogout={() => void logout()} />
+          <Shell user={phase.user} onLogout={logout} />
         )}
         <RelayConfirm /><OAuthConsentHost /><AppBadgeSync /><ShellChannelGate />
       </>

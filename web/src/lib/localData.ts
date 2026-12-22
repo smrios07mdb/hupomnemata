@@ -14,7 +14,9 @@
 //   statistics, which must name or exclude what is in the Trash.
 // Snapshots are shared and read-only: sort a copy, never the array itself.
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useMemo } from 'react'
 import { CALENDAR_COMPLETED_META_KEY, GRID_PREFS_META_KEY, normalizeGridPrefs, type GridPrefs } from './calendar'
+import { archivedIds } from './dayLists'
 import { db, getMeta, localEpoch, setMeta, type AttachmentBlob } from './db'
 import { rememberFieldNames } from './fieldNames'
 import { applicableFieldsLookup, fieldPlace, type FieldPlacement } from './fieldTree'
@@ -29,7 +31,7 @@ import { ownIn, Partition, projectsIn, readWorkspaceState, tasksIn, type Workspa
 import { pinnedNoteIds } from './favourites'
 import { dropKept } from './subtasks'
 import type {
-  AppNotification, Attachment, CalendarConnection, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Review, Section, Task, UserPrefs, View,
+  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Resurface, Review, Section, Task, UserPrefs, View,
 } from './types'
 
 export type { AttachmentBlob }
@@ -109,6 +111,7 @@ export function usePinnedNoteRows(): Note[] {
 const prefsRow = liveSnapshot('user prefs', async () => (await db.userPrefs.get(USER_PREFS_ID)) ?? null)
 const reviewRow = liveSnapshot('review', async () => (await db.review.get(REVIEW_ID)) ?? null)
 const projectPrefRows = liveSnapshot('project prefs', () => db.prefs.toArray())
+const resurfaceRows = liveSnapshot('resurface', async () => new Map((await db.resurface.toArray()).map((r) => [r.id, r] as const)))
 
 // Stable empty values for callers that render before the first snapshot arrives.
 const NO_PROJECTS: Project[] = []
@@ -153,6 +156,15 @@ export function useLabelsOfEveryWorkspace(): Label[] {
 export function useProjects(): Project[] {
   const all = projectRows.use()
   return all ? liveOf(all) : NO_PROJECTS
+}
+
+/**
+ * The ids of the archived projects, the same Set while they stay the same: the counts
+ * cache on it, so renaming or recolouring a project does not count everything again.
+ */
+export function useArchivedIds(): ReadonlySet<string> {
+  const key = [...archivedIds(useProjects())].sort().join('\n')
+  return useMemo(() => new Set(key ? key.split('\n') : []), [key])
 }
 
 /** Like useProjects, but undefined until the first read (for screens that wait for it). */
@@ -251,6 +263,11 @@ export function useReviewEvery(): ReadonlyMap<string, string> {
   return rows ? reviewEveryOf(rows) : NO_INTERVALS
 }
 
+/** Resurface's records by note id (notes-resurface D1): undefined while loading. */
+export function useResurfaceRows(): ReadonlyMap<string, Resurface> | undefined {
+  return resurfaceRows.use()
+}
+
 /** The weekly review row: undefined while loading, null when there is none yet. */
 export function useReviewRow(): Review | null | undefined {
   return reviewRow.use()
@@ -327,6 +344,27 @@ export function useProjectFieldRows(projectId: string | null | undefined): Field
 
 const NO_TALLIES: HabitTally[] = []
 
+// ---- goals (OpenSpec change goals) ----
+
+const NO_GOALS: Goal[] = []
+const NO_GOAL_LINKS: GoalLink[] = []
+const NO_GOAL_ENTRIES: GoalMetricEntry[] = []
+
+/** Every goal row on the device, deleted ones too (the goal screens filter them). */
+export function useGoalRows(): Goal[] {
+  return useLiveQuery(() => db.goals.toArray(), [], NO_GOALS)
+}
+
+/** Every goal link row on the device, deleted ones too. */
+export function useGoalLinkRows(): GoalLink[] {
+  return useLiveQuery(() => db.goalLinks.toArray(), [], NO_GOAL_LINKS)
+}
+
+/** Every goal metric entry on the device, deleted ones too. */
+export function useGoalMetricEntryRows(): GoalMetricEntry[] {
+  return useLiveQuery(() => db.goalMetricEntries.toArray(), [], NO_GOAL_ENTRIES)
+}
+
 /** Every habit tally on the device (habit-targets D2): what an amount habit's days add up from. */
 export function useHabitTallies(): HabitTally[] {
   return useLiveQuery(() => db.habitTallies.toArray(), [], NO_TALLIES)
@@ -389,14 +427,28 @@ export function useAllTaskRows(): Task[] {
   return useLiveQuery(() => db.tasks.toArray(), [], NO_TASK_ROWS)
 }
 
+/**
+ * Statistics' task rows, deleted ones too: those of the current workspace, or of the
+ * shown workspaces in All workspaces (workspaces "The current workspace on a device",
+ * #3209); `outside` holds the ids of the other workspaces' tasks, whose time entries
+ * do not count either.
+ */
+export interface WorkspaceTaskRows { tasks: Task[]; outside: ReadonlySet<string> }
+const NO_WORKSPACE_ROWS: WorkspaceTaskRows = { tasks: NO_TASK_ROWS, outside: new Set() }
+
+export function useWorkspaceTaskRows(): WorkspaceTaskRows {
+  return useLiveQuery(async () => {
+    const [state, projects, tasks] = await Promise.all([readWorkspaceState(), db.projects.toArray(), db.tasks.toArray()])
+    const here = tasksIn(state, projects, tasks)
+    if (here.length === tasks.length) return { tasks: here, outside: new Set<string>() }
+    const kept = new Set(here.map((x) => x.id))
+    return { tasks: here, outside: new Set(tasks.filter((x) => !kept.has(x.id)).map((x) => x.id)) }
+  }, [], NO_WORKSPACE_ROWS)
+}
+
 /** Whether any live task exists; undefined while loading. Stops at the first one. */
 export function useHasTask(): boolean | undefined {
   return useLiveQuery(async () => !!(await db.tasks.filter((task) => !task.deleted_at).first()), [])
-}
-
-/** Number of live top-level tasks (0 while loading). */
-export function useTopLevelTaskCount(): number {
-  return useLiveQuery(() => db.tasks.filter((task) => !task.deleted_at && !task.parent_id).count(), [], 0)
 }
 
 /** One task row, read once (deleted rows included). */
@@ -531,14 +583,7 @@ export function useAttachmentBlobs(rows: readonly Pick<Attachment, 'id'>[]): Map
 
 // ---- notifications, calendar, meta ----
 
-const NO_NOTIFICATIONS: AppNotification[] = []
-
-/** The newest in-app notifications, newest first. */
-export function useNotifications(limit = 50): AppNotification[] {
-  return useNotificationsRead(limit) ?? NO_NOTIFICATIONS
-}
-
-/** The same list, undefined until it is read: for a screen that waits for it before its first paint. */
+/** The newest in-app notifications, newest first; undefined until read, so a part can wait for it before it draws. */
 export function useNotificationsRead(limit = 50): AppNotification[] | undefined {
   return useLiveQuery(() => db.notifications.orderBy('createdAt').reverse().limit(limit).toArray(), [limit])
 }

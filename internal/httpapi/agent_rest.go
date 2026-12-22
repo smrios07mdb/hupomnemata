@@ -115,6 +115,10 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 		s.internal(w, err)
 		return
 	}
+	if caller.IsAgentAccount && route != agentCreateTask && route != agentPatchTask && route != agentDeleteTask && route != agentCreateComment {
+		writeError(w, http.StatusForbidden, "forbidden", "agent accounts can only write tasks and comments")
+		return
+	}
 	body := map[string]json.RawMessage{}
 	// Stopping takes no body (the regular route reads none either).
 	if r.Method != http.MethodDelete && route != agentStopTime {
@@ -401,7 +405,7 @@ func agentCreateTaskCalls(body map[string]json.RawMessage) ([]agenttools.ToolCal
 			if string(v) != "null" {
 				item[k] = v
 			}
-		case (k == "completed_at" || k == "completed_by" || k == "deleted_at" || k == "assignee_id") && string(v) == "null":
+		case (k == "completed_at" || k == "completed_by" || k == "created_by" || k == "deleted_at" || k == "assignee_id") && string(v) == "null":
 			// Defaults of a new task: nothing to set.
 		default:
 			return nil, refusedField("task", k)

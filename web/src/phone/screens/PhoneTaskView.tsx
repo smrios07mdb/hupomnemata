@@ -4,6 +4,7 @@
 // comes in as props, so the screen (fed by the hooks the desktop page runs on) and
 // the stories draw the same thing.
 import type { ReactNode, RefObject } from 'react'
+import { PRIORITY_RING } from '../../lib/priority'
 import { t } from '../../lib/i18n'
 import { Icon } from '../../ui'
 import { FactCard, FactRow, type FactAnchor, type FactModel } from '../components/FactRow'
@@ -40,12 +41,12 @@ export interface PhoneTaskViewProps {
   /** Subtasks, custom fields, attachments and the conversation, drawn by the screen. */
   rest?: ReactNode
   menu?: ReactNode
+  /** Previous and next task in the bar, before the menu, while this device keeps them there (phone-task-bar-arrows D1). */
+  steps?: ReactNode
   onBack: () => void
   onToggle: () => void
   onFact: (id: string) => void
 }
-
-const RING: Record<number, string> = { 1: 'border-p1', 2: 'border-p2', 3: 'border-p3', 4: 'border-input' }
 
 export function PhoneTaskView(p: PhoneTaskViewProps) {
   // Add ends the last card; a task with no fact to show has a card of Add alone.
@@ -58,7 +59,7 @@ export function PhoneTaskView(p: PhoneTaskViewProps) {
   return (
     // The conversation's tab bar pins just under the bar: it reads the bar's height here, as on the desktop page.
     <div data-phone-screen="task" className="min-h-full bg-canvas [--panel-header-h:calc(3rem+max(0.25rem,var(--safe-top)))]">
-      {/* Back and the menu, nothing else (phone-calm D2): the next and previous task are in the menu. */}
+      {/* Back and the menu (phone-calm D2): the next and previous task are in the menu, or beside it when this device asks (phone-task-bar-arrows D1). */}
       <PhoneHeader shown title=""
         lead={(
           <button type="button" onClick={p.onBack} aria-label={p.backLabel ? undefined : t('Back to the list')} data-page-back
@@ -66,7 +67,7 @@ export function PhoneTaskView(p: PhoneTaskViewProps) {
             <Icon name="chevron-left" size="md" /><span className="max-w-[8rem] truncate">{p.backLabel}</span>
           </button>
         )}
-        trailing={p.menu} />
+        trailing={<>{p.steps}{p.menu}</>} />
 
       <div className="flex flex-col gap-5 px-4 pb-8 pt-3">
         {/* The page's one level-one heading: the visible title is a field, which a heading cannot hold. */}
@@ -75,7 +76,7 @@ export function PhoneTaskView(p: PhoneTaskViewProps) {
         <div className="flex items-start gap-1">
           <button type="button" aria-pressed={p.done} disabled={p.readOnly} aria-label={p.done ? t('Reopen task') : t('Complete task')} onClick={p.onToggle} data-phone-check
             className="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
-            <span aria-hidden className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${p.done ? 'border-transparent bg-faint text-on-accent' : RING[p.priority]}`}>
+            <span aria-hidden className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${p.done ? 'border-transparent bg-faint text-on-accent' : PRIORITY_RING[p.priority]}`}>
               {p.done && <Icon name="check" size="sm" />}
             </span>
           </button>

@@ -18,5 +18,8 @@
   [data-bar-mode] { min-width: max-content; }
 }
 
+/* The name beside another person's cursor in a shared note is a tag, set at a fixed 11 px: 12 px is the floor. */
+.ProseMirror .remote-caret .remote-caret__name { font-size: 0.75rem; }
+
 /* The empty task title drew the browser's own placeholder grey, 3.3:1. */
 [data-task-title]::placeholder { color: var(--ot-faint); }

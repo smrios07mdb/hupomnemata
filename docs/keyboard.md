@@ -16,7 +16,7 @@ Shortcuts don't fire while you're typing in a field. Press <kbd>Esc</kbd> to lea
 
 The typed character takes precedence. On non-Latin layouts, letter shortcuts can use their physical US key positions. On French AZERTY, use the top-row <kbd>1</kbd>–<kbd>4</kbd> positions without Shift to set priority.
 
-A key does one thing at a time: the shortcuts of where you are (the task panel, a board, the calendar, a list) win over the ones that work everywhere, so <kbd>1</kbd> sets the priority of the open task while the panel has focus and of the selected row otherwise. Every action's key is in its tooltip and menu item, and printed in the app with **Settings → General → Keyboard → Show shortcut hints**. Touch-only phones and tablets show keys once a keyboard or mouse is used.
+A key does one thing at a time: the shortcuts of where you are (the task panel, a board, the calendar, a list) win over the ones that work everywhere, so <kbd>1</kbd> sets the priority of the open task while the panel has focus and of the selected row otherwise. Every action's key is in its tooltip and menu item, and printed in the app with **Settings → Tasks → Keyboard → Show shortcut hints**. Touch-only phones and tablets show keys once a keyboard or mouse is used.
 
 ## See them in the app
 
@@ -55,12 +55,14 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 | <kbd>Ctrl+Enter</kbd> / <kbd>⌘+Enter</kbd> | In the command bar: add what you typed as a task |
 | <kbd>Shift+Enter</kbd> | In the command bar's Add mode: add the task and open it |
 | <kbd>↓</kbd> / <kbd>↑</kbd> | In the command bar's Add mode: move over the fields; Tab edits the highlighted one |
+| <kbd>Ctrl+Enter</kbd> / <kbd>⌘+Enter</kbd> | In quick add: add the task and open it |
 | <kbd>Shift+Enter</kbd> | In quick add: write notes under the title; Enter adds the task with them |
 | <kbd>Shift+I</kbd> | Open the assistant (when the server owner has turned it on): ask about your tasks, review proposed changes; Enter sends, Esc closes |
 | <kbd>Enter</kbd> / <kbd>Esc</kbd> | Proposed changes: apply the checked changes / discard the proposal; Space toggles an item |
 | <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> | Proposed item in a calendar: in a proposal’s calendar: move the focused item one day earlier / later (Alt+← and Alt+→ too); dragging it to a day does the same |
 | <kbd>Shift+V</kbd> | Dictate into quick add (turn voice capture on in Settings first); Esc or a pause stops, Enter saves |
 | <kbd>.</kbd> / <kbd>Shift+F10</kbd> / <kbd>Menu</kbd> | Open the menu of the focused row: a label, view, section heading or project |
+| <kbd>Delete</kbd> / <kbd>Backspace</kbd> | Focused section heading: delete the section; it asks first, and Undo restores it |
 | <kbd>F2</kbd> | Focused label: rename the label in place; Alt+↑ / Alt+↓ move it, Alt+Shift+↑ / ↓ to the top / bottom |
 | <kbd>Esc</kbd> | Close the panel or the picker, else clear the selection |
 | <kbd>?</kbd> | Toggle this cheat sheet |
@@ -99,10 +101,11 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 | <kbd>g</kbd> then <kbd>Shift+S</kbd> | Go to Statistics: what you completed, created and let slip |
 | <kbd>g</kbd> then <kbd>Shift+W</kbd> | Go to Waiting: what is assigned to someone else or blocked |
 | <kbd>g</kbd> then <kbd>Shift+D</kbd> | Close the day: how it went, carry over what is left, a line for tomorrow |
-| <kbd>g</kbd> then <kbd>Shift+H</kbd> | Go to Habits: your habits, their last seven days and a check button (while Habits is on) |
+| <kbd>g</kbd> then <kbd>Shift+H</kbd> | Go to Habits: your habits, their last seven days and a check button, and the sidebar shows your habits (while Habits is on) |
 | <kbd>g</kbd> then <kbd>Shift+F</kbd> | Go to Focus: one task, a timer, a break when you need one |
 | <kbd>g</kbd> then <kbd>j</kbd> | Open today's note (while Daily notes is on) |
 | <kbd>g</kbd> then <kbd>e</kbd> | Go to Notes: every note with search, and the sidebar shows your notes |
+| <kbd>g</kbd> then <kbd>b</kbd> | Go to Resurface: a few older notes, one at a time |
 | <kbd>g</kbd> then <kbd>/</kbd> | Find a project, label or filter in the sidebar (opens the sidebar when it is collapsed or a drawer) |
 
 ### Tasks in a list
@@ -309,11 +312,20 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 | <kbd>/</kbd> | On the Notes page: focus the search field, which finds notes by every word |
 | <kbd>[</kbd> | In a daily note: the previous day |
 | <kbd>]</kbd> | In a daily note: the next day |
+| <kbd>r</kbd> | A browser that can record: on the Notes page: record a voice note |
 | <kbd>Shift+Q</kbd> | On the Notes page: start a new note from a template |
+| <kbd>e</kbd> | Focused note you may edit: on the Notes page: shelve or unshelve the focused note, or the ticked notes |
+| <kbd>t</kbd> | Focused note you may edit: on the Notes page: make a task from the focused note, which stays |
 | <kbd>p</kbd> | Focused note: on the Notes page: pin or unpin the focused note, or the ticked notes |
 | <kbd>x</kbd> / <kbd>Space</kbd> | Focused standalone note: on the Notes page: tick the focused note for an action on several (Shift+↑ / ↓ extend, Ctrl+A ticks all, . the Actions, Delete the Trash, Esc clears) |
 | <kbd>m</kbd> | Notes ticked: on the Notes page: move the ticked notes to a project |
-| <kbd>v</kbd> | On the Notes page: switch between the list and the graph |
+| <kbd>Ctrl+Enter</kbd> / <kbd>⌘+Enter</kbd> | In a note field: save the note you are writing |
+| <kbd>v</kbd> | On the Notes page: switch between the list, the stream and the graph |
+| <kbd>→</kbd> | In Resurface: keep the note, it comes back later |
+| <kbd>t</kbd> | In Resurface: make a task from the note, which stays |
+| <kbd>e</kbd> | In Resurface: shelve the note |
+| <kbd>Enter</kbd> | In Resurface: open the note to edit it |
+| <kbd>Esc</kbd> | In Resurface: back to Notes |
 
 ### Habits
 
@@ -375,10 +387,10 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 
 | Keys | What it does |
 | --- | --- |
-| <kbd>Shift+C</kbd> | Comment on the open task: switch to the Comments tab and focus the composer (markdown; @ completes members, ↑ / ↓ and Enter pick) |
+| <kbd>Shift+C</kbd> | Comment on the open task: close Version history or Time entries, go to the end of the timeline and focus the composer (markdown; @ completes members, ↑ / ↓ and Enter pick) |
 | <kbd>Ctrl+Enter</kbd> / <kbd>⌘+Enter</kbd> | In a comment: post the comment, reply or edit; Esc cancels or leaves the field |
-| <kbd>Tab</kbd> / <kbd>Enter</kbd> | In the thread: in the Comments tab: reach Reply, Edit and Delete; in the Activity tab: expand a group or load older activity |
-| <kbd>←</kbd> / <kbd>→</kbd> | On the task tabs: switch between Comments, Activity and History in the task panel |
+| <kbd>Tab</kbd> / <kbd>Enter</kbd> | In the timeline: in the task’s timeline: reach Reply, Edit and Delete, expand a group of changes or show older entries |
+| <kbd>←</kbd> / <kbd>→</kbd> | On the timeline filter: show All or Comments in the task’s timeline |
 | <kbd>Shift+H</kbd> | Show or hide the project activity; Tab reaches the person and kind filters |
 | <kbd>Ctrl+B</kbd> / <kbd>Ctrl+I</kbd> / <kbd>Ctrl+Shift+X</kbd> / <kbd>Ctrl+E</kbd> / <kbd>Ctrl+K</kbd> | In the notes and comments: bold, italic, strikethrough, inline code, link (⌘ on a Mac) |
 | <kbd>Ctrl+Alt+1</kbd> / <kbd>Ctrl+Alt+2</kbd> / <kbd>Ctrl+Alt+3</kbd> / <kbd>Ctrl+Alt+0</kbd> | In the notes and comments: heading 1–3 / normal text |
@@ -386,6 +398,7 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 | <kbd>Ctrl+Shift+Enter</kbd> / <kbd>⌘+Shift+Enter</kbd> | On a check-list line or a selection of them: in a task's notes: make the check-list lines a subtask each; in a project or standalone note: a task each, read like quick add (Ctrl+Z takes them back) |
 | <kbd>Ctrl+Shift+O</kbd> / <kbd>⌘+Shift+O</kbd> | In a note with three or more headings: in the notes: go to the outline of the headings; ↑ / ↓ move, Home / End jump, Enter goes to the heading, Esc returns to the note |
 | <kbd>Ctrl+Shift+M</kbd> / <kbd>⌘+Shift+M</kbd> | In the notes: show the note's Markdown source as plain text, or back to rich text |
+| <kbd>Ctrl+Shift+V</kbd> / <kbd>⌘+Shift+V</kbd> | In the notes and comments: paste as plain text, without reading it as Markdown |
 | <kbd>/</kbd> | At the start of a line or after a space: in the notes and comments: the command menu (headings, lists, table, quote, code, link, image, date, mention); ↑ / ↓ move, Enter applies, Esc closes |
 | <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> | In a table: in a table: next / previous cell; Tab in the last cell adds a row |
 | <kbd>-</kbd> · <kbd>1.</kbd> · <kbd>#</kbd> · <kbd>[</kbd> then <kbd>]</kbd> · <kbd>&gt;</kbd> · <kbd>```</kbd> · <kbd>**x**</kbd> | Typed in the notes: markdown typing becomes formatting (``` and Enter starts a code block); Shift+Enter is a line break, Esc leaves the notes |
@@ -395,6 +408,9 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 | Keys | What it does |
 | --- | --- |
 | <kbd>/</kbd> | Settings: focus the search field, which finds sections and single settings by name |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | In settings search: Settings search: move through matching settings |
+| <kbd>Enter</kbd> | In settings search: Settings search: open the highlighted setting |
+| <kbd>Escape</kbd> | In settings search: Settings search: clear the query, then return focus to the navigation pane |
 | <kbd>Enter</kbd> | Focused invitation: Settings → People → Users and invitations: copy the invite link created in this session |
 | <kbd>Delete</kbd> | Focused invitation: Settings → People → Users and invitations: revoke the focused pending invitation |
 | <kbd>←</kbd> / <kbd>→</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd> | In the picture dialog: Settings → Account → Profile, picture dialog: move the picture inside the circle |
@@ -443,7 +459,7 @@ Right-click or press and hold a row to open its menu at the pointer; tap its gri
 
 ## Vim keybindings
 
-If you're used to Vim, turn on **Settings → General → Keyboard → Vim keybindings**. It's off by default and applies to that device only. With it on, a small indicator shows the mode (Normal, Insert or Command), and you get:
+If you're used to Vim, turn on **Settings → Tasks → Keyboard → Vim keybindings**. It's off by default and applies to that device only. With it on, a small indicator shows the mode (Normal, Insert or Command), and you get:
 
 - counts like <kbd>3</kbd><kbd>j</kbd>, <kbd>g</kbd><kbd>g</kbd> and <kbd>G</kbd> for the first and last task,
 - <kbd>d</kbd><kbd>d</kbd> to delete, <kbd>x</kbd> to complete, <kbd>o</kbd> to add a task below and <kbd>i</kbd> to edit,

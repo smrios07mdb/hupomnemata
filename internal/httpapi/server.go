@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"context"
+	"github.com/OpenTodoApp/opentodo/internal/a2a"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -60,17 +61,26 @@ type Server struct {
 	log     *slog.Logger
 	version string
 	openAPI openAPIServed // the API description, built on first request (openapi-description)
+	// openAPIAnonymous is the description without the server's version (hide-version-before-sign-in).
+	openAPIAnonymous openAPIServed
 	// wrongHosts remembers the hosts already reported as not the base URL's.
 	wrongHosts hostWarnings
 	// blobs stores attachment files (attachments D2); nil without a data directory.
 	blobs *blobs.Store
 	// attachmentLimiter caps uploads per account (120/hour, attachments D5).
 	attachmentLimiter *rateLimiter
+	// presence is who has which note open (notes-presence), in memory only; its
+	// limiter caps updates per account (600/minute: a caret moving for a minute).
+	presence        presenceRooms
+	presenceLimiter *rateLimiter
 	// uploadsMu makes one account's upload room checks take turns, so of two
 	// parallel uploads into one free slot exactly one gets it. The bytes they
 	// hold live in the sync service's ledger (opsync.QuotaHolds), which a
 	// restore through sync consults too (see checkRoom).
 	uploadsMu sync.Mutex
+	// requestMails counts the request messages being sent in the background
+	// (desk-forms D8); tests wait for it.
+	requestMails sync.WaitGroup
 	// One limiter per purpose, per client address, 10 a minute each
 	// (trusted-client-identity): limiter counts failed password sign-ins,
 	// registerLimiter registrations and sign-up links, resetLimiter password
@@ -189,6 +199,9 @@ type Server struct {
 	// Issue import (issue-import): the switch, the poller and the
 	// shared limit of hand-triggered checks and syncs.
 	issuesOn *settings.Switch
+	// a2aWorker and a2aOn are A2A delegation (a2a-dispatch) and its owner switch.
+	a2aWorker *a2a.Worker
+	a2aOn     *settings.Switch
 	// Service desks (desk-forms): the owner switch, the public form limits and
 	// the key that signs a form page's load time; see forms.go.
 	desksOn     *settings.Switch
@@ -288,7 +301,7 @@ func New(set *services.Set, web http.Handler, opts ...Option) http.Handler {
 	// Every route declares its access policy (route-authorization-policy); see
 	// policy.go and router.go.
 	mux := &routes{s: s, mux: http.NewServeMux()}
-	s.registerRoutes(mux, web)
+	s.registerRoutes(mux, s.web)
 	s.routeTable = mux.table
 	return s.securityHeaders(s.logRequests(auditContext(s.cors(s.demoGuard(s.hostGuard(mux.mux))))))
 }
@@ -301,7 +314,7 @@ func newServer(set *services.Set, web http.Handler) *Server {
 		mcpSettings: set.MCP, mcpOAuth: set.MCPOAuth, push: set.Push, channels: set.Channels, email: set.Email, calWorker: set.Calendar,
 		issueWorker: set.Issues, calsync: set.CalSync, mail: set.Mail, demo: set.Demo, rules: set.Rules,
 		ruleSwitch: set.RuleSwitch, oidc: set.OIDC, blobs: set.Blobs, maps: set.Maps, stt: set.STT, hosted: set.Hosted != nil,
-		caldavOn: set.CalDAV, caldavPushOn: set.CalDAVPush, calFeedsOn: set.CalendarFeeds, issuesOn: set.IssuesOn, desksOn: set.Desks, calsyncOn: set.CalendarSync,
+		caldavOn: set.CalDAV, caldavPushOn: set.CalDAVPush, calFeedsOn: set.CalendarFeeds, issuesOn: set.IssuesOn, a2aWorker: set.A2A, a2aOn: set.A2AOn, desksOn: set.Desks, calsyncOn: set.CalendarSync,
 		membersInviteOn: set.MembersInvite}
 	// An away period's today is the user's own, the same for reminders, digests
 	// and POST /api/v1/away (away-periods D4).
@@ -360,12 +373,16 @@ func (s *Server) wireServices() {
 	if s.set.DavPush != nil {
 		s.set.DavPush.Changes = s.dav.PushChanges
 	}
-	s.speech = &speech.Routes{STT: s.stt, Audit: s.audit, Log: s.log, Demo: s.cfg.Demo, Allow: s.limit("speech", 30, time.Minute).allow}
+	s.speech = &speech.Routes{STT: s.stt, Audit: s.audit, Log: s.log, Demo: s.cfg.Demo, Allow: s.limit("speech", 30, time.Minute).allow,
+		Own: s.ownTranscriber, TranscribeOwn: s.transcribeOwn}
 	s.mapRoutes = &maproutes.Routes{Maps: s.maps, Settings: s.settings, Audit: s.audit, Log: s.log, Demo: s.cfg.Demo,
 		Allow: s.limit("maps.search", maproutes.SearchesPerMinute, time.Minute).allow}
+	s.presenceLimiter = s.limit("presence", 600, time.Minute)
 	if s.attachmentLimiter == nil {
 		s.attachmentLimiter = s.limit("attachment.upload", 120, time.Hour)
 	}
+	// The request emails of the team's replies and resolutions (desk-forms D8).
+	s.set.SetRequestObserver(s.observeRequests)
 }
 
 // internal answers 500 (or 503 while every password-hashing slot is busy) and

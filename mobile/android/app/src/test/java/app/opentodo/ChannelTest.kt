@@ -1,5 +1,6 @@
 package app.opentodo
 
+import app.opentodo.contract.Contract
 import app.opentodo.contract.ShellChannelErrorCode
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -83,6 +84,18 @@ class ChannelTest {
         assertEquals(out[0].toString(), out.last().toString())
     }
 
+    /** native-today-android 2.3: a tap before the page is there is sent when it comes, in order, and once. */
+    @Test fun intentsBeforeThePageAreSentInOrderAndOnce() {
+        val ch = SurfaceChannel { "q${++n}" }
+        ch.intent("task", JSONObject().put("action", "complete")) {}
+        ch.intent("task", JSONObject().put("action", "delete")) {}
+        val out = mutableListOf<JSONObject>()
+        ch.connect { out += JSONObject(it) }
+        ch.receive("""{"v":2,"id":"e1","kind":"event","name":"ready"}""")
+        val sent = out.filter { it.getString("kind") == "intent" }.map { it.getJSONObject("args").getString("action") }
+        assertEquals(listOf("complete", "delete"), sent)
+    }
+
     @Test fun pageEventsCarryTheirData() {
         var route: String? = null
         ch.on("navigated") { route = it?.getString("route") }
@@ -94,7 +107,7 @@ class ChannelTest {
         val caps = Bridge.capabilityList(play = false, hasScreen = true, background = false, sdkInt = 34, biometric = false, surfaces = true)
         assertTrue("surfaces" in caps)
         assertTrue("surfaces" !in Bridge.capabilityList(play = false, hasScreen = false, background = true, sdkInt = 34, biometric = false, surfaces = true))
-        assertTrue(Bridge.script("1.0", caps).contains("schema: 1,"))
+        assertTrue(Bridge.script("1.0", caps).contains("schema: ${Contract.VERSION},"))
         assertTrue(!Bridge.script("1.0", caps - "surfaces").contains("schema:"))
     }
 }

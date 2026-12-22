@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
 	"github.com/OpenTodoApp/opentodo/internal/flow"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/inbox"
 	"github.com/OpenTodoApp/opentodo/internal/sector"
 	"slices"
@@ -107,7 +108,7 @@ func init() {
 	})
 	register(tool{
 		def: readDef("today_summary", "Today summary",
-			"One-call overview of the user's day: overdue tasks and tasks due today, both without tasks assigned to someone else, and open task counts for the Inbox (tasks without a project that are not scheduled) and each project. today_limit is the user's Today limit (null when off); each listed task has waiting_for_slot, true when that limit keeps it waiting; a waiting task also has time_sensitive, true when it is due today with a time or its deadline is today, a time-sensitive one time_passed, true once its time is before now, and waiting_time_sensitive lists those ids soonest first (the slots stay first come, first served). focus is today's focus, the task ids picked for focus_date (the user's today, counted from their day start) in order; set it with set_today_focus.",
+			"One-call overview of the user's day: overdue tasks and tasks due today, both without tasks assigned to someone else, and open task counts for the Inbox (tasks without a project that are not scheduled) and each project. today_limit is the user's Today limit (null when off); each listed task has waiting_for_slot, true when that limit keeps it waiting; a waiting task also has time_sensitive, true when it is due today with a time or its deadline is today, a time-sensitive one time_passed, true once its time is before now, and waiting_time_sensitive lists those ids soonest first (the slots fill by priority, then first come, first served). focus is today's focus, the task ids picked for focus_date (the user's today, counted from their day start) in order; set it with set_today_focus.",
 			object(nil, map[string]any{
 				"timezone": timezoneProp,
 			})),
@@ -559,6 +560,9 @@ type commentOut struct {
 	AuthorIsYou bool    `json:"author_is_you"`
 	CreatedAt   *string `json:"created_at,omitempty"`
 	EditedAt    *string `json:"edited_at,omitempty"`
+	// Visibility is "public" for a reply the requester of a desk request sees
+	// (desk-forms); left out for an internal note or an ordinary comment.
+	Visibility string `json:"visibility,omitempty"`
 }
 
 type attachmentText struct {
@@ -624,7 +628,8 @@ func (r *Registry) taskDetail(ctx context.Context, userID, id string, loc *time.
 		aid := str(c, "author_id")
 		name := snap.people[aid]
 		comments = append(comments, commentOut{ID: str(c, "id"), ParentID: strPtr(c, "parent_id"), AuthorID: aid, AuthorIsYou: aid == userID,
-			Untrusted: commentText{Body: str(c, "body"), Author: name}, CreatedAt: isoTime(c.Number("created_at")), EditedAt: isoTime(c.Number("edited_at"))})
+			Untrusted: commentText{Body: str(c, "body"), Author: name}, CreatedAt: isoTime(c.Number("created_at")), EditedAt: isoTime(c.Number("edited_at")),
+			Visibility: str(c, "visibility")})
 	}
 	shown := map[string]bool{}
 	for _, c := range comments {
@@ -706,6 +711,7 @@ func (r *Registry) todaySummary(ctx context.Context, userID string, a args) (map
 		return nil, err
 	}
 	today := r.today(loc)
+	var hopts *habits.Options
 	var overdueItems, todayItems []keyed[taskOut]
 	var todayRows []opsync.Entity
 	inbox := 0
@@ -728,6 +734,21 @@ func (r *Registry) todaySummary(ctx context.Context, userID string, a args) (map
 			continue
 		}
 		date, _ := localDue(d, loc)
+		// A target habit is never late: its series rests on a past day between
+		// check-ins (#2948). It is today's while its period's target is open.
+		if date < today && isTargetHabit(t) {
+			if hopts == nil {
+				o, err := r.habitOptions(ctx, userID)
+				if err != nil {
+					return nil, err
+				}
+				hopts = &o
+			}
+			if habits.ComputeWith(str(t, "id"), t, snap.tasks, today, *hopts).Met {
+				continue
+			}
+			date = today
+		}
 		item := keyed[taskOut]{key: taskKey(t, loc), id: str(t, "id")}
 		switch {
 		case date < today:

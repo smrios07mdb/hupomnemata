@@ -1,0 +1,1 @@
+- **Names beside other people's cursors are easier to read.** In a shared note the name tag is now 12 px instead of 11 px.

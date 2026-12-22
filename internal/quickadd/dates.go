@@ -32,8 +32,11 @@ type dateMatch struct {
 }
 
 type timeMatch struct {
-	time     string
-	date     string
+	time string
+	date string
+	// minutes is the length of a time range ("15:00-16:30"), which becomes
+	// the estimate (quick-add-time-ranges D1).
+	minutes  int
 	from, to int
 }
 
@@ -232,9 +235,10 @@ func monthAt(tokens []token, i int, v *Vocab, allowAbbr bool) int {
 }
 
 var (
-	dayRE  = regexp.MustCompile(`^(\d{1,2})(?:st|nd|rd|th|er|o|a|º|°|ª|\.)?$`)
-	yearRE = regexp.MustCompile(`^(\d{4})$`)
-	numRE  = regexp.MustCompile(`^\d{1,3}$`)
+	dayRE        = regexp.MustCompile(`^(\d{1,2})(?:st|nd|rd|th|er|o|a|º|°|ª|\.)?$`)
+	ordinalDayRE = regexp.MustCompile(`^(\d{1,2})(?:st|nd|rd|th|er|re|eme|e|de|ste|o|a|º|°|ª|\.|-(?:го|его|ьего|е|ое|ье)|'(?:s?[iıu](?:nd[ae])?))$`)
+	yearRE       = regexp.MustCompile(`^(\d{4})$`)
+	numRE        = regexp.MustCompile(`^\d{1,3}$`)
 )
 
 func tok(tokens []token, i int) *token {
@@ -249,6 +253,23 @@ func dayNumber(t *token) int {
 		return 0
 	}
 	m := dayRE.FindStringSubmatch(t.norm)
+	if m == nil {
+		return 0
+	}
+	d, _ := strconv.Atoi(m[1])
+	if d >= 1 && d <= 31 {
+		return d
+	}
+	return 0
+}
+
+// dayOrdinal reads a day number (1–31) with an explicit ordinal or locative day
+// suffix ("15th", "15e", "15de", "15.", "15-го", "15'inde").
+func dayOrdinal(t *token) int {
+	if t == nil {
+		return 0
+	}
+	m := ordinalDayRE.FindStringSubmatch(t.norm)
 	if m == nil {
 		return 0
 	}
@@ -355,6 +376,44 @@ func matchDeadlineAt(tokens []token, i int, ctx *dateCtx) *dateMatch {
 	return best
 }
 
+// startMatch is a start phrase: the day it names and the time after it, if any.
+type startMatch struct {
+	date, time string
+	from, to   int
+}
+
+// matchStartAt is a start word directly followed by a date phrase and an
+// optional time ("start friday 9am"), or by a time alone, which starts today
+// ("start at 9am") (quick-add-start D1).
+func matchStartAt(tokens []token, i int, ctx *dateCtx) *startMatch {
+	if tok(tokens, i) == nil {
+		return nil
+	}
+	var best *startMatch
+	for _, v := range ctx.vocabs {
+		n := phraseAt(tokens, i, v.StartOnWords)
+		if n == 0 {
+			continue
+		}
+		var m *startMatch
+		if dm := matchDateAt(tokens, i+n, ctx); dm != nil {
+			m = &startMatch{date: dm.date, from: i, to: dm.to}
+			if tm := matchTimeAt(tokens, dm.to, ctx); tm != nil {
+				m.time, m.to = tm.time, tm.to
+			}
+		} else if tm := matchTimeAt(tokens, i+n, ctx); tm != nil {
+			m = &startMatch{date: tm.date, time: tm.time, from: i, to: tm.to}
+			if m.date == "" {
+				m.date = ctx.today
+			}
+		}
+		if m != nil && (best == nil || m.to > best.to) {
+			best = m
+		}
+	}
+	return best
+}
+
 // matchByTimeAt is a "by" word followed by a time ("by 5pm"): a due time, the
 // word removed with it (quick-add-by-deadline D2).
 func matchByTimeAt(tokens []token, i int, ctx *dateCtx) *timeMatch {
@@ -455,7 +514,7 @@ func weekdayPhraseAt(tokens []token, j int, v *Vocab, ctx *dateCtx) (string, int
 
 // ordinalRE is a number from 1 to 4 with an ordinal suffix: dayRE's suffixes plus
 // the French e, ème and re. Used only before a weekday; a bare number is a count.
-var ordinalRE = regexp.MustCompile(`^([1-4])(?:st|nd|rd|th|er|re|eme|e|o|a|º|°|ª|\.)$`)
+var ordinalRE = regexp.MustCompile(`^([1-4])(?:st|nd|rd|th|er|re|eme|e|de|ste|o|a|º|°|ª|\.)$`)
 
 // weekdayOrdinalAt reads an ordinal directly before a weekday at i: an ordinal
 // word, a word of OrdinalsBeforeWeekday (Portuguese "segunda"), or a suffixed
@@ -488,7 +547,7 @@ func weekdayOrdinalAt(tokens []token, i int, v *Vocab, isWeekday func(int) bool)
 // literal as a unit. It returns the token count, or 0.
 func ordinalOutOfRangeAt(tokens []token, i int, ctx *dateCtx) int {
 	t := tok(tokens, i)
-	if t == nil || digitsRE.MatchString(t.norm) || dayNumber(t) <= 4 || strings.HasSuffix(t.text, ",") || strings.HasSuffix(t.text, ";") {
+	if t == nil || dayOrdinal(t) <= 4 || strings.HasSuffix(t.text, ",") || strings.HasSuffix(t.text, ";") {
 		return 0
 	}
 	for _, v := range ctx.vocabs {
@@ -754,7 +813,7 @@ func matchTimeAt(tokens []token, i int, ctx *dateCtx) *timeMatch {
 		anyHourSuffix = anyHourSuffix || v.HourSuffixH
 	}
 	for _, v := range ctx.vocabs {
-		consider(inHoursAt(tokens, i, v, ctx))
+		consider(inTimeAt(tokens, i, v, ctx))
 		at := phraseAt(tokens, i, v.AtWords)
 		j := i + at
 		if n, t, ok := lookupAt(tokens, j, v.TimeWords); ok {
@@ -763,11 +822,101 @@ func matchTimeAt(tokens []token, i int, ctx *dateCtx) *timeMatch {
 		if t, n, ok := clockAt(tokens, j, v, at > 0, anyHourSuffix); ok {
 			consider(&timeMatch{time: t, from: i, to: j + n})
 		}
+		if t, mins, n, ok := rangeAt(tokens, j, at > 0); ok {
+			consider(&timeMatch{time: t, minutes: mins, from: i, to: j + n})
+		}
 	}
 	return best
 }
 
-func inHoursAt(tokens []token, i int, v *Vocab, ctx *dateCtx) *timeMatch {
+var (
+	rangeRE    = regexp.MustCompile(`^(\d{1,2})(?::(\d{2}))?(am|pm|a\.m\.|p\.m\.)?[-–](\d{1,2})(?::(\d{2}))?(am|pm|a\.m\.|p\.m\.)?$`)
+	meridiemRE = regexp.MustCompile(`^(am|pm|a\.m\.|p\.m\.)$`)
+)
+
+// rangeAt reads a time range at token j (quick-add-time-ranges D1):
+// "15:00-16:30", "15-16", "3-4pm", "3pm-4:30pm", "9:30–11", with a hyphen or an
+// en dash and spaces or not. Up to five tokens read as one; a token joins only
+// next to the dash or as an am/pm word, so "1 3-4pm" is not "13-4pm". Two bare
+// hours are a range only after an "at" word or when the end is 13 or later
+// ("3-4 tomatoes" stays text). The range must end after it starts: one past
+// midnight is not a range. Mirrors rangeAt in web/src/lib/nlp/dates.ts.
+func rangeAt(tokens []token, j int, afterAt bool) (string, int, int, bool) {
+	var bestT string
+	bestM, bestN := 0, 0
+	joined := ""
+	dash := func(s string, end bool) bool {
+		if end {
+			return strings.HasSuffix(s, "-") || strings.HasSuffix(s, "–")
+		}
+		return strings.HasPrefix(s, "-") || strings.HasPrefix(s, "–")
+	}
+	for n := 1; n <= 5 && j+n <= len(tokens); n++ {
+		t := tokens[j+n-1]
+		if t.quoted {
+			break
+		}
+		if n > 1 && !dash(t.norm, false) && !dash(joined, true) && !meridiemRE.MatchString(t.norm) {
+			break
+		}
+		joined += t.norm
+		if tm, mins, ok := readRange(joined, afterAt); ok {
+			bestT, bestM, bestN = tm, mins, n
+		}
+	}
+	return bestT, bestM, bestN, bestN > 0
+}
+
+func readRange(s string, afterAt bool) (string, int, bool) {
+	m := rangeRE.FindStringSubmatch(s)
+	if m == nil {
+		return "", 0, false
+	}
+	atoi := func(x string) int { n, _ := strconv.Atoi(x); return n }
+	sh, sm, eh, em := atoi(m[1]), atoi(m[2]), atoi(m[4]), atoi(m[5])
+	if sm > 59 || em > 59 {
+		return "", 0, false
+	}
+	if m[2] == "" && m[3] == "" && m[5] == "" && m[6] == "" && !afterAt && eh < 13 {
+		return "", 0, false
+	}
+	hour := func(h int, mer string) int {
+		if mer == "" {
+			if h > 23 {
+				return -1
+			}
+			return h
+		}
+		if h < 1 || h > 12 {
+			return -1
+		}
+		return to24(h, strings.HasPrefix(mer, "p"))
+	}
+	h0, h1 := hour(sh, m[3]), hour(eh, m[6])
+	if h0 < 0 || h1 < 0 {
+		return "", 0, false
+	}
+	start, end := h0*60+sm, h1*60+em
+	// An am or pm on one end reaches the other when it keeps the start before the end ("3-4pm" is 15:00).
+	if m[3] == "" && m[6] != "" && sh >= 1 && sh <= 12 {
+		if s := to24(sh, strings.HasPrefix(m[6], "p"))*60 + sm; s < end {
+			start = s
+		}
+	}
+	if m[6] == "" && m[3] != "" && eh >= 1 && eh <= 12 {
+		if e := to24(eh, strings.HasPrefix(m[3], "p"))*60 + em; e > start {
+			end = e
+		}
+	}
+	if end <= start {
+		return "", 0, false
+	}
+	return clock(start/60, start%60), end - start, true
+}
+
+// inTimeAt reads "in N hours" and "in N minutes": that clock time from now,
+// rolling past midnight into the following days.
+func inTimeAt(tokens []token, i int, v *Vocab, ctx *dateCtx) *timeMatch {
 	if ctx.now == "" {
 		return nil
 	}
@@ -779,14 +928,19 @@ func inHoursAt(tokens []token, i int, v *Vocab, ctx *dateCtx) *timeMatch {
 	if !ok {
 		return nil
 	}
-	un, unit := unitAt(tokens, i+inN+cn, v)
+	k := i + inN + cn
+	minutes := 60
+	un, unit := unitAt(tokens, k, v)
 	if un == 0 || unit != "hour" {
-		return nil
+		if un = phraseAt(tokens, k, v.Units.Minute); un == 0 {
+			return nil
+		}
+		minutes = 1
 	}
 	var h, m int
 	fmt.Sscanf(ctx.now, "%d:%d", &h, &m)
-	total := h + count
-	return &timeMatch{time: clock(total%24, m), date: addDays(ctx.today, total/24), from: i, to: i + inN + cn + un}
+	total := h*60 + m + count*minutes
+	return &timeMatch{time: clock(total/60%24, total%60), date: addDays(ctx.today, total/(24*60)), from: i, to: k + un}
 }
 
 var (

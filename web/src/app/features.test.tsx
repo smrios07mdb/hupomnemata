@@ -79,7 +79,9 @@ describe('featureOn', () => {
     // A new route must be added to ROUTE_FEATURES or to this list on purpose.
     const alwaysOn = ['inbox', 'today', 'upcoming', 'someday', 'anytime', 'completed', 'assigned', 'project', 'task', 'label', 'labels',
       'projects', 'filter', 'views', 'view', 'settings', 'theme-editor', 'import', 'triage', 'trash', 'feed', 'workspace-activity', 'ask', 'display',
-      'waiting', 'invite', 'project-invite', 'workspace-invite', 'reset', 'confirm-email', 'forgot', 'verify', 'public', 'share', 'help']
+      'waiting', 'invite', 'project-invite', 'workspace-invite', 'reset', 'confirm-email', 'forgot', 'verify', 'public', 'share', 'help',
+      // Goals is a personal preference (user_prefs.goals), not a workspace feature: its space hides while off.
+      'goals']
     expect([...Object.keys(ROUTE_FEATURES), ...alwaysOn].sort()).toEqual(Object.keys(ROUTE_SCREENS).sort())
     // Routes that share a guide screen share a feature (Day to Plan, Locations and a place).
     const byScreen = new Map<string, Set<string | undefined>>()
@@ -92,7 +94,7 @@ describe('featureOn', () => {
 })
 
 describe('nothing of a feature that is off stays visible', () => {
-  const more = (on: ReturnType<typeof allBut>) => moreEntriesOf({ shared: true, reviewDot: null, reviewText: '', unreadBadge: null, unreadTotal: 0, ask: true, habits: true, on })
+  const more = (on: ReturnType<typeof allBut>) => moreEntriesOf({ shared: true, reviewDot: null, reviewText: '', unreadBadge: null, unreadTotal: 0, ask: true, on })
   const seenOn = new Set(more(allBut(null)).map((m) => ROUTE_FEATURES[m.route.view]))
   // Today with a limit: the selected task's slot command, a Today slot that no feature gates.
   const withSlot = (features: PaletteContext['features']) => ({ ...ctx(features), slot: 'waiting' as const })
@@ -102,7 +104,10 @@ describe('nothing of a feature that is off stays visible', () => {
       expect(more(allBut(f)).filter((m) => ROUTE_FEATURES[m.route.view] === f).map((m) => m.id)).toEqual([])
       expect(commands(withSlot(allBut(f))).filter((c) => featureOfCommand(c.id) === f).map((c) => c.id)).toEqual([])
       // Each list loses only what belongs to the feature.
-      expect(more(allBut(f)).length).toBe(more(allBut(null)).filter((m) => ROUTE_FEATURES[m.route.view] !== f).length)
+      expect(more(allBut(f)).filter((m) => m.id !== 'features').length).toBe(more(allBut(null)).filter((m) => ROUTE_FEATURES[m.route.view] !== f).length)
+      // What is off stays findable (simple-core, #2746): Add features in More, Turn on in the palette.
+      expect(more(allBut(f)).map((m) => m.id)).toContain('features')
+      expect(commands(withSlot(allBut(f))).map((c) => c.id)).toContain(`feature:on:${f}`)
     })
   }
 
@@ -111,8 +116,12 @@ describe('nothing of a feature that is off stays visible', () => {
   })
 
   it('offers the gated destinations and commands while everything is on', () => {
-    for (const f of ['habits', 'focus', 'routines', 'reviews', 'locations'] as const) expect(seenOn.has(f)).toBe(true)
+    // Notes and Habits are sidebar spaces, not More destinations (notes-space D4, habits-space D6).
+    for (const f of ['focus', 'routines', 'reviews', 'locations'] as const) expect(seenOn.has(f)).toBe(true)
+    expect(seenOn.has('habits')).toBe(false)
+    expect(more(allBut(null)).map((m) => m.id)).not.toContain('features')
     const ids = commands(withSlot(allBut(null))).map((c) => c.id)
+    expect(ids.filter((id) => id.startsWith('feature:on:'))).toEqual([])
     for (const id of ['go:notes', 'go:daily-note', 'go:day', 'new:frame', 'go:habits', 'task:focus', 'go:rules', 'routine:run', 'go:review', 'go:stats', 'go:places', 'task:location', 'replan:day', 'note:run-routine']) {
       expect(ids).toContain(id)
     }

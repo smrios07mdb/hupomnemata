@@ -1,5 +1,5 @@
-// The properties of the task panel as four facet lines (OpenSpec change
-// task-panel-facets): Where, When, How and Who, each a short sentence of parts in the
+// The properties of the task panel as facet lines (OpenSpec change
+// task-panel-facets): Where, When, How, Labels (task-panel-timeline D5) and Who, each a short sentence of parts in the
 // list row's words. A part opens its editor as a popover anchored to it (a bottom
 // sheet on phones) with Clear and Done; the When parts share one popover that shows
 // one segment at a time. The Add menu offers what is not set, grouped by facet.
@@ -9,11 +9,11 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type Re
 import { lazy } from '../../lib/lazy'
 import { facetsOf, type FacetId, type FacetPart, type WhenSegmentId } from '../../lib/facets'
 import { removeLabel } from '../../lib/labels'
-import { priorityAccessibleName, priorityShort } from '../../lib/priority'
+import { isNoPriority, priorityAccessibleName, priorityShort } from '../../lib/priority'
 import { createProject } from '../../lib/ops'
 import { INBOX_KEY, itemKeywords, NONE_KEY, sectionSource, type PickerItem } from '../../lib/pickerSources'
 import { keysOf } from '../../lib/shortcuts'
-import { originOf } from '../../lib/taskOrigin'
+import { originAtFoot, originOf } from '../../lib/taskOrigin'
 import { openOrigin, originLink } from '../../lib/originOpen'
 import { useAppLinkSchemes } from '../../lib/appLinks'
 import { copyText } from '../../lib/clipboard'
@@ -27,9 +27,8 @@ import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
 import { originText, originTip } from '../OriginChip'
 import { ProjectMark } from '../ProjectMark'
-import { LocationEditor, useShownLocation } from '../locations/LocationEditor'
 import { LocationPreview } from '../locations/LocationPreview'
-import { setTaskLocation, locationLabel } from '../../lib/locations'
+import { setTaskLocation, locationLabel, useShownLocation } from '../../lib/locations'
 import { requestAttach } from './attachRequest'
 import { FacetEditor } from './FacetEditor'
 import { FacetLine } from './FacetLine'
@@ -44,6 +43,9 @@ import { assigneeWithUndo, sectionMoveWithUndo } from '../undoable'
 import { EnergyChoice } from './EnergyChoice'
 import { RequestStatusChoice } from '../desk/RequestStatusChoice'
 import { requesterOf, requestStatusName, requestStatusOf } from '../../lib/requests'
+import { useTaskTracked } from '../../lib/timeEntries'
+import { trackedOver, trackedText } from '../../lib/time'
+import { showTaskDialog } from './taskDialogs'
 
 export const PRIORITIES: { p: Priority; cls: string }[] = [
   // Priority colours come from the p1–p4 tokens (borders, 3:1); the labels use the
@@ -79,6 +81,10 @@ export const OPTIONAL = new Set<string>(['deadline', 'when', 'evening', 'reminde
 const SEGMENT_OF: Record<string, WhenSegmentId> = { due: 'due', evening: 'due', repeat: 'repeat', deadline: 'deadline', when: 'start', sector: 'sector', reminders: 'reminders' }
 /** The When popover, loaded on first use: the When editor stays out of the first load (when-picker). */
 const WhenEditor = lazy(() => import('./WhenEditor'))
+/** The Location editor, loaded on first use (task-locations). */
+const LocationEditor = lazy(() => import('../locations/LocationEditor').then((m) => ({ default: m.LocationEditor })))
+/** The Completed editor, loaded on first use (completed-at-edit). */
+const CompletedAtField = lazy(() => import('./CompletedAtField').then((m) => ({ default: m.CompletedAtField })))
 
 /** The facet parts of a task in the list row's words; `revealed` adds empty parts for unset properties. */
 export function useFacetParts(props: PropertiesProps, m: PropertiesModel, revealed: Set<string>) {
@@ -89,6 +95,9 @@ export function useFacetParts(props: PropertiesProps, m: PropertiesModel, reveal
   const shownLocation = useShownLocation(task)
   // A desk request's status and requester (desk-forms D2), while the project is a desk.
   const request = m.project?.desk ? requestStatusOf(task) : null
+  // Tracked time joins How while Time tracking is on and the task has time or a running entry (task-panel-timeline D5).
+  const tracking = useFeature('time-tracking')
+  const tracked = useTaskTracked(task.id)
   const facets = facetsOf(task, {
     local: m.local,
     zoneCity: isZoned(task.due) ? zoneCity(task.due.tz) : null,
@@ -106,12 +115,14 @@ export function useFacetParts(props: PropertiesProps, m: PropertiesModel, reveal
     blockerTitles: m.blockers.map((b) => b.title),
     blocks: m.blocks.length,
     assigneeName: task.assignee_id ? m.assigneeName : null,
+    trackedText: tracking && tracked !== undefined ? trackedText(tracked, null) : null,
+    trackedOver: tracking && trackedOver(tracked, task.estimate_minutes),
     requestStatus: request ? requestStatusName(request) : null,
     requesterName: request ? requesterOf(task)?.name ?? null : null,
     revealed,
     dateTime: dt.resolved,
   })
-  return { facets, origin, shownLocation }
+  return { facets, origin, shownLocation, tracked: tracking ? tracked : undefined }
 }
 
 /**
@@ -137,6 +148,8 @@ export function usePartEditor(m: PropertiesModel, task: Task) {
       if (origin?.url) { if (originLink(origin)) openOrigin(origin); else act(copyText(origin.url)) }
       return
     }
+    // Tracked time opens Time entries (task-panel-timeline D5).
+    if (id === 'tracked') { showTaskDialog(task.id, 'time'); return }
     // A second activation of the open part closes its editor (task-panel-polish "Popover triggers toggle").
     if (ed.editing === id) { close(); return }
     if (ed.editing) setEditing(ed.editing, false)
@@ -156,7 +169,9 @@ export function Facets(props: PropertiesProps) {
     for (const id of OPTIONAL) if (ed.visible(id as Optional)) ids.add(id)
     return ids
   }, [ed])
-  const { facets, shownLocation } = useFacetParts(props, m, revealed)
+  const { facets, origin, shownLocation } = useFacetParts(props, m, revealed)
+  // An import's origin without a link sits at the panel's foot (import-origin-quiet D1).
+  const where = originAtFoot(origin) ? facets.where.filter((p) => p.id !== 'origin') : facets.where
   const line = (facet: FacetId, icon: IconName, name: string, parts: FacetPart[]) => (
     <FacetLine facet={facet} icon={icon} name={name} parts={parts} readOnly={readOnly} open={pe.open}
       onPart={(part) => pe.activate(part.id)} partRef={pe.partRef} />
@@ -164,9 +179,10 @@ export function Facets(props: PropertiesProps) {
 
   return (
     <section ref={m.section} aria-label={t('Properties')} className="space-y-0.5" data-facets>
-      {line('where', 'folder', t('Where'), facets.where)}
+      {line('where', 'folder', t('Where'), where)}
       {line('when', 'calendar-days', t('When'), facets.when)}
       {line('how', 'flag', t('How'), facets.how)}
+      {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
       {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
       <RotationLine task={task} userId={userId} />
       <LocationPreview shown={shownLocation} />
@@ -235,7 +251,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
         </div>
       ), task.parent_id ? () => void m.changeParent(null) : undefined)
     case 'location':
-      return frame('map-pin', t('Location'), <LocationEditor task={task} onClose={onClose} />,
+      return frame('map-pin', t('Location'), <Suspense fallback={null}><LocationEditor task={task} onClose={onClose} /></Suspense>,
         task.location != null ? () => act(setTaskLocation(task.id, null)) : undefined, { width: 'sm:w-[26rem]' })
     case 'priority':
       return frame('flag', t('Priority'), (
@@ -246,9 +262,11 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
               onClick={() => { act(priorityUndoable(task.id, p)); onClose() }}>{priorityShort(p)}</button>
           ))}
         </div>
-      ))
+      ), !isNoPriority(task.priority) ? () => act(priorityUndoable(task.id, 4)) : undefined)
     case 'estimate':
       return frame('clock', t('Estimate'), <EstimateField task={task} />, task.estimate_minutes !== null ? () => act(estimateUndoable(task.id, null)) : undefined)
+    case 'completed':
+      return frame('check', t('Completed'), <Suspense fallback={null}><CompletedAtField task={task} onDone={onClose} /></Suspense>)
     case 'request':
       return frame('inbox', t('Request status'), <RequestStatusChoice task={task} onChosen={onClose} />)
     case 'energy':
@@ -267,7 +285,8 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
         <div className="space-y-2">
           <ComboboxPanel<Task> label={t('Blocked by')} placeholder={t('Find a task this one waits for…')} source={m.blockerItems}
             getKey={(tk) => tk.id} getLabel={(tk) => tk.title || t('Untitled')} getPath={(tk) => [m.projectName(tk)]} multiple selected={task.blocked_by ?? []}
-            rankContext="task.blocked-by" emptyText={t('No open task can block this one.')} onPick={(tk) => m.toggleBlocker(tk.id)} onClose={onClose} />
+            rankContext="task.blocked-by" emptyText={t('No open task can block this one.')}
+            onPick={(tk) => m.toggleBlocker(tk.id)} onCreate={(title) => m.createBlocker(title)} onClose={onClose} />
           {m.blockError && <ErrorText>{m.blockError}</ErrorText>}
         </div>
       ))

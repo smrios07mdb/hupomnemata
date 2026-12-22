@@ -12,7 +12,8 @@
 // `<taskId>@<YYYY-MM-DD>` names the occurrence ticked (android-upcoming-calendar-widgets D6).
 // The Android quick-add notification's reply opens `/?add=<text>&id=<id>` in a background
 // run, which saves the task with that id (android-quick-add-notification D4); the
-// visible app only ever prefills.
+// visible app only ever prefills. A task's address with `complete`, `/task/<id>?complete`
+// (complete-link: an NFC tag, a shortcut), asks in the visible app whether to complete it.
 import { localDueOf } from './dates'
 import { db } from './db'
 import { completeTask } from './ops'
@@ -20,11 +21,16 @@ import { lineageRows } from './lineageRows'
 import { pauseSession, resumeSession } from './focus/session'
 import { dismissReminder, snoozeReminder } from './reminders'
 import { resettable } from './moduleState'
+import type { Span } from './nlp'
 import { has } from './shell'
 import { seriesRule } from './recurring'
 import { deadlineFireAt, relativeFireAt } from './reminderTime'
 import type { Reminder, Task } from './types'
 import { onSyncStatus, syncSnapshot } from './sync'
+import { createStore } from './store'
+
+/** The task a complete link asks about (complete-link D2), answered by the app's CompleteLinkConfirm. */
+export const pendingCompleteLink = createStore<string | null>('pendingCompleteLink', null)
 
 export type ReminderAction = 'snooze' | 'dismiss' | 'done'
 export type FocusAction = 'pause' | 'resume'
@@ -34,11 +40,18 @@ export type ShellUrlAction =
   | { kind: 'complete'; ids: string[]; on?: Record<string, string> }
   | { kind: 'add'; text: string; id?: string }
   | { kind: 'focus'; action: FocusAction }
+  | { kind: 'ask-complete'; id: string }
   | null
 
 /** Reads the action a shell put in the address, or null. */
 export function shellUrlAction(search: string, pathname = '/'): ShellUrlAction {
   const p = new URLSearchParams(search)
+  // A task's own address with `complete` (complete-link D1): a tag or a shortcut asks the
+  // signed-in app to complete it; the visible app asks first, so no link completes on its own.
+  const task = TASK_PATH.exec(pathname)
+  if (task && p.has('complete')) {
+    try { return { kind: 'ask-complete', id: decodeURIComponent(task[1]) } } catch { return null }
+  }
   const id = p.get('reminder')
   const action = p.get('action')
   if (id && (action === 'snooze' || action === 'dismiss' || action === 'done')) {
@@ -66,6 +79,9 @@ export function shellUrlAction(search: string, pathname = '/'): ShellUrlAction {
   if (add != null) return { kind: 'add', text: add.slice(0, 500), ...(addId ? { id: addId } : {}) }
   return null
 }
+
+/** A task's page: `/task/<id>`. */
+const TASK_PATH = /^\/task\/([^/]+)\/?$/
 
 /** A widget tick naming its occurrence: `<taskId>@<YYYY-MM-DD>`. */
 const OCCURRENCE = /^(.+)@(\d{4}-\d{2}-\d{2})$/
@@ -178,7 +194,7 @@ export async function applyFocusAction(action: FocusAction, now?: number): Promi
   else await resumeSession(now)
 }
 
-let pendingAdd: string | null = null
+let pendingAdd: { text: string; dismissed: readonly Span[] } | null = null
 let applied = 0
 let failed = 0
 let stopped = false
@@ -214,11 +230,16 @@ export function notificationAddsSaved(): readonly string[] {
   return added
 }
 
-/** Text the quick-add widget asked to prefill; read once by the quick-add sheet. */
-export function takeQuickAddPrefill(): string | null {
-  const text = pendingAdd
+/** Text for the next quick-add sheet: a native sheet's More options (native-quick-add D3). */
+export function setQuickAddPrefill(text: string, dismissed: readonly Span[] = []): void {
+  pendingAdd = { text, dismissed }
+}
+
+/** The line, and the parts of it kept as words, for the next quick-add sheet; read once. */
+export function takeQuickAddDraft(): { text: string; dismissed: readonly Span[] } | null {
+  const draft = pendingAdd
   pendingAdd = null
-  return text
+  return draft
 }
 
 /** Handles the shell's address action, if any, and removes it from the address. Returns what it did. */
@@ -251,6 +272,13 @@ export async function handleShellUrl(openQuickAdd: () => boolean, loc: Location 
     }
   }
   else if (action.kind === 'focus') await applyFocusAction(action.action)
+  else if (action.kind === 'ask-complete') {
+    // The visible app only, once the task can be on the device; a background run never completes from it.
+    if (!has('background')) {
+      await synced()
+      pendingCompleteLink.set(action.id)
+    }
+  }
   else if (has('background')) {
     if (action.text.trim()) {
       await counted(async () => {
@@ -261,7 +289,7 @@ export async function handleShellUrl(openQuickAdd: () => boolean, loc: Location 
     }
   }
   else {
-    pendingAdd = action.text
+    pendingAdd = { text: action.text, dismissed: [] }
     if (!openQuickAdd()) pendingAdd = null
   }
   return action

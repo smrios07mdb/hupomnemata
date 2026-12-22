@@ -27,7 +27,8 @@ type Json = Data | undefined
  * may have changed; returns the function that stops it. The channel sends a value only when it
  * differs from the last one sent.
  */
-export type ViewProvider = (emit: (data: Data) => void) => () => void
+/** A view's source: called per subscription with its emit and the subscribe's arguments (the `list` view's route); returns the stop. */
+export type ViewProvider = (emit: (data: Data) => void, args?: Data) => () => void
 
 /** An intent handler (D6): applies the intent, or answers why not. */
 export type IntentHandler = (args: Data | undefined) => Promise<ShellIntentResult | { error: ShellChannelErrorCode; message?: string }>
@@ -117,14 +118,14 @@ export function createShellChannel(o: ChannelOptions): ShellChannel {
     return data === undefined ? 'missing data' : validate(def, data)
   }
 
-  const subscribe = (id: string, name: string, once: boolean) => {
+  const subscribe = (id: string, name: string, once: boolean, args?: Data) => {
     const def = entryOf('views', name)!.data
     const sub: Subscription = { stop: () => {}, seq: 0, last: null, pending: null, scheduled: false, answered: false }
     const flush = () => {
       sub.scheduled = false
       const data = sub.pending
       sub.pending = null
-      if (!data || (!once && !subs.has(id))) return
+      if (!data || (!once && subs.get(id) !== sub)) return
       const pruned = prune(def!, data, o.schema) as Data
       const text = JSON.stringify(pruned)
       if (text === sub.last) return
@@ -158,7 +159,7 @@ export function createShellChannel(o: ChannelOptions): ShellChannel {
     let stopped = false
     let stop: (() => void) | undefined
     sub.stop = () => { stopped = true; stop?.() }
-    stop = views.get(name)!(emit)
+    stop = views.get(name)!(emit, args)
     if (stopped) stop()
   }
 
@@ -189,10 +190,13 @@ export function createShellChannel(o: ChannelOptions): ShellChannel {
         const problem = e.args ? fits(e.args, m.args) : null
         if (problem) return post(fail(m.id, 'invalid', problem))
         if (m.kind === 'subscribe') {
-          if (subs.has(m.id)) return post(fail(m.id, 'invalid', 'subscription id in use'))
+          // The same id again is the shell sending its subscription again (it does on every `ready`,
+          // which a page can say more than once): the subscription starts over, as on a new page.
+          const again = subs.get(m.id)
+          if (again) { subs.delete(m.id); again.stop() }
           if (subs.size >= MAX_SUBSCRIPTIONS) return post(fail(m.id, 'limit', `more than ${MAX_SUBSCRIPTIONS} subscriptions`))
         }
-        return subscribe(m.id, m.name!, m.kind === 'query')
+        return subscribe(m.id, m.name!, m.kind === 'query', m.args)
       }
       case 'unsubscribe': {
         const sub = subs.get(m.id)

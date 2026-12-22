@@ -1,15 +1,13 @@
 package app.opentodo.kit
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -33,6 +32,12 @@ import app.opentodo.contract.ShellDensity
 
 /** A fact on the row's second line: a time, a project, a date (`PhoneRowFact`). [tone] is `danger` or `accent`; [mark] a role drawn as a dot before it (a project's colour). */
 data class RowFact(val id: String, val text: String, val tone: String? = null, val mark: String? = null)
+
+/** A fact's dot: a colour role, or a project's own `#rrggbb`. */
+@Composable
+private fun markColor(mark: String): Color =
+    if (mark.startsWith("#") && mark.length == 7) mark.substring(1).toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: Kit.current.color("muted")
+    else Kit.current.color(mark)
 
 /** An action the row offers to screen readers (and later to swipes and its menu): the web app's id and label. */
 data class RowAction(val id: String, val label: String)
@@ -54,13 +59,28 @@ data class RowModel(
     val actions: List<RowAction> = emptyList(),
     /** The person may not change the task: the check is off. */
     val readOnly: Boolean = false,
+    /** The list's rows are Detailed (native-row-details D2): every fact, over more lines. */
+    val detailed: Boolean = false,
+    /** The plain-text start of the task's notes, under the title in a Detailed row. */
+    val notes: String? = null,
 )
 
 object RowLook {
     /** The row shows at most this many facts (`MAX_ROW_FACTS`). */
     const val MAX_FACTS = 4
 
+    /** The icon before a fact's words, as the phone row draws it (`rowModel`): subtasks and repeat. */
+    fun glyph(f: RowFact): Glyph? = when (f.id) {
+        "subtasks" -> Glyph.SUBTASKS
+        "repeat" -> Glyph.REPEAT
+        else -> null
+    }
+
     fun facts(row: RowModel): List<RowFact> = row.facts.take(MAX_FACTS)
+
+    /** The facts' lines: one line of at most four, or in a Detailed row every fact, four to a line. */
+    fun factLines(row: RowModel): List<List<RowFact>> =
+        if (row.detailed) row.facts.chunked(MAX_FACTS) else facts(row).let { if (it.isEmpty()) emptyList() else listOf(it) }
 
     /** The title's role: faint and struck through when done, strong otherwise. */
     fun titleRole(row: RowModel): String = if (row.done) "faint" else "textStrong"
@@ -84,8 +104,9 @@ object RowLook {
 
 /**
  * The phone's task row (`PhoneRow`): the check in a 48 dp target, the title on up to two lines
- * and one quiet line of at most four facts. A tap opens the task; the press shows the `selected`
- * fill once the tap is not a scroll (Compose waits the platform's tap timeout inside a scrolling
+ * and one quiet line of at most four facts; a Detailed row (native-row-details) adds two lines of its
+ * notes and shows every fact, four to a line. A tap opens the task; the press shows the `selected`
+ * fill once the tap is not a scroll; a hold calls [onHold] (Compose waits the platform's tap timeout inside a scrolling
  * list). Screen readers read the web app's name and get its actions.
  */
 @Composable
@@ -96,22 +117,29 @@ fun TaskRow(
     modifier: Modifier = Modifier,
     onAction: (String) -> Unit = {},
     pending: Boolean = false,
+    /** A hold on the row: its menu (native-today-android D3). */
+    onHold: (() -> Unit)? = null,
+    /** Drawn after the text: a parent's fold chevron (native-lists-polish D2). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val kit = Kit.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val facts = RowLook.facts(row)
+    val lines = RowLook.factLines(row)
+    // No intrinsic measurement (native-lists-android D7): it measured every row twice while a
+    // list scrolled. The check's target and the text keep the row's minimum height themselves.
+    val minHeight = RowLook.minHeight(kit.density).dp
     Row(
-        modifier.fillMaxWidth().heightIn(min = RowLook.minHeight(kit.density).dp).height(IntrinsicSize.Min),
+        modifier.fillMaxWidth().heightIn(min = minHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PriorityCircle(row.priority, RowLook.check(row, pending), row.checkLabel, onCheck, Modifier.fillMaxHeight(), enabled = !row.readOnly)
+        PriorityCircle(row.priority, RowLook.check(row, pending), row.checkLabel, onCheck, Modifier.heightIn(min = minHeight), enabled = !row.readOnly)
         Column(
             Modifier
                 .weight(1f)
-                .fillMaxHeight()
+                .heightIn(min = minHeight)
                 .background(if (pressed) kit.color("selected") else kit.color("canvas").copy(alpha = 0f))
-                .clickable(interaction, indication = null, onClick = onOpen)
+                .combinedClickable(interaction, indication = null, onLongClick = onHold, onClick = onOpen)
                 .semantics(mergeDescendants = true) {
                     contentDescription = row.accessibleName
                     customActions = row.actions.map { a -> CustomAccessibilityAction(a.label) { onAction(a.id); true } }
@@ -125,17 +153,23 @@ fun TaskRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (facts.isNotEmpty()) {
+            if (row.detailed) row.notes?.let {
+                BasicText(it, Modifier.padding(top = 2.dp), style = kit.text(Tokens.Type.META, "muted"), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            for (facts in lines) {
                 Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     facts.forEachIndexed { i, f ->
                         val shrinks = f.id == "project" || f.id == "labels" || facts.size == 1
                         Row(if (shrinks) Modifier.weight(1f, fill = false) else Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            f.mark?.let { Box(Modifier.size(8.dp).background(kit.color(it), CircleShape)) }
-                            BasicText(f.text, style = kit.text(Tokens.Type.META, RowLook.factRole(f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            f.mark?.let { Box(Modifier.size(8.dp).background(markColor(it), CircleShape)) }
+                            val style = kit.text(Tokens.Type.META, RowLook.factRole(f))
+                            RowLook.glyph(f)?.let { GlyphIcon(it, style.color, Modifier.size(12.dp)) }
+                            BasicText(f.text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         }
+        trailing?.invoke()
     }
 }

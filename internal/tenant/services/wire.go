@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OpenTodoApp/opentodo/internal/a2a"
 	"github.com/OpenTodoApp/opentodo/internal/blobs"
 	"github.com/OpenTodoApp/opentodo/internal/importer"
 	"github.com/OpenTodoApp/opentodo/internal/maps"
@@ -52,6 +53,7 @@ func (s *Set) openSwitches(ctx context.Context, db *sql.DB) {
 	s.CalDAVPush = open(CalDAVPushKey, true)
 	s.CalendarFeeds = open(CalendarFeedsKey, true)
 	s.IssuesOn = open(IssuesKey, true)
+	s.A2AOn = open(a2a.SettingKey, false)
 	s.Desks = open(DesksKey, true)
 	s.CalendarSync = open(CalendarSyncKey, true)
 	s.MembersInvite = open(MembersInviteKey, false)
@@ -74,6 +76,9 @@ func (s *Set) openSwitches(ctx context.Context, db *sql.DB) {
 	s.Calendar.Enabled = s.CalendarFeeds.On
 	s.Calendar.Notify = s.Sync.Notifier().NotifyCalendar
 	s.Issues.Enabled = s.IssuesOn.On
+	// A2A: the switch gates the worker and the assignment sink, so no task leaves the server while it is off.
+	s.A2A.Enabled = s.A2AOn.On
+	s.Sync.AddSink(&a2a.Sink{Store: s.A2A.Store, Enabled: s.A2AOn.On})
 	s.DavPush.Enabled = func(ctx context.Context) bool { return s.CalDAV.On(ctx) && s.CalDAVPush.On(ctx) }
 	s.CalSync.Enabled = s.CalendarSync.On
 	s.CalSync.Notify = s.Sync.Notifier().NotifyCalendar
@@ -233,7 +238,7 @@ func (s *Set) AttachmentUsage(ctx context.Context, uid string) (int64, error) {
 // openMaps builds the map proxy (OpenSpec `task-locations`).
 func (s *Set) openMaps() {
 	client := ob.NewClient(&ob.Dialer{AllowPrivateHost: s.mapsPrivateHost}, 10*time.Second, ob.FollowRedirects(3))
-	s.Maps = maps.New(s.Settings, s.Cfg.Maps, s.Cfg.Demo, client,
+	s.Maps = maps.New(s.Settings, settings.NewSecretsFile(s.Cfg.DataDir, "maps"), s.Cfg.Maps, s.Cfg.Demo, client,
 		maps.NewCache(filepath.Join(s.Cfg.DataDir, "cache", "maps"), maps.DefaultCacheBytes), s.Version)
 }
 

@@ -20,6 +20,12 @@ describe('the floor', () => {
     expect(sheet('fonts.css')).toContain("@import './floor.css';")
   })
 
+  it("holds another person's cursor name at the tag size", () => {
+    expect(sheet('floor.css')).toContain('.ProseMirror .remote-caret .remote-caret__name { font-size: 0.75rem; }')
+    // A rename upstream would leave the override matching nothing.
+    expect(readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8')).toContain('.ProseMirror .remote-caret__name {')
+  })
+
   it('gives the phone task page one heading that names the task', async () => {
     const { container } = await render(
       <PhoneTaskView heading="Renew passport" title={<textarea aria-label="Title" />} done={false} priority={4}

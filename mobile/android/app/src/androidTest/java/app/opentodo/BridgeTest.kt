@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import app.opentodo.contract.Contract
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +51,8 @@ class BridgeTest {
         allowExactAlarms()
         server = FakeServer()
         Prefs(context).server = server.origin
+        // The bridge without the native frame (on by default since native-default): FrameTest covers it on.
+        Prefs(context).nativeScreens = false
     }
 
     @After fun tearDown() {
@@ -80,7 +83,7 @@ class BridgeTest {
     @Test fun theChannelCarriesASubscriptionBothWays() {
         val (scenario, web) = open()
         web.waitForJs("typeof window.opentodoShellChannel", "\"object\"")
-        assertEquals("1", web.js("window.opentodoShell.schema"))
+        assertEquals(Contract.VERSION.toString(), web.js("window.opentodoShell.schema"))
         assertEquals("true", web.js("window.opentodoShell.capabilities.indexOf('surfaces') >= 0"))
         web.js(
             """(function () {
@@ -132,7 +135,7 @@ class BridgeTest {
         // Covered by another activity, the shell says hidden; back in front, visible.
         scenario.moveToState(Lifecycle.State.STARTED)
         scenario.moveToState(Lifecycle.State.RESUMED)
-        web.waitForJs("window.__channelSent.join(',')", "\"subscribe:counts,subscribe:lag,event:hidden,event:visible\"")
+        web.waitForJs("window.__channelSent.join(',')", "\"event:frame,subscribe:counts,subscribe:lag,event:hidden,event:visible\"")
     }
 
     @Test fun theBridgeIsThereOnTheServersOrigin() {

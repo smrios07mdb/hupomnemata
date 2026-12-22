@@ -11,7 +11,7 @@ import { blockedMap } from './dependencies'
 import { todayList, upcomingList, withoutArchived } from './dayLists'
 import { compareDueThenPriority } from './ordering'
 import type { AppNotification, Project, Task } from './types'
-import { overdueInToday, upcomingDate } from './views'
+import { overdueInToday, restsBetweenCheckIns, upcomingDate } from './views'
 
 /** Days Upcoming's briefing looks ahead, and Today's looks for a full day in (design D3). */
 export const BRIEFING_DAYS = 7
@@ -134,7 +134,7 @@ export function briefingFacts(input: BriefingInput): Briefing {
 
   const facts: BriefingFact[] = []
   const blocked = blockedMap(all)
-  const late = list.filter((x) => !blocked.has(x.id) && overdueInToday(x, today))
+  const late = list.filter((x) => !blocked.has(x.id) && !restsBetweenCheckIns(x) && overdueInToday(x, today))
   const ids = late.map((x) => x.id)
   if (late.length === 1) facts.push({ kind: 'late', count: 1, ids, task: titleOf(late[0]), days: daysLate(late[0], today) })
   else if (late.length > 1) facts.push({ kind: 'late', count: late.length, ids })
@@ -145,4 +145,14 @@ export function briefingFacts(input: BriefingInput): Briefing {
   const reply = replies(input.notifications, all)
   if (reply) facts.push(reply)
   return { mode: 'today', facts, open: list.length, planned: load.planned }
+}
+
+/**
+ * Today's briefing on a phone, without what the Late card says (phone-calm D4): the late facts go,
+ * and a briefing that had nothing else to say goes with them.
+ */
+export function withoutLate(b: Briefing | null): Briefing | null {
+  if (b?.mode !== 'today' || !b.facts.some((f) => f.kind === 'late')) return b
+  const facts = b.facts.filter((f) => f.kind !== 'late')
+  return facts.length ? { ...b, facts } : null
 }

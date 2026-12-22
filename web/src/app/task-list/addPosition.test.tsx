@@ -13,11 +13,11 @@ import { createSection } from '../../lib/sections'
 import { setCurrentUserId } from '../../lib/sharing'
 import type { Project } from '../../lib/types'
 import { readAddPosition, setAddPosition, USER_PREFS_ID } from '../../lib/userPrefs'
-import { click, flush, render, type, waitFor } from '../../ui/test-utils'
+import { click, flush, key, render, type, waitFor } from '../../ui/test-utils'
 import { bulkToast, hideBulkToast } from '../bulk/toastStore'
 import { listState } from '../listActions'
 import { addFromBar } from '../palette/addFromBar'
-import { resetPanel } from '../panel'
+import { panelTaskId, resetPanel } from '../panel'
 import { AddPositionSection } from '../QuickAddSettings'
 import { QuickAddSheet } from '../QuickAddSheet'
 import { SectionQuickAdd } from '../Sections'
@@ -151,6 +151,29 @@ describe('entry points follow the preference (2.2)', () => {
 })
 
 describe('the quick add stays reachable (3.1)', () => {
+  it('remeasures the sticky header when navigating between Today and a project', async () => {
+    const project = await createProject({ name: 'Work' })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.pageHead === 'day' ? 100 : 47
+    })
+    function Screen({ inProject }: { inProject: boolean }) {
+      return <>
+        <style>{'[data-page-header] { position: sticky; top: 20px; margin-bottom: 8px; }'}</style>
+        <TaskListView route={inProject ? { view: 'project', id: project } : { view: 'today' }} />
+      </>
+    }
+    const r = await render(<Screen inProject={false} />)
+    const addRow = () => r.container.querySelector<HTMLElement>('[data-quick-add-row]')
+    await waitFor(() => addRow()?.style.top === '128px', 'Today offset')
+    const row = addRow()
+    await r.rerender(<Screen inProject />)
+    await waitFor(() => addRow()?.style.top === '75px', 'project offset')
+    expect(addRow()).toBe(row)
+    await r.rerender(<Screen inProject={false} />)
+    await waitFor(() => addRow()?.style.top === '128px', 'Today offset after returning')
+    await r.unmount()
+  })
+
   it('the list page\'s quick add row carries the sticky classes from 768 px; Completed has none', async () => {
     const r = await render(<TaskListView route={{ view: 'inbox' }} />)
     await waitFor(() => !!r.container.querySelector('[data-quick-add-row]'))
@@ -261,6 +284,44 @@ describe('a new task out of sight is announced (3.2)', () => {
     await act(async () => bulkToast()!.action!.run())
     expect(location.pathname).toBe(`/task/${added.id}`)
     hideBulkToast()
+    await r.unmount()
+  })
+})
+
+// GitHub issue 3138: Ctrl/⌘+Enter in a list's quick add adds the task and opens it in the side panel.
+describe('add and open from a list (#3138)', () => {
+  // Docked in the side panel where the page keeps one; as its page here, where the test's window has none.
+  const opened = (id: string) => panelTaskId() === id || location.pathname === `/task/${id}`
+  async function addAndOpen(root: ParentNode, text: string) {
+    const input = root.querySelector<HTMLTextAreaElement>('form textarea')!
+    await type(input, text)
+    await key(input, 'Enter', { ctrlKey: true })
+  }
+
+  it('a project\'s quick add opens the new task in the panel, with no note', async () => {
+    const p = await createProject({ name: 'House' })
+    await createTask({ title: 'One', project_id: p })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => rowTitles(r.container).length === 1)
+    await addAndOpen(r.container, 'Paint the fence tomorrow')
+    await waitFor(async () => (await db.tasks.count()) === 2)
+    const added = (await db.tasks.toArray()).find((t) => t.title === 'Paint the fence')!
+    expect(added.project_id).toBe(p)
+    await waitFor(() => opened(added.id), 'the task open')
+    expect(bulkToast()).toBeNull()
+    await r.unmount()
+  })
+
+  it('a section\'s add row does the same', async () => {
+    const p = await createProject({ name: 'Work' })
+    const doing = await createSection(p, 'Doing')
+    const project = (await db.projects.get(p)) as Project
+    const r = await render(<SectionQuickAdd project={project} sectionId={doing} sectionName="Doing" projects={[project]} labels={[]} onClose={() => undefined} />)
+    await addAndOpen(r.container, 'Write the brief')
+    await waitFor(async () => (await db.tasks.count()) === 1)
+    const added = (await db.tasks.toArray())[0]
+    expect(added.section_id).toBe(doing)
+    await waitFor(() => opened(added.id), 'the task open')
     await r.unmount()
   })
 })
