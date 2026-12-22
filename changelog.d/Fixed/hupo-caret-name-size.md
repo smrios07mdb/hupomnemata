@@ -1,1 +1,1 @@
-- **Names beside other people's cursors are easier to read.** In a shared note the name tag is now 12 px instead of 11 px.
+- **Names beside other people's cursors are easier to read.** In a shared note the name tag is now 12 px instead of 11 px. Its coloured background grows with your text size, and it never drops below 12 px.
