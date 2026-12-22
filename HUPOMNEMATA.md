@@ -33,6 +33,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 ## Deploy
 
+- Step by step, with checks and the way back: [`hupo/DEPLOY.md`](hupo/DEPLOY.md).
 - Config: `hupo/fly.toml` (app `hupomnemata`, region `iad`, https://hupomnemata.fly.dev). One machine, 256 MB shared-cpu-1x, one 1 GB volume, no dedicated IPv4.
 - Image: `.github/workflows/hupo-image.yml` tests every push to `hupo` and pushes `registry.fly.io/hupomnemata:<full sha>` (and `:hupo`). It never deploys.
 - Pull requests: `.github/workflows/hupo-pr.yml` tests every pull request into `hupo`. It pushes no image and reads no secret.
