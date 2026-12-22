@@ -763,11 +763,15 @@ body::before {
 
 /* ---- scratchpad (chunk 93) — the prototype's .pad ---- */
 .mb-pad {
+  display: flex;
+  flex-direction: column;
   padding-block: 10px 6px;
 }
-/* 8 ruled lines of 24 px; scrolls inside itself. */
+/* 8 ruled lines of 24 px, down to 2 when the popover is full; scrolls inside itself. */
 .mb-pad-ta {
   display: block;
+  flex: 0 1 192px;
+  min-height: 48px;
   width: 100%;
   height: 192px;
   border: 0;
@@ -1399,7 +1403,20 @@ body::before {
   border-bottom: 1px solid var(--line);
   flex: none;
 }
+/* A full popover: the tab's panel gives way first, down to two lines, then
+   the open list shrinks and scrolls. */
+.mb-stretch-open {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 79px; /* the head and one video */
+}
+.mb-stretch-open ~ .mb-panel {
+  flex-shrink: 100;
+  min-height: 112px;
+}
 .mb-stretch-head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1425,6 +1442,7 @@ body::before {
   margin: 4px -8px 0;
   padding: 0 4px 0 0;
   max-height: 204px;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

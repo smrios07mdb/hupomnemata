@@ -492,7 +492,9 @@ function StretchSettings() {
 
   const rows = videos.map((v, i) => (
     <li className="mb-set mb-vrow" key={v.id}>
-      <span className="mb-video-name">{v.name}</span>
+      <span className="mb-video-name" title={v.name}>
+        {v.name}
+      </span>
       <span className="mb-video-len">{v.minutes === null ? '' : `${v.minutes} min`}</span>
       <span className="mb-vrow-tools">
         <button

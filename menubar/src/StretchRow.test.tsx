@@ -26,6 +26,8 @@ describe('the Stretch row', () => {
     saveStretch([{ ...STARTING_VIDEOS[0], name: 'Mine', minutes: null }])
     fireEvent.click(screen.getByRole('button', { name: 'Videos' }))
     expect(screen.getByRole('listitem')).toHaveTextContent(/^Mine$/)
+    // A cut name can be read on hover.
+    expect(screen.getByTitle('Mine')).toHaveTextContent('Mine')
   })
 
   it('says where to add one when the list is empty', () => {

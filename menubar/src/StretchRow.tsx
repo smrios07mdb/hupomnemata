@@ -33,7 +33,7 @@ export default function StretchRow({
   }
 
   return (
-    <section className="mb-stretch" aria-label="Stretch">
+    <section className={shown ? 'mb-stretch mb-stretch-open' : 'mb-stretch'} aria-label="Stretch">
       <div className="mb-stretch-head">
         <svg className="mb-art mb-stretch-art" viewBox="0 0 28 28" aria-hidden="true">
           <circle cx="16.5" cy="7" r="2.6" />
@@ -58,7 +58,9 @@ export default function StretchRow({
                   open(v.id)
                 }}
               >
-                <span className="mb-video-name">{v.name}</span>
+                <span className="mb-video-name" title={v.name}>
+                  {v.name}
+                </span>
                 {v.minutes === null ? null : <span className="mb-video-len">{v.minutes} min</span>}
               </button>
             </li>
