@@ -58,7 +58,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Actions secret `FLY_API_TOKEN`: Fly deploy token `hupo-image`, expires 2027-12-09.
 - Backups: Backblaze B2 (the bucket is in the Keychain item `hupo-b2-bucket`), prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted.
 - Settings → About reads **Self-built**: the image has no web signing key, so updates are not signature-checked.
-- Every upstream workflow is disabled in the fork (`disabled_manually`); only `hupo-image.yml` and `hupo-pr.yml` run.
+- Every upstream workflow is disabled in the fork. Only `hupo-image.yml`, `hupo-pr.yml` and `hupo-upstream.yml` run. After each upstream merge, disable any new one.
 - Menu bar app: built and signed on the Mac (`menubar/README.md`); it needs no server deploy. Replace the installed app at the same path, so open-at-login and the macOS permission grants keep working, and keep the old bundle as the rollback copy.
 
 ### Decisions (P5): deployment
@@ -84,6 +84,8 @@ The Mac needs a case-sensitive volume and Node 24 (Homebrew's default `node` can
 The theme failures come from arm64 zlib writing different deflate bytes than the x86 test vectors; both decode to the same themes. They pass on Linux, where only `TestTaskPageLiveRead` can fail (run the job again).
 
 ## Merging upstream
+
+Merge the pull request that brings in an upstream release with **Create a merge commit**, never squash or rebase. Either one drops the upstream parent, so the next merge conflicts and the upstream check reports the fork as behind.
 
 Upstream lines the fork edits, besides new files. A merge must keep them.
 
