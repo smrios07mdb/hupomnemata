@@ -9,6 +9,7 @@
 //! pomodoro timer (chunk 94) lives in `pomodoro.rs`: it owns the countdown
 //! and, with it, every write to the tray. Sound (chunk 95) lives in
 //! `sound.rs`: Spotify on this Mac through `osascript`, on its own thread.
+//! A stretching video is opened by `stretch.rs`, at an address it builds.
 //! Meditation (chunk 96) lives in `meditation.rs`: the reminder clock, the
 //! session and its overlay windows. Open at login (chunk 97) lives in
 //! `login.rs`: one LaunchAgent plist. Saved sessions (chunk 98) live in
@@ -30,6 +31,7 @@ mod meditation;
 mod pomodoro;
 mod sessions;
 mod sound;
+mod stretch;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -309,6 +311,7 @@ pub fn run() {
             sound::spotify_play_preset,
             sound::sound_configure,
             sound::open_automation_settings,
+            stretch::stretch_open,
             meditation::meditation_state,
             meditation::meditation_configure,
             meditation::meditation_start,

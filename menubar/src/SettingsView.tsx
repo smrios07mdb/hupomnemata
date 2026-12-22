@@ -4,7 +4,7 @@
  * settings already stored under `hup:mb:*` plus the two that have no key:
  * hotkey bindings and open at login. Every change saves at once.
  *
- * Sections, in order (D2): Focus, Sound, Meditation, Blocking (chunk 99,
+ * Sections, in order (D2): Focus, Sound, Stretch, Meditation, Blocking (chunk 99,
  * when a blocking backend is given), Hotkeys, General. The
  * body scrolls inside the popover's 852 pt cap.
  *
@@ -68,6 +68,17 @@ import {
   validLabel,
   type SoundPrefs,
 } from './soundPrefs'
+import {
+  MINUTES_MAX,
+  moveVideo,
+  NAME_MAX,
+  readStretch,
+  saveStretch,
+  validMinutes,
+  validName,
+  videoId,
+  type StretchVideo,
+} from './stretch'
 import { THEME_LABEL, type ThemeChoice } from './theme'
 
 /** The shell's side. Injected so a test or a browser can stand in for it. */
@@ -156,6 +167,7 @@ export default function SettingsView({
       <div className="mb-set-body">
         <FocusSettings pomodoro={pomodoro} onOpenServer={onOpenFocusSettings} />
         <SoundSettings configure={backend.soundConfigure} />
+        <StretchSettings />
         <MeditationSettings meditation={meditation} />
         {blocking ? <BlockingSettings backend={blocking} /> : null}
         <HotkeySettings hotkeys={hotkeys} grabRef={grabRef} />
@@ -387,6 +399,147 @@ function SoundSettings({
       <p className="mb-hint">
         Paste a playlist link from Spotify. Silence stays silent.
       </p>
+    </Section>
+  )
+}
+
+/* ---- Stretch (`hupo-menubar-stretch`) ---- */
+
+type AddDraft = { link: string; name: string; minutes: string }
+type AddErrors = Partial<Record<keyof AddDraft, string>>
+
+const EMPTY_VIDEO: AddDraft = { link: '', name: '', minutes: '' }
+
+function StretchSettings() {
+  const [videos, setVideos] = useState(readStretch)
+  /** The last one removed, and where it was, until the next change. */
+  const [removed, setRemoved] = useState<{ video: StretchVideo; at: number } | null>(null)
+  const [draft, setDraft] = useState(EMPTY_VIDEO)
+  const [errors, setErrors] = useState<AddErrors>({})
+
+  function commit(next: StretchVideo[]) {
+    saveStretch(next)
+    setVideos(next)
+    setRemoved(null)
+  }
+
+  function remove(at: number) {
+    commit(videos.filter((_, i) => i !== at))
+    setRemoved({ video: videos[at], at })
+  }
+
+  function add() {
+    const id = videoId(draft.link)
+    const name = validName(draft.name)
+    const minutes = draft.minutes.trim() === '' ? null : Number(draft.minutes)
+    const next: AddErrors = {}
+    if (!id) next.link = 'Paste a video link from youtube.com or youtu.be, starting https://'
+    else if (videos.some((v) => v.id === id)) next.link = 'Already in the list'
+    if (!name) next.name = 'Type a name for the video'
+    if (minutes !== null && !validMinutes(minutes))
+      next.minutes = `Use whole minutes, 1 to ${MINUTES_MAX}, or leave it empty`
+    setErrors(next)
+    if (Object.keys(next).length || !id || !name) return
+    commit([...videos, { id, name, minutes }])
+    setDraft(EMPTY_VIDEO)
+  }
+
+  const field = (
+    key: keyof AddDraft,
+    label: string,
+    props: { maxLength?: number; inputMode?: 'numeric' },
+  ) => (
+    <label className="mb-field">
+      <span>{label}</span>
+      <input
+        className="mb-in"
+        aria-label={label}
+        value={draft[key]}
+        aria-invalid={errors[key] ? true : undefined}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        {...props}
+        onChange={(e) => {
+          setDraft({ ...draft, [key]: e.target.value })
+          setErrors({ ...errors, [key]: undefined })
+        }}
+      />
+      {errors[key] ? (
+        <span className="mb-set-err" role="alert">
+          {errors[key]}
+        </span>
+      ) : null}
+    </label>
+  )
+
+  const undo = removed ? (
+    <li className="mb-set" key="removed">
+      <span className="mb-set-gone">Removed {removed.video.name}</span>
+      <button
+        type="button"
+        className="mb-mini"
+        onClick={() => {
+          const next = [...videos]
+          next.splice(removed.at, 0, removed.video)
+          commit(next)
+        }}
+      >
+        Undo
+      </button>
+    </li>
+  ) : null
+
+  const rows = videos.map((v, i) => (
+    <li className="mb-set mb-vrow" key={v.id}>
+      <span className="mb-video-name">{v.name}</span>
+      <span className="mb-video-len">{v.minutes === null ? '' : `${v.minutes} min`}</span>
+      <span className="mb-vrow-tools">
+        <button
+          type="button"
+          className="mb-x"
+          aria-label={`Move ${v.name} up`}
+          disabled={i === 0}
+          onClick={() => commit(moveVideo(videos, i, -1))}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="mb-x"
+          aria-label={`Move ${v.name} down`}
+          disabled={i === videos.length - 1}
+          onClick={() => commit(moveVideo(videos, i, 1))}
+        >
+          ↓
+        </button>
+        <button type="button" className="mb-x" aria-label={`Remove ${v.name}`} onClick={() => remove(i)}>
+          ×
+        </button>
+      </span>
+    </li>
+  ))
+  if (undo && removed) rows.splice(removed.at, 0, undo)
+
+  return (
+    <Section label="Stretch">
+      {rows.length ? <ul className="mb-vlist">{rows}</ul> : null}
+      <form
+        className="mb-vadd"
+        aria-label="Add a video"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+      >
+        {field('link', 'YouTube link', {})}
+        {field('name', 'Video name', { maxLength: NAME_MAX })}
+        {field('minutes', 'Minutes (optional)', { inputMode: 'numeric' })}
+        <button type="submit" className="mb-fbtn">
+          Add video
+        </button>
+      </form>
     </Section>
   )
 }

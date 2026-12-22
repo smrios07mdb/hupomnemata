@@ -182,6 +182,12 @@ export function watchPomodoro(
   }
 }
 
+/**
+ * Open a stretching video (`stretch.rs`): the shell takes the id only, builds
+ * the YouTube address, pauses Spotify and hides the popover.
+ */
+export const stretchOpen = (id: string) => call('stretch_open', { id })
+
 /*
  * Sound (chunk 95). The shell drives Spotify on this Mac (`sound.rs`) with
  * its own fixed AppleScript; nothing here carries script text. Each Spotify

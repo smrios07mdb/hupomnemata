@@ -1,0 +1,1 @@
+- **Stretch videos in the menu bar.** A Stretch row lists follow-along videos of about 5, 10 and 20 minutes; a click opens one on YouTube in your browser and pauses Spotify. Add, reorder or remove videos in Settings › Stretch.

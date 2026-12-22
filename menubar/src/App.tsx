@@ -3,7 +3,8 @@
  * server URL and an API token, then the focus header (chunk 94) over two
  * tabs — the Today list and the scratchpad (chunk 93), which ⌥H opens from
  * anywhere — and the Sound section (chunk 95) under them. A meditation
- * reminder (chunk 96) sits above it all while one is showing. The footer's
+ * reminder (chunk 96) sits above it all while one is showing. The Stretch
+ * row (`StretchRow.tsx`) sits under the focus header and the Breathe row. The footer's
  * Settings button (chunk 97) swaps everything under that reminder for the
  * Settings view. Since P7 a focus is the server's running time entry while
  * it runs, and finished sessions in the shell's ledger are written to the
@@ -108,6 +109,7 @@ import SignIn, { EXPIRED_MESSAGE } from './SignIn'
 import { presetFor } from './sound'
 import { readSoundPrefs } from './soundPrefs'
 import SoundSection from './SoundSection'
+import StretchRow from './StretchRow'
 import {
   nextTheme,
   readTheme,
@@ -646,6 +648,7 @@ export default function App() {
                 hotkeyError={hk.failed.focus ?? null}
               />
               <BreatheRow meditation={meditation} />
+              <StretchRow />
               <PopoverTabs
                 todayCount={view ? `${view.done}/${view.total}` : null}
                 forceScratch={forceScratch}

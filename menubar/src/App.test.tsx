@@ -68,6 +68,7 @@ vi.mock('./loadToday', () => ({
 vi.mock('./native', () => {
   const nothing = async () => null
   const names = [
+    'stretchOpen',
     'pomodoroState',
     'pomodoroConfigure',
     'pomodoroStart',
@@ -313,6 +314,11 @@ describe('menubar App — pomodoro wiring (chunk 94)', () => {
           expect.objectContaining({ length: 6 }),
         ),
       )
+      // Stretch is under it, with its videos behind one button.
+      expect(row()!.nextElementSibling).toBe(screen.getByRole('region', { name: 'Stretch' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Videos' }))
+      fireEvent.click(screen.getByRole('button', { name: /Tom Merrick/ }))
+      expect(h.native.stretchOpen.mock.calls).toEqual([['DCdKTMlatYw']])
       fireEvent.click(screen.getByRole('button', { name: 'Start breathing' }))
       expect(h.native.meditationStart).toHaveBeenCalledTimes(1)
       // Running: the row goes.
