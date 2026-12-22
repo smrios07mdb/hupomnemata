@@ -63,6 +63,35 @@ class Prefs(context: Context) {
         get() = p.getString("theme", null)
         set(v) = p.edit().apply { if (v == null) remove("theme") else putString("theme", v) }.apply()
 
+    /** Native screens (native-default D1): this device's switch, never synced; on unless the person turned it off. */
+    var nativeScreens: Boolean
+        get() = p.getBoolean("nativeScreens", true)
+        set(v) = p.edit().putBoolean("nativeScreens", v).apply()
+
+    /** The server the frame's cold-start picture was taken on (native-chrome-android D5). */
+    var frameColdServer: String?
+        get() = p.getString("frameColdServer", null)
+        set(v) = p.edit().apply { if (v == null) remove("frameColdServer") else putString("frameColdServer", v) }.apply()
+
+    /** The app build that took that picture: an update drops it. */
+    var frameColdBuild: String?
+        get() = p.getString("frameColdBuild", null)
+        set(v) = p.edit().apply { if (v == null) remove("frameColdBuild") else putString("frameColdBuild", v) }.apply()
+
+    /** The counts drawn with that picture. */
+    var frameColdCounts: String?
+        get() = p.getString("frameColdCounts", null)
+        set(v) = p.edit().apply { if (v == null) remove("frameColdCounts") else putString("frameColdCounts", v) }.apply()
+
+    /** The route of the cold-start picture, and its day when it is Today's. */
+    var frameColdRoute: String?
+        get() = p.getString("frameColdRoute", null)
+        set(v) = p.edit().apply { if (v == null) remove("frameColdRoute") else putString("frameColdRoute", v) }.apply()
+
+    var frameColdDay: String?
+        get() = p.getString("frameColdDay", null)
+        set(v) = p.edit().apply { if (v == null) remove("frameColdDay") else putString("frameColdDay", v) }.apply()
+
     /** The running session's Pause/Resume token (Focus.EXTRA_TOKEN); none outside a session. */
     var focusToken: String?
         get() = p.getString("focusToken", null)
@@ -91,6 +120,17 @@ class Prefs(context: Context) {
 
     /** Every Project widget's choice (WidgetStore.clear: signing out). */
     fun clearWidgetProjects() = p.edit().apply { p.all.keys.filter { it.startsWith("widgetProject:") }.forEach { remove(it) } }.apply()
+
+    /** Per-widget theme override (android-widget-theme): system (default), light, or dark. */
+    fun widgetTheme(widgetId: Int): WidgetTheme = WidgetTheme.parse(p.getString("widgetTheme:$widgetId", null))
+
+    fun setWidgetTheme(widgetId: Int, theme: WidgetTheme) =
+        p.edit().apply {
+            if (theme == WidgetTheme.SYSTEM) remove("widgetTheme:$widgetId") else putString("widgetTheme:$widgetId", theme.wire)
+        }.apply()
+
+    /** Every widget's theme override (WidgetStore.clear). */
+    fun clearWidgetThemes() = p.edit().apply { p.all.keys.filter { it.startsWith("widgetTheme:") }.forEach { remove(it) } }.apply()
 
     /** Every Calendar widget's month (WidgetStore.clear). */
     fun clearCalendarOffsets() = p.edit().apply { p.all.keys.filter { it.startsWith("calendarOffset:") }.forEach { remove(it) } }.apply()
@@ -137,6 +177,11 @@ class Prefs(context: Context) {
     var quickAddReply: Boolean
         get() = p.getBoolean("quickAddReply", false)
         set(v) = p.edit().putBoolean("quickAddReply", v).apply()
+
+    /** The app lock (android-app-lock): off until the user turns it on in Settings, on this phone only. */
+    var appLock: Boolean
+        get() = p.getBoolean("appLock", false)
+        set(v) = p.edit().putBoolean("appLock", v).apply()
 
     /** The account key, AES-GCM encrypted under the biometric Keystore key: base64 iv and ciphertext. */
     var wrappedKey: Pair<String, String>?

@@ -20,6 +20,8 @@ export type CopyText = string | Readonly<Record<string, string>>
 export interface RowCopyEntry {
   readonly label: string
   readonly description?: CopyText
+  /** Synonyms and search terms for this row, never shown on screen. */
+  readonly keywords?: readonly string[]
 }
 
 export interface CardCopyEntry {
@@ -29,12 +31,22 @@ export interface CardCopyEntry {
   readonly description?: CopyText
   /** The Help screen id the card's Learn more opens. */
   readonly learnMore?: string
+  /** Synonyms and search terms for this card, never shown on screen. */
+  readonly keywords?: readonly string[]
   readonly rows?: Readonly<Record<string, RowCopyEntry>>
   /** Choices of a choice card: a label and at most 60 characters. */
   readonly options?: Readonly<Record<string, { readonly label: string; readonly description: string }>>
   /** One-line notices shown in the card (offline notes, warnings, pointers). */
   readonly notices?: Readonly<Record<string, CopyText>>
 }
+
+/** Suggested queries shown when settings search finds no match (settings-navigation "Settings search"). */
+export const SETTINGS_SEARCH_SUGGESTIONS = [
+  msg('time zone'),
+  msg('password'),
+  msg('backup'),
+  msg('notifications'),
+] as const
 
 export const SETTINGS_COPY = {
   // Settings → Account
@@ -60,6 +72,8 @@ export const SETTINGS_COPY = {
       unconfirmed: msg('This address is not confirmed yet.'),
     },
   },
+  // The day-to-day settings of How you work, in their own card under the method choice.
+  'your-day': { title: msg('Your day'), icon: 'sun' },
   'how-you-work': {
     title: msg('How you work'),
     icon: 'compass',
@@ -70,27 +84,45 @@ export const SETTINGS_COPY = {
       first: { label: msg('Full Open Loops method'), description: msg('Method hints, plus the Monthly look in the review.') },
     },
     rows: {
-      guide: { label: msg('Start guide'), description: msg('Add a first task, choose how you work, install the app.') },
+      guide: { label: msg('Setup'), description: msg('Welcome, how you work, a start and your features.') },
       // Today's focus style and Bento order (bento-daily-check D4): synced user_prefs, as in the Daily check's menu.
       focus: { label: msg('Daily focus'), description: msg('Three tasks of any size, or a Bento: one Large, one Medium and one Small.') },
       order: { label: msg('Order'), description: msg('Frog does the Large task first; Summit warms up with the Medium one.') },
-      // Time sectors (time-sectors D7): synced user_prefs.time_sectors, off by default in every mode.
-      sectors: { label: msg('Time sectors'), description: msg('Plan tasks into this week, next week or this month without a fake date.') },
-      // Objectives (plan-objectives D8): synced user_prefs.objectives, off by default in every mode.
-      objectives: { label: msg('Objectives'), description: msg('Pin up to five quarterly and weekly objectives in Plan and the weekly review.') },
-      // Habits (habits-home D1): synced user_prefs.habits; off hides every habit control, never a habit.
-      habits: { label: msg('Habits'), description: msg('A Habits screen, a strip in Today and a thread of the last seven days.') },
-      // Energy levels (task-energy D3): synced user_prefs.energy, off by default in every mode.
-      energy: { label: msg('Energy levels'), description: msg('Mark tasks Deep, Medium or Low and filter by the energy they need.') },
-      // Billing (billable-tasks D3, D6): synced user_prefs.billing, off by default; the snippets row shows while it is on.
-      billing: { label: msg('Billing'), description: msg('Mark tasks billable and write the text for the invoice.') },
-      snippets: { label: msg('Billing snippets'), description: msg('Lines to reuse in billing texts, one per line.') },
-      // Formatting button (notes-toolbar-desktop D4): synced user_prefs.formatting_toggle, on by default.
-      // Unlinked mentions (GitHub issue #2246): synced user_prefs.unlinked_mentions, on by default.
-      unlinked: { label: msg('Unlinked mentions'), description: msg('Notes that name a task, note or project without linking it, below Linked references.') },
-      formatting: { label: msg('Formatting button'), description: msg('A button beside notes and comments on a computer that shows bold, lists and links.') },
+      features: { label: msg('Features'), description: msg('Turn optional features such as Habits, Time sectors and Billing on or off.') },
     },
   },
+  features: {
+    title: msg('Features'),
+    icon: 'sliders-horizontal',
+    description: msg('Optional features you can turn on or off. Turning one off keeps your data.'),
+    learnMore: 'settings/general',
+    rows: {
+      habits: { label: msg('Habits'), description: msg('A Habits screen, a strip in Today and a thread of the last seven days.') },
+      sectors: { label: msg('Time sectors'), description: msg('Plan tasks into this week, next week or this month without a fake date.') },
+      objectives: { label: msg('Objectives'), description: msg('Pin up to five quarterly and weekly objectives in Plan and the weekly review.') },
+      // Goals (OpenSpec change goals): synced user_prefs.goals, off by default; off hides the space and trackers, never a goal.
+      goals: { label: msg('Goals'), description: msg('Dated targets with progress derived from habits, projects, labels or a metric.') },
+      energy: { label: msg('Energy levels'), description: msg('Mark tasks Deep, Medium or Low and filter by the energy they need.') },
+      billing: { label: msg('Billing'), description: msg('Mark tasks billable and write the text for the invoice.') },
+      snippets: { label: msg('Billing snippets'), description: msg('Lines to reuse in billing texts, one per line.') },
+      unlinked: { label: msg('Unlinked mentions'), description: msg('Notes that name a task, note or project without linking it, below Linked references.') },
+      // Workspace features (features-one-list D2): the switch is the workspace's.
+      notes: { label: msg('Notes'), description: msg('Write notes that are not tasks, and turn their lines into tasks.') },
+      calendar: { label: msg('Calendar'), description: msg('A calendar of your dated tasks, with your other calendars beside them.') },
+      routines: { label: msg('Routines'), description: msg('Steps that run on a schedule, such as making the same tasks every Friday.') },
+      reviews: { label: msg('Reviews'), description: msg('The weekly review, the Daily check, Close the day and Statistics.') },
+      focus: { label: msg('Focus'), description: msg('A Pomodoro, Flowtime or Countdown timer for one task at a time.') },
+      tracking: { label: msg('Time tracking'), description: msg('Start and stop a timer on a task, or add past work by hand.') },
+      locations: { label: msg('Locations'), description: msg('Give a task a place, and keep the places you use on a map.') },
+      // desk-switch-settings: the owner switch desks.enabled, for the server owner only.
+      desk: { label: msg('Desk'), description: msg('Shared projects take requests from clients through a form, without an account.'), keywords: ['desk', 'service desk', 'request form', 'requests', 'clients', 'helpdesk', 'support'] },
+      formatting: { label: msg('Formatting button'), description: msg('A button beside notes and comments on a computer that shows bold, lists and links.'), keywords: ['formatting', 'toolbar', 'bold', 'italic', 'lists', 'links', 'editor'] },
+    },
+  },
+  // Settings → Features, its three groups by purpose (features-one-list D1).
+  'features-plan': { title: msg('Planning'), icon: 'calendar-range' },
+  'features-work': { title: msg('Work'), icon: 'timer' },
+  'features-notes': { title: msg('Notes and habits'), icon: 'notebook-pen' },
   // Settings → Account → Invitations (member-add-consent).
   invitations: {
     title: msg('Invitations'),
@@ -110,6 +142,7 @@ export const SETTINGS_COPY = {
     rows: {
       device: { label: msg('Sign out here'), description: msg('Clears your tasks from this device after uploading unsynced changes.') },
       everywhere: { label: msg('Sign out everywhere'), description: msg('Every device, plus your API tokens and app passwords.') },
+      connect: { label: msg('Connect an app'), description: msg('Apps such as OpenTodoFamily find this server from a code.') },
     },
   },
   password: {
@@ -128,6 +161,7 @@ export const SETTINGS_COPY = {
     icon: 'shield-check',
     description: msg('A six-digit code from an authenticator app after your password.'),
     learnMore: 'settings/two-factor',
+    keywords: ['2fa', 'totp', 'mfa', 'two factor'],
     rows: {
       status: { label: msg('Status') },
       recovery: { label: msg('Recovery codes'), description: msg('Use one to sign in if you lose your phone. Each works once.') },
@@ -149,6 +183,7 @@ export const SETTINGS_COPY = {
     icon: 'fingerprint',
     description: msg('Sign in with your fingerprint, face or PIN instead of your password.'),
     learnMore: 'settings/security',
+    keywords: ['webauthn', 'passkey'],
     rows: { count: { label: msg('Passkeys'), description: msg('Tied to <span>{domain}</span>.') } },
     notices: {
       domain: msg('Passkeys will not work at {host}: open the app at {link}, or set {variable} to {url}.'),
@@ -165,6 +200,14 @@ export const SETTINGS_COPY = {
     },
     learnMore: 'settings/linked-accounts',
     notices: { offline: msg('Offline: linked accounts are managed on the server.') },
+  },
+  // The Android app's lock (android-app-lock D1): the shell's switch for this phone.
+  'app-lock': {
+    title: msg('App lock'),
+    icon: 'fingerprint',
+    description: msg('Ask for your fingerprint or screen lock when the app opens.'),
+    learnMore: 'android-app',
+    rows: { phone: { label: msg('On this phone') } },
   },
   e2ee: {
     title: msg('End-to-end encryption'),
@@ -201,15 +244,19 @@ export const SETTINGS_COPY = {
     rows: {
       mode: { label: msg('Mode'), description: msg("System follows your device's light or dark setting.") },
       themes: { label: msg('Theme') },
+      customThemes: { label: msg('Your themes'), description: msg('Make your own theme, or import a theme file.') },
       theme: { label: msg('Accent') },
       textSize: { label: msg('Text size') },
+      backgroundPicture: { label: msg('Background picture'), description: msg('Stays on this device.'), keywords: ['wallpaper', 'photo', 'image'] },
+      priorityCircles: { label: msg('Priority circles'), description: msg('Choose how P1 and P2 look in task lists and details.') },
       density: { label: msg('Density'), description: msg('Compact tightens rows, headers and the sidebar; touch targets stay full size.') },
       rows: { label: msg('Task rows'), description: msg('Detailed adds the parent task and a line of dates, priority and labels.') },
-      titles: { label: msg('Show full task titles'), description: msg('Long titles wrap in lists, boards and Today instead of ending with an ellipsis.') },
-      deadlineDates: { label: msg('Show deadlines as dates') },
+      titles: { label: msg('Show full task titles'), description: msg('Long titles wrap in lists, boards and Today instead of ending with an ellipsis.'), keywords: ['truncate', 'wrap', 'ellipsis'] },
+      deadlineDates: { label: msg('Show deadlines as dates'), keywords: ['countdown', 'deadline'] },
       haptics: { label: msg('Haptic feedback'), description: msg('A short vibration when you complete a task or pick one up with a long press.') },
       completionSound: { label: msg('Task completion sound'), description: msg('Play a short sound when you complete a task.') },
       zoom: { label: msg('Allow pinch zoom'), description: msg('Pinch to zoom the app on this device. Turn it off for a more app-like feel.') },
+      nativeScreens: { label: msg('Native screens'), description: msg('The app draws the tab bar and page transitions itself, on this device.') },
     },
   },
   sidebar: {
@@ -232,7 +279,7 @@ export const SETTINGS_COPY = {
     description: msg('How a task opens from a list, on all your devices.'),
     learnMore: 'settings/appearance',
     rows: {
-      open: { label: msg('Open tasks'), description: msg('The side panel needs a window at least 1024 px wide; phones open the page.') },
+      open: { label: msg('Open tasks'), description: msg('The side panel and the dialog need a window at least 1024 px wide; phones open the page.') },
       // click-default D1: the synced user_prefs.row_click, or the server's default.
       click: { label: msg('Click a task to') },
     },
@@ -288,7 +335,7 @@ export const SETTINGS_COPY = {
     description: msg('How many tasks Today holds, and what you got done. On all your devices.'),
     learnMore: 'settings/today-limit',
     rows: {
-      limit: { label: msg('Today holds'), description: msg('The rest wait for a slot and come in, first come, first served, when you finish one.') },
+      limit: { label: msg('Today holds'), description: msg('The rest wait for a slot and come in by priority when you finish one.') },
       done: { label: msg('Show done today'), description: msg('A folded list of what you completed today, at the end of Today.') },
     },
   },
@@ -297,10 +344,11 @@ export const SETTINGS_COPY = {
     icon: 'calendar-clock',
     description: msg('How dates and times look and where weeks start, on all your devices.'),
     learnMore: 'settings/date-time',
+    keywords: ['time zone', 'timezone', 'clock'],
     rows: {
       dateFormat: { label: msg('Date format') },
-      timeFormat: { label: msg('Time format') },
-      weekStart: { label: msg('Week starts on') },
+      timeFormat: { label: msg('Time format'), keywords: ['clock', 'time zone', 'timezone'] },
+      weekStart: { label: msg('Week starts on'), keywords: ['first day of the week', 'week', 'monday', 'sunday'] },
       dayStart: { label: msg('My day starts at'), description: msg('Work done before this time counts for the previous day.') },
       preview: { label: msg('Sample') },
     },
@@ -472,6 +520,22 @@ export const SETTINGS_COPY = {
       dated: { label: msg('Tasks with no time'), description: msg('Counted from 09:00 on the due date.') },
     },
   },
+  // Reminder notifications' sound (reminder-sound D1): the synced user_prefs.reminder_sound.
+  'reminder-sound': {
+    title: msg('Sound'),
+    icon: 'bell',
+    rows: {
+      sound: { label: msg('Reminder sound'), description: msg('On all your devices. Urgent reminders still ring.') },
+    },
+  },
+  // Reminders as cards inside the app (reminders-in-app-switch D1): a per-device switch.
+  'reminder-cards': {
+    title: msg('In the app'),
+    icon: 'bell',
+    rows: {
+      cards: { label: msg('Reminders in the app'), description: msg('Only on this device. Push and system notifications still arrive.') },
+    },
+  },
   // Where new tasks are added (add-position D1): the synced user_prefs.add_position.
   'add-position': {
     title: msg('New tasks'),
@@ -539,9 +603,9 @@ export const SETTINGS_COPY = {
       help: { label: msg('Help'), description: msg('The guides of this version, inside the app and offline.') },
       docs: { label: msg('Documentation'), description: msg('The same guides on the website, with setup and self-hosting.') },
       website: { label: msg('Website'), description: msg('News, guides, comparisons and what is new in each release.') },
-      feedback: { label: msg('Feedback and problems'), description: msg('Write it here. It opens as a GitHub issue or an email.') },
-      community: { label: msg('Community'), description: msg('Questions, ideas and other people who use OpenTodo, on Discord.') },
-      x: { label: msg('Follow on X'), description: msg('Releases and what is being built, on X.') },
+      feedback: { label: msg('Feedback and problems'), description: msg('Write it here. It opens as a GitHub issue or an email.'), keywords: ['feedback', 'issue', 'bug', 'problem', 'github', 'report'] },
+      community: { label: msg('Community'), description: msg('Questions, ideas and other people who use OpenTodo, on Discord.'), keywords: ['discord', 'community', 'chat', 'forum'] },
+      x: { label: msg('Follow on X'), description: msg('Releases and what is being built, on X.'), keywords: ['x', 'twitter', 'social'] },
       source: { label: msg('Source code'), description: msg('A star on GitHub helps other people find it.') },
       welcome: { label: msg('Welcome note'), description: msg('The thank-you shown the first time you opened this server.') },
       channel: { label: msg('Native channel'), description: msg('Dropped messages: {list}') },
@@ -552,6 +616,7 @@ export const SETTINGS_COPY = {
     title: msg("What's new"),
     icon: 'sparkles',
     description: msg('What changed in each version, in English.'),
+    keywords: ['news', 'changelog', "what's new", 'release notes'],
     rows: {
       notices: { label: msg('Version notices'), description: msg('A dot shows when this version has notes you have not read yet.') },
     },
@@ -600,6 +665,7 @@ export const SETTINGS_COPY = {
         },
       },
       feed: { label: msg('Feed URL') },
+      habits: { label: msg('Include habits') },
     },
     notices: {
       offline: msg('Changing calendar feeds needs a connection. You are seeing the last loaded state.'),
@@ -663,6 +729,15 @@ export const SETTINGS_COPY = {
     },
   },
   // Settings → General → Notes (daily-notes): one note per day, synced user_prefs.
+  'resurface': {
+    title: msg('Resurface'),
+    icon: 'history',
+    description: msg('A few older notes come back each day, one at a time.'),
+    learnMore: 'notes-resurface',
+    rows: {
+      perDay: { label: msg('Notes per day') },
+    },
+  },
   'daily-notes': {
     title: msg('Daily notes'),
     icon: 'notebook-pen',
@@ -777,24 +852,46 @@ export const SETTINGS_COPY = {
       kept: msg('Your own provider ({provider_label}) is kept but unused: own keys are not allowed now.'),
     },
   },
-  assistants: {
-    title: msg('AI assistants'),
+  'assistant-routines': {
+    title: msg('Routines with AI steps'),
+    icon: 'rotate-ccw',
+    description: msg('Let routines run Ask AI and Summarise steps with your assistant, on schedule or on events.'),
+    rows: {
+      consent: { label: msg('Consent for routines'), description: msg('Required before routines can run Ask AI or Summarise steps.') },
+    },
+  },
+  'assistant-memory': {
+    title: msg('Memory'),
+    icon: 'notebook-pen',
+    description: msg('Short facts the assistant keeps in mind across conversations, synced across your devices.'),
+  },
+  'agent-accounts': {
+    title: msg('Agent accounts'),
     icon: 'bot',
-    description: msg('Let an MCP assistant read your tasks with a token; read-only by default.'),
+    description: msg('Give an AI its own account to assign tasks to'),
+    learnMore: 'settings/assistants',
+    rows: {
+      a2aSwitch: { label: msg('Agents may forward tasks'), description: msg('An agent account can pass the tasks assigned to it on to a remote agent.') },
+    },
+  },
+  assistants: {
+    title: msg('AI apps'),
+    icon: 'bot',
+    description: msg('Let Claude, ChatGPT or another app use your tasks'),
     learnMore: 'settings/assistants',
     rows: {
       endpoint: {
-        label: msg('Allow AI assistants'),
+        label: msg('AI apps may connect'),
         description: {
-          on: msg('Every account can connect an assistant with its own token.'),
+          on: msg('Every account can connect an app with its own token.'),
           off: msg('The endpoint answers “not found” until turned on.'),
         },
       },
       writes: {
-        label: msg('Assistants may make changes'),
+        label: msg('AI may change tasks'),
         description: {
-          on: msg('People can let an assistant with a dedicated token change their tasks.'),
-          off: msg('Assistants can only read, whatever people choose.'),
+          on: msg('People can let an app or agent with a dedicated token change their tasks.'),
+          off: msg('AI apps and agents can only read, whatever people choose.'),
         },
       },
       server: { label: msg('On this server') },
@@ -818,6 +915,7 @@ export const SETTINGS_COPY = {
       relayRecent: { label: msg('Recent requests'), description: msg('What this device answered, without the text.') },
       // OAuth clients (mcp-oauth): the one row that shows a new client's credentials.
       oauthClient: { label: msg('Client ID'), description: msg('The secret is shown only now, next to the client ID.') },
+      oauthApps: { label: msg('OAuth apps'), description: msg('For apps like Gemini, ChatGPT or Claude that sign in with OAuth.') },
     },
     notices: { offline: msg('Offline: these settings live on the server; this is the last state fetched.') },
   },
@@ -961,6 +1059,7 @@ export const SETTINGS_COPY = {
     icon: 'send',
     description: msg('Lets this server mail password resets, confirmations and invitations.'),
     learnMore: 'settings/outgoing-email',
+    keywords: ['smtp', 'mail', 'sender', 'email', 'forgot password'],
     rows: { server: { label: msg('Mail server'), description: msg('Not configured: nobody can reset a password or get an invitation by email.') } },
     notices: {
       offline: msg('Outgoing email settings need a connection to the server.'),

@@ -55,6 +55,10 @@ function openGroups(...ids: ('labels' | 'filters')[]) {
 }
 
 
+// The bell shows once a notification has reached the device (bell-when-needed D1).
+const aNotice = () => db.notifications.put({ id: 'n1', kind: 'assigned', createdAt: 1, readAt: 1,
+  payload: { assigneeId: 'u1', actorId: 'bob', actorName: 'Bob', taskId: 't1', taskTitle: 'T', projectId: null, projectName: '', at: 1 } } as never)
+
 describe('one scroller', () => {
   it('everything between the workspace row and the footer scrolls as one, the destinations included (sidebar-small-screens, issue 2193)', async () => {
     for (let i = 0; i < 40; i++) await createProject({ name: `Project ${i}` })
@@ -123,6 +127,17 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
     await r.unmount()
   })
 
+  it('More has no Habits entry, and a promoted Habits from before is not primary (habits-space D6)', async () => {
+    await db.userPrefs.put({ id: 'me', sidebar_destinations: 'habits', habits: 'on' } as never)
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    await waitFor(() => !!r.container.querySelector('[data-space-switch] [data-segment="habits"]'), 'the Habits space in the switch')
+    await click(moreToggle(r.container))
+    expect(moreItems(r.container)).not.toContain('habits')
+    expect(primaryOf(r.container)).not.toContain('habits')
+    expect((await db.userPrefs.get('me'))?.sidebar_destinations).toBe('habits')
+    await r.unmount()
+  })
+
   it('a promoted destination leaves More for the primary list, and Calendar opens the mode last used', async () => {
     await setPromoted(null, 'completed', true)
     rememberCalendarMode('week')
@@ -137,6 +152,18 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
     // Anytime in full and by First task per project are one destination.
     await r.rerender(<Sidebar route={{ view: 'anytime', first: true }} user={user} />)
     await waitFor(() => r.container.querySelector('[data-destination="anytime"]')?.getAttribute('aria-current') === 'page', 'Anytime current on its next actions')
+    await r.unmount()
+  })
+
+  it('Review promoted (GitHub issue 3074): among the primary items with its due marker', async () => {
+    await db.review.put({ ...REVIEW_DEFAULTS, id: 'me', completed_at: Date.now() - 9 * 86_400_000, _clock: {} })
+    await setPromoted(null, 'review', true)
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    await waitFor(() => primaryOf(r.container).includes('review'), 'Review primary')
+    expect(primaryOf(r.container)).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'day', 'views', 'review'])
+    await waitFor(() => !!r.container.querySelector('nav[data-sidebar-primary] [data-destination="review"] [data-review-due]'), 'the due marker')
+    await click(moreToggle(r.container))
+    expect(moreItems(r.container)).not.toContain('review')
     await r.unmount()
   })
 
@@ -242,8 +269,9 @@ describe('the desktop sidebar (sidebar-compact-desktop)', () => {
   })
 
   it('puts Search beside the name; the footer is one row with the account menu, the bell and collapse', async () => {
+    await aNotice()
     const r = await render(<Sidebar route={{ view: 'help' }} user={user} onSearch={() => {}} onShortcuts={() => {}} />)
-    await waitFor(() => !!r.container.querySelector('[data-palette-button]') && !!r.container.querySelector('[data-sidebar-footer] [data-footer-icons]'), 'the header and footer')
+    await waitFor(() => !!r.container.querySelector('[data-palette-button]') && !!r.container.querySelector('[data-sidebar-footer] [data-footer-icons] [data-notifications]'), 'the header and footer')
     const search = r.container.querySelector('[data-palette-button]')!
     expect(search.getAttribute('aria-label')).toBe('Search and commands')
     expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K Meta+K')
@@ -259,7 +287,7 @@ describe('the desktop sidebar (sidebar-compact-desktop)', () => {
     await r.unmount()
   })
 
-  it('on a phone the footer is the same one row (no full-width Help row), and the rail keeps Search in its footer', async () => {
+  it('on a phone the footer is the same one row (no full-width Help row), and the rail keeps Search at the top, above Add task (sidebar-room D3)', async () => {
     const original = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
     try {
@@ -270,11 +298,26 @@ describe('the desktop sidebar (sidebar-compact-desktop)', () => {
       expect(r.container.querySelector('[data-sidebar-footer] [data-account-menu]')).not.toBeNull()
       await r.unmount()
     } finally { window.matchMedia = original }
-    const rail = await render(<Sidebar route={{ view: 'inbox' }} user={user} onSearch={() => {}} collapsed />)
-    await waitFor(() => !!rail.container.querySelector('[data-sidebar-footer] [data-palette-button]'), 'the rail footer')
-    expect(rail.container.querySelector('[data-sidebar-footer] [data-palette-button]')).not.toBeNull()
+    const rail = await render(<Sidebar route={{ view: 'inbox' }} user={user} onSearch={() => {}} onAddTask={() => {}} collapsed />)
+    await waitFor(() => !!rail.container.querySelector('[data-sidebar-header] [data-palette-button]') && !!rail.container.querySelector('[data-account-menu]'), 'the rail')
+    expect(rail.container.querySelector('[data-sidebar-footer] [data-palette-button]')).toBeNull()
+    const top = [...rail.container.querySelectorAll('[data-sidebar-header] [data-add-task-button], [data-sidebar-header] [data-palette-button]')]
+    expect(top.map((e) => e.hasAttribute('data-add-task-button') ? 'add' : 'search')).toEqual(['search', 'add'])
     expect(rail.container.querySelector('[data-account-menu]')?.getAttribute('aria-label')).toBe('Account menu for Ada')
     await rail.unmount()
+  })
+
+  it('the Notes space has no Add task in the header: the workspace control and Search only (sidebar-room)', async () => {
+    const r = await render(<Sidebar route={{ view: 'notes' }} user={user} onSearch={() => {}} onAddTask={() => {}} />)
+    await waitFor(() => !!r.container.querySelector('[data-sidebar-header] [data-palette-button]'), 'the header')
+    expect(r.container.querySelector('[data-add-task-button]')).toBeNull()
+    expect(r.container.querySelector('[data-sidebar-header] [data-palette-button]')).not.toBeNull()
+    // Add task's place stays, empty, so Search is where it is in the Tasks space.
+    const slot = r.container.querySelector('[data-sidebar-header] [data-add-slot]')!
+    expect(slot.getAttribute('aria-hidden')).toBe('true')
+    expect(slot.className).toContain('ui-btn--sm')
+    expect(r.container.querySelector('[data-sidebar-header] [data-palette-button]')!.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await r.unmount()
   })
 
   it('shows no Filters or Labels group while there is nothing in it, and brings each back with its first item', async () => {
@@ -539,6 +582,59 @@ describe('tree defaults and bulk toggles (sidebar-groups 2.2)', () => {
     await click(groupOf(r.container, 'Projects').querySelector('button[aria-label="Add or fold projects"]')!)
     await waitFor(() => !!menuItem('Expand all'))
     expect(menuItem('Sort by name')).toBeFalsy()
+    await r.unmount()
+  })
+
+  it('the shared mark keeps \'Shared project\' in the row\'s name, outside the trail (sidebar-room D4)', async () => {
+    const shared = await createProject({ name: 'Home renovation' })
+    await db.memberships.put({ projectId: shared, scope: `project:${shared}`, role: 'editor', members: [] } as unknown as Membership)
+    await createTask({ title: 'Quotes', project_id: shared })
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    await waitFor(() => !!r.container.querySelector('[data-shared-mark]') && !!r.container.querySelector('[data-row-trail] [data-count]'), 'the shared mark and the count')
+    const mark = r.container.querySelector<HTMLElement>('[data-shared-mark]')!
+    const row = mark.closest('[data-sidebar-item]')!
+    expect(spokenText(row)).toContain('Shared project')
+    expect(spokenText(row)).toContain('1 open task')
+    // The mark and the count are in the trail; the words are not, so the name keeps them whatever the trail shows.
+    const trail = row.querySelector('[data-row-trail]')!
+    expect(trail.contains(mark)).toBe(true)
+    expect(trail.querySelector('.sr-only')).toBeNull()
+    await r.unmount()
+  })
+
+  it('a project row\'s end lays over the name with a mouse: menu and trail take no width, show on hover, focus, an open menu and the current row (sidebar-room D4)', async () => {
+    const pid = await createProject({ name: 'Home renovation with a rather long project name' })
+    await createTask({ title: 'Quotes', project_id: pid })
+    const r = await render(<Sidebar route={{ view: 'project', id: pid }} user={user} />)
+    await waitFor(() => !!r.container.querySelector(`[data-project-row="${pid}"] [data-row-trail] [data-count]`), 'the row')
+    const li = r.container.querySelector(`[data-project-row="${pid}"]`)!
+    expect(li.classList.contains('ui-room-row')).toBe(true)
+    expect(li.querySelector('button[aria-haspopup]')!.className).toContain('ui-room-menu')
+    // The trail governs the count: it is not a reveal of its own.
+    expect(li.querySelector('[data-row-trail] [data-count]')!.className).not.toContain('ui-reveal')
+    const css = (await import('../index.css?raw')).default.replace(/\s+/g, ' ')
+    const from = css.indexOf('The row\'s end over the name (sidebar-room D4)')
+    const block = css.slice(from, css.indexOf('/* Every count on (sidebar-polish D2)', from))
+    expect(block).toContain('@media (hover: hover) and (pointer: fine) {')
+    expect(block).toContain('.ui-room-menu { position: absolute;')
+    expect(block).toContain('.ui-room-trail { position: absolute;')
+    expect(block).toContain('.ui-room-row:is(:hover, :focus-within, :has(.ui-room-menu[aria-expanded="true"])) .ui-room-trail, [aria-current="page"] > .ui-room-trail:not([data-empty]) { opacity: 1; }')
+    // Opacity only: the menu stays in the Tab order and the accessibility tree.
+    expect(block).not.toMatch(/display: none|visibility: hidden/)
+    await r.unmount()
+  })
+
+  it('every count on keeps the swap row, not the room row', async () => {
+    const pid = await createProject({ name: 'Work' })
+    await createTask({ title: 'A', project_id: pid })
+    const { setSidebarCounts } = await import('../lib/appearance')
+    await setSidebarCounts('all')
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    await waitFor(() => r.container.querySelector(`[data-project-row="${pid}"] [data-count]`)?.classList.contains('ui-swap-count') === true, 'the swap count')
+    const li = r.container.querySelector(`[data-project-row="${pid}"]`)!
+    expect(li.classList.contains('ui-swap-row')).toBe(true)
+    expect(li.classList.contains('ui-room-row')).toBe(false)
+    expect(li.querySelector('[data-row-trail]')).toBeNull()
     await r.unmount()
   })
 
@@ -816,9 +912,9 @@ describe('favourites (sidebar-favourites 2.2, 2.3, 3.2)', () => {
 describe('quiet sidebar (quiet-sidebar 1.2-1.4, 2.1)', () => {
   const DAY = 86_400_000
   const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  /** The numbers a sighted person sees at rest: visible counts, not quiet or hidden ones. */
+  /** The numbers a sighted person sees at rest: visible counts, not quiet or hidden ones (a hover reveal, or a project row's trail off the current row, sidebar-room D4). */
   const visibleNumbers = (root: Element) => [...root.querySelectorAll<HTMLElement>('[data-count], [data-group-count], [data-label-row] [data-open-count]')]
-    .filter((el) => !el.closest('.sr-only') && !el.classList.contains('ui-reveal'))
+    .filter((el) => !el.closest('.sr-only') && !el.classList.contains('ui-reveal') && !el.closest('[data-sidebar-item]:not([aria-current="page"]) [data-row-trail]'))
     .map((el) => `${el.closest('[data-destination]')?.getAttribute('data-destination') ?? el.closest('[data-sidebar-group]')?.getAttribute('data-sidebar-group')}:${el.textContent}`)
   async function seedAccount() {
     const site = await createProject({ name: 'Website launch' })
@@ -855,7 +951,8 @@ describe('quiet sidebar (quiet-sidebar 1.2-1.4, 2.1)', () => {
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => r.container.querySelector(`[data-project-id="${site}"] [data-count]`)?.textContent === '7')
     const row = r.container.querySelector(`[data-project-id="${site}"]`)!
-    expect(row.querySelector('[data-count]')!.classList.contains('ui-reveal')).toBe(true)
+    // In the row's trail, shown on hover and focus over the end of the name (sidebar-room D4).
+    expect(row.querySelector('[data-row-trail] [data-count]')).not.toBeNull()
     expect(row.querySelector('[data-open-count]')!.getAttribute('data-open-count')).toBe('7')
     expect(spokenText(row)).toBe('Website launch, 7 open tasks')
     // Focus does not change what is read; the reveal is styling only (no re-render, no layout change).
@@ -986,11 +1083,12 @@ describe('quiet sidebar (quiet-sidebar 1.2-1.4, 2.1)', () => {
     expect(labelRow.querySelector('button[aria-haspopup]')!.classList.contains('ui-swap-menu')).toBe(true)
     const viewMenu = r.container.querySelector('[data-sidebar-group="Views"] .ui-swap-row button[aria-haspopup]')!
     expect(viewMenu.classList.contains('ui-swap-menu')).toBe(true)
-    // Back to the default: the quiet sidebar's hover-reveal menu and hover count.
+    // Back to the default: the room row's menu and its count in the trail (sidebar-room D4).
     await setSidebarCounts('today')
     await waitFor(() => !li.classList.contains('ui-swap-row'), 'the default again')
     expect(li.querySelector('button[aria-haspopup]')!.classList.contains('hover-reveal')).toBe(true)
-    expect(li.querySelector('[data-count]')!.classList.contains('ui-reveal')).toBe(true)
+    expect(li.querySelector('button[aria-haspopup]')!.classList.contains('ui-room-menu')).toBe(true)
+    expect(li.querySelector('[data-row-trail] [data-count]')).not.toBeNull()
     await r.unmount()
   })
 
@@ -1016,8 +1114,9 @@ describe('quiet sidebar (quiet-sidebar 1.2-1.4, 2.1)', () => {
   it('Touch keeps its targets: inline More, counts without hover, one footer row of touch-size controls', async () => {
     touchScreen()
     const { site } = await seedAccount()
+    await aNotice()
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} onAssistant={() => {}} />)
-    await waitFor(() => r.container.querySelector(`[data-project-id="${site}"] [data-count]`)?.textContent === '7')
+    await waitFor(() => r.container.querySelector(`[data-project-id="${site}"] [data-count]`)?.textContent === '7' && !!r.container.querySelector('[data-notifications]'))
     expect(r.container.querySelector('[data-testid="sidebar-more"]')).not.toBeNull()
     expect(r.container.querySelector(`[data-project-id="${site}"] [data-count]`)!.classList.contains('ui-reveal')).toBe(false)
     const row = r.container.querySelectorAll('[data-sidebar-footer] [data-footer-icons]')
@@ -1090,8 +1189,8 @@ describe('quiet sidebar (quiet-sidebar 1.2-1.4, 2.1)', () => {
 
 // sidebar-v2 D1, D8: the header row is the brand slot; the column takes the tinted sidebar colour.
 describe('the brand header and the sidebar colour', () => {
-  it('Header at rest: the workspace picture and name, no app mark, search beside them, one row of at most 40 px (sidebar-brand-and-row-grid)', async () => {
-    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} onSearch={() => {}} />)
+  it('Header at rest: the workspace picture and name, no app mark, search and Add task after them, one row of at most 40 px (sidebar-brand-and-row-grid, sidebar-room D1)', async () => {
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} onSearch={() => {}} onAddTask={() => {}} />)
     await waitFor(() => !!r.container.querySelector('[data-sidebar-header] [data-palette-button]'), 'the header')
     const header = r.container.querySelector('[data-sidebar-header]')!
     expect(header.querySelector('[data-workspace-mark]')).not.toBeNull()
@@ -1099,6 +1198,11 @@ describe('the brand header and the sidebar colour', () => {
     expect(header.querySelector('[data-brand-wordmark]')).toBeNull()
     expect(r.container.querySelector('img')).toBeNull()
     expect(header.querySelector('[data-palette-button]')).not.toBeNull()
+    // Search, then Add task at the row's end, and no Add task row under the header.
+    const order = [...header.querySelectorAll('[data-workspace-mark], [data-add-task-button], [data-palette-button]')]
+      .map((e) => e.hasAttribute('data-add-task-button') ? 'add' : e.hasAttribute('data-palette-button') ? 'search' : 'workspace')
+    expect(order).toEqual(['workspace', 'search', 'add'])
+    expect(r.container.querySelectorAll('[data-add-task-button]')).toHaveLength(1)
     // 32 px with a fine pointer (min-h-8), never wrapping: one flex row.
     expect(header.className).toContain('pointer-fine:min-h-8')
     expect(header.className).not.toContain('flex-wrap')

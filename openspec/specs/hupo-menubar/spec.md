@@ -29,7 +29,7 @@ The menu bar SHALL sign in with a server URL and a pasted API token. It SHALL ac
 - **THEN** the Keychain item is gone and the sign-in screen is shown
 
 ### Requirement: Today list as the web app computes it
-The menu bar SHALL read `GET /api/v1/tasks` and `GET /api/v1/projects` and SHALL list the tasks the web app's Today lists: open, not deleted, due or deadline on or before the logical today, or a start date (not Someday) on or before it; tasks of archived projects, graduated habits and tasks assigned to someone else left out. The logical today SHALL be the Mac's local date shifted by `user_prefs.day_start`; a zoned due SHALL be read in the Mac's zone. The Earlier group SHALL hold tasks due before today or whose deadline passed and that are not due today, and SHALL come first. Rows SHALL be ordered by due date and time, then priority, then position, as the web app orders Today. Tasks with `habit: true` SHALL not be listed or counted. The tray title SHALL be the number of open rows. One shared test vector SHALL pass against both this rule and the web app's functions. Offline, the last list read is shown with an "Offline" line; the server's list wins at the next read.
+The menu bar SHALL read `GET /api/v1/tasks` and `GET /api/v1/projects` and SHALL list the tasks the web app's Today lists: open, not deleted, due or deadline on or before the logical today, or a start date (not Someday) on or before it, except that a start on the logical today with a `start_time` later than the Mac's local time SHALL wait until that time; tasks of archived projects, graduated habits and tasks assigned to someone else left out. The logical today SHALL be the Mac's local date shifted by `user_prefs.day_start`; a zoned due SHALL be read in the Mac's zone. The Earlier group SHALL hold tasks due before today or whose deadline passed and that are not due today, and SHALL come first. Rows SHALL be ordered by due date and time, then priority, then position, as the web app orders Today. Tasks with `habit: true` SHALL not be listed or counted. The tray title SHALL be the number of open rows. One shared test vector SHALL pass against both this rule and the web app's functions. Offline, the last list read is shown with an "Offline" line; the server's list wins at the next read.
 
 #### Scenario: Membership by due, deadline and start
 - **WHEN** tasks are due today, have only a deadline today, or only a start date yesterday
@@ -50,6 +50,10 @@ The menu bar SHALL read `GET /api/v1/tasks` and `GET /api/v1/projects` and SHALL
 #### Scenario: Offline
 - **WHEN** the server cannot be reached
 - **THEN** the last list read is shown with an "Offline" line
+
+#### Scenario: A timed start waits
+- **WHEN** a task with no due date starts today at 15:00 and it is 10:00
+- **THEN** it is not a row, and it is a row at a read from 15:00
 
 ### Requirement: Check-off with undo
 Ticking a row SHALL send `PATCH /api/v1/tasks/{id}` with `completed_at` set to now and offer Undo for 5 s; Undo SHALL send `completed_at: null`. When the account does not keep open subtasks (`/me.keep_open_subtasks` false), the task's open subtasks SHALL be completed with it and reopened by Undo. A recurring task SHALL complete the same way with no Undo. A failed write SHALL put the row back and show an error toast. Nothing is queued offline; the server's state wins at the next read.

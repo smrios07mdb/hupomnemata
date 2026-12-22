@@ -4,14 +4,14 @@ summary: Bold, italic, links and lists from a row of buttons above a note or a c
 audience: user
 section: Guides
 specs: [rich-text-editing, comments]
-screens: []
+screens: [features/formatting-button]
 order: 15
 ---
 # The formatting row
 
 <picture><source srcset="images/task-detail-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/task-detail-light.webp" alt="The task panel with formatted notes under the title and the comments below."></picture>
 
-The formatting row is a row of buttons above a note or a comment: **Bold**, **Italic**, **Link**, **Bullet list**, **Checklist** and **More**, which holds the rest of what the editor can do (see [Format notes and comments](formatting.md)). A button in the row keeps your selection, and you keep typing in the text after it. A button is highlighted while its formatting applies where the cursor is: **Bold** in bold text, **Checklist** in a checklist. **Bullet list** on a checklist takes its checkboxes away and keeps the lines. In a list, **More** also holds **Indent** and **Outdent**, which do what <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> do.
+The formatting row is a row of buttons above a note or a comment: **Bold**, **Italic**, **Link**, **Bullet list**, **Checklist** and **More**, which holds the rest of what the editor can do (see [Format notes and comments](formatting.md)). A button in the row keeps your selection, and you keep typing in the text after it. **Bold** or **Italic** on the last word of a line puts the cursor after the word instead, so what you type next is plain. A button is highlighted while its formatting applies where the cursor is: **Bold** in bold text, **Checklist** in a checklist. **Bullet list** on a checklist takes its checkboxes away and keeps the lines. In a list, **More** also holds **Indent** and **Outdent**, which do what <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> do.
 
 ## On a phone
 
@@ -33,4 +33,4 @@ There is no shortcut for the button itself: every command has its own key or is 
 
 ## Turn the button off
 
-If you never want it, turn off **Formatting button** in **Settings → Account → Profile → [How you work](settings-you.md#how-you-work)**. It applies to all your devices. The shortcuts, the formatting you type and the `/` menu keep working, and phones keep their row. Turned on again, the button comes back as you left it.
+If you never want it, turn off **Formatting button** in **Settings → [Features](settings-features.md)**. It applies to all your devices. The shortcuts, the formatting you type and the `/` menu keep working, and phones keep their row. Turned on again, the button comes back as you left it.

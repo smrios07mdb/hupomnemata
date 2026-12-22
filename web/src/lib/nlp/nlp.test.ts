@@ -163,16 +163,20 @@ describe('attribute tokens', () => {
 describe('vocabularies', () => {
   const codes = Object.keys(VOCABULARIES)
 
-  it('bundles en, de, fr, it, es, pt, nl, tr, pl and ru', () => {
-    expect(codes.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'tr'])
+  it('bundles en, de, fr, it, es, pt, nl, tr, pl, ru and lv', () => {
+    expect(codes.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'lv', 'nl', 'pl', 'pt', 'ru', 'tr'])
   })
 
   it('every vocabulary defines the same keys and table shapes', () => {
     const shape = (v: object) => Object.keys(v).sort()
-    const reference = shape(VOCABULARIES.en)
+    // Optional grammar switches default to false/empty; required vocabulary tables stay identical.
+    const vocabShape = (v: object) => shape({
+      dottedIntervalCounts: false, bareWeekdaysAfterWeeks: false, cardinalMonthDays: false, monthDayAfter: [], ...v,
+    })
+    const reference = vocabShape(VOCABULARIES.en)
     for (const code of codes) {
       const v = VOCABULARIES[code]
-      expect(shape(v), code).toEqual(reference)
+      expect(vocabShape(v), code).toEqual(reference)
       expect(v.code).toBe(code)
       expect(v.weekdays, code).toHaveLength(7)
       expect(v.months, code).toHaveLength(12)
@@ -188,7 +192,7 @@ describe('vocabularies', () => {
   it('active languages follow the browser list, filtered to bundled ones, with English always on', () => {
     expect(activeLanguages(['de-CH', 'fr', 'en-US'])).toEqual(['de', 'fr', 'en'])
     expect(activeLanguages(['it'])).toEqual(['it', 'en'])
-    expect(activeLanguages(['ja', 'zh-CN'])).toEqual(['en'])
+    expect(activeLanguages(['ja', 'zh-CN'])).toEqual(['zh', 'en'])
     expect(activeLanguages([])).toEqual(['en'])
     expect(activeLanguages(['pt-BR', 'pt-PT'])).toEqual(['pt', 'en'])
   })
@@ -496,6 +500,15 @@ describe('parse: spec scenarios', () => {
     expect(after.priority).toBeNull()
   })
 
+  it('a time range shows a due chip and an estimate chip on the same words (quick-add-time-ranges)', () => {
+    const r = parse('Exam 6:25 pm - 9 PM', ctx())
+    expect(r).toMatchObject({ title: 'Exam', due: { date: TODAY, time: '18:25' }, estimateMinutes: 155 })
+    const range = { start: 5, end: 19, text: '6:25 pm - 9 PM' }
+    expect(r.chips.map((c) => [c.kind, c.spans])).toEqual([['due', [range]], ['estimate', [range]]])
+    // Dismissing either chip keeps the whole range as text.
+    expect(parse('Exam 6:25 pm - 9 PM', ctx({ dismissed: [range] }))).toMatchObject({ title: 'Exam 6:25 pm - 9 PM', due: null, estimateMinutes: null })
+  })
+
   it('explicit tokens are reported so they can override view defaults', () => {
     expect(parse('Plan trip next Monday #travel', ctx())).toMatchObject({ title: 'Plan trip', due: { date: '2026-10-12' }, projectId: 'p-travel' })
   })
@@ -582,7 +595,7 @@ describe('parse: energy (task-energy D4)', () => {
 describe('parse: precedence and passthrough', () => {
   it('no match passes the line through, whitespace collapsed', () => {
     const r = parse('  Buy   oat milk  ', ctx())
-    expect(r).toEqual({ title: 'Buy oat milk', due: null, dueTimeOnly: false, deadline: null, start: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, chips: [], unmatched: [] })
+    expect(r).toEqual({ title: 'Buy oat milk', due: null, dueTimeOnly: false, deadline: null, start: null, startDate: null, startTime: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, chips: [], unmatched: [] })
   })
 
   it('first match of each attribute wins; later ones stay in the title', () => {
@@ -648,6 +661,57 @@ describe('rebaseDismissed', () => {
 
   it('handles deletions before a span', () => {
     expect(rebaseDismissed('Do Review may', 'Review may', [{ start: 10, end: 13, text: 'may' }])).toEqual(d)
+  })
+})
+
+describe('start phrases (OpenSpec quick-add-start)', () => {
+  // Wednesday 2026-10-14 in these scenarios.
+  const at = (line: string, over: Partial<ParseContext> = {}) => parse(line, ctx({ today: '2026-10-14', ...over }))
+
+  it('a start word before a date and a time sets the start and its time, not the due date', () => {
+    const r = at('Write report start friday 9am')
+    expect(r).toMatchObject({ title: 'Write report', due: null, startDate: '2026-10-16', startTime: '09:00', start: null })
+    expect(r.chips.map((c) => [c.kind, c.value])).toEqual([['start', { date: '2026-10-16', time: '09:00' }]])
+  })
+
+  it('a date alone, a time alone (today), with on and at', () => {
+    expect(at('Write report starts on friday')).toMatchObject({ title: 'Write report', startDate: '2026-10-16', startTime: null })
+    expect(at('Write report start at 9am')).toMatchObject({ title: 'Write report', due: null, startDate: '2026-10-14', startTime: '09:00' })
+  })
+
+  it('combines with a due date and a deadline', () => {
+    expect(at('Essay start monday due friday deadline 20 october')).toMatchObject({
+      title: 'Essay', startDate: '2026-10-19', due: { date: '2026-10-16' }, deadline: '2026-10-20',
+    })
+  })
+
+  it('a start word without a date or time stays in the title', () => {
+    expect(at('Start the car')).toMatchObject({ title: 'Start the car', startDate: null, due: null })
+    expect(at('Start the essay tomorrow')).toMatchObject({ title: 'Start the essay', startDate: null, due: { date: '2026-10-15' } })
+  })
+
+  it('only the first start phrase counts, and a dated start does not park in Someday', () => {
+    const r = at('Plan start friday start monday')
+    expect(r.startDate).toBe('2026-10-16')
+    expect(at('Plan start friday someday')).toMatchObject({ start: null, startDate: '2026-10-16' })
+  })
+
+  it('a dismissed start chip keeps the words as text', () => {
+    const first = at('Write report start friday')
+    const dismissed = first.chips.find((c) => c.kind === 'start')!.spans
+    expect(at('Write report start friday', { dismissed })).toMatchObject({ title: 'Write report start friday', startDate: null, due: null })
+  })
+
+  it('in other languages', () => {
+    expect(at('Bericht Beginn Freitag 9 Uhr', { languages: ['de'] })).toMatchObject({ title: 'Bericht', startDate: '2026-10-16', startTime: '09:00' })
+    expect(at('Rapport début vendredi', { languages: ['fr'] })).toMatchObject({ title: 'Rapport', startDate: '2026-10-16' })
+    expect(at('Informe inicio viernes', { languages: ['es'] })).toMatchObject({ title: 'Informe', startDate: '2026-10-16' })
+    expect(at('Relazione inizio venerdì', { languages: ['it'] })).toMatchObject({ title: 'Relazione', startDate: '2026-10-16' })
+    expect(at('Relatório início sexta', { languages: ['pt'] })).toMatchObject({ title: 'Relatório', startDate: '2026-10-16' })
+  })
+
+  it('recurrence start phrases are unchanged', () => {
+    expect(at('Water plants every monday starting november 2')).toMatchObject({ startDate: null, recurrence: 'every monday' })
   })
 })
 

@@ -1038,6 +1038,12 @@ func TestAddRepeatAndRemind(t *testing.T) {
 	if len(waiting) != 1 || waiting[0]["offset_minutes"] != float64(-1440) || waiting[0]["fire_at"] != nil {
 		t.Fatalf("waiting = %v", waiting)
 	}
+	// A due-time reminder is a zero offset against the due time.
+	idAt := strings.TrimSpace(h.mustRun("add", "Call mom", "--due", "today", "--time", "19:00", "--remind", "at due time"))
+	rsAt := reminders(idAt)
+	if len(rsAt) != 1 || rsAt[0]["kind"] != "relative" || rsAt[0]["offset_minutes"] != float64(0) {
+		t.Fatalf("at due time = %v", rsAt)
+	}
 	// An idempotent retry converges to one task and one reminder.
 	var first, second map[string]any
 	_ = json.Unmarshal([]byte(h.mustRun("add", "Flight", "--due", "2026-11-03", "--time", "06:00", "--remind", "1 day before", "--idempotency-key", "trip-flight", "--json")), &first)
@@ -1081,11 +1087,32 @@ func TestAddNatural(t *testing.T) {
 	if tk["title"] != "Zahnarzt" || tk["due"].(map[string]any)["time"] != "15:00" {
 		t.Fatalf("german = %v", tk)
 	}
+	// A due-time phrase makes a zero-offset relative reminder.
+	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Call mom today at 19:00 remind me at due time", "--json")), &created)
+	tk = h.task(created.ID)
+	if due, _ := tk["due"].(map[string]any); tk["title"] != "Call mom" || due["date"] != "2026-10-10" || due["time"] != "19:00" {
+		t.Fatalf("at due time = %v", tk)
+	}
+	var rsDue []map[string]any
+	for _, r := range h.apiJSON("GET", "/api/v1/reminders", nil)["reminders"].([]any) {
+		if m := r.(map[string]any); m["task_id"] == created.ID {
+			rsDue = append(rsDue, m)
+		}
+	}
+	if len(rsDue) != 1 || rsDue[0]["kind"] != "relative" || rsDue[0]["offset_minutes"] != float64(0) {
+		t.Fatalf("at due time reminders = %v", rsDue)
+	}
 	// Ordinal weekday rule with "of the month" (quick-add-nth-weekday 3.3).
 	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Board every 2nd Tuesday of the month at 10:00", "--json")), &created)
 	tk = h.task(created.ID)
 	if due, _ := tk["due"].(map[string]any); tk["title"] != "Board" || tk["recurrence"] != "every 2nd tuesday" || due["date"] != "2026-10-13" || due["time"] != "10:00" {
 		t.Fatalf("ordinal weekday = %v", tk)
+	}
+	// A start phrase sets the start date (quick-add-start), not the due date.
+	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Write essay start monday", "--json")), &created)
+	tk = h.task(created.ID)
+	if tk["title"] != "Write essay" || tk["start"] != "2026-10-12" || tk["due"] != nil {
+		t.Fatalf("start phrase = %v", tk)
 	}
 	// Unknown project token stays in the title.
 	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Read #nosuch tomorrow", "--json")), &created)

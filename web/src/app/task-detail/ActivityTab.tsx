@@ -1,9 +1,10 @@
-// Activity tab of the task panel (OpenSpec task-detail-redesign D6; activity-log
-// "Per-task activity", "Grouped activity runs"): derived events folded into runs
-// of one person's changes, newest first. Built from local storage (offline, with
-// unsent changes marked pending); "Load older" pages history from the server.
+// The task's activity (OpenSpec task-detail-redesign D6; activity-log "Per-task
+// activity", "Grouped activity runs"): derived events folded into runs of one
+// person's changes. Built from local storage (offline, with unsent changes marked
+// pending); older pages come from the server. The task timeline (TaskTimeline,
+// task-panel-timeline D1) draws the runs among the comments.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { describeEvent, fetchActivity, guestActorLabel, mergeOlder, usePendingOpIds, useTaskActivity } from '../../lib/activity'
+import { activitySentence, describeEvent, fetchActivity, guestActorLabel, isOwnEvent, mergeOlder, usePendingOpIds, useTaskActivity } from '../../lib/activity'
 import { type ActivityRun, groupRuns, summarizeRun } from '../../lib/activityRuns'
 import { isNetworkError } from '../../lib/api'
 import { useAllProjects, useTasksById, useMembershipMap } from '../../lib/localData'
@@ -11,11 +12,7 @@ import { useOnline } from '../../lib/online'
 import { memberName, useMe } from '../../lib/sharing'
 import type { ActivityEvent, ActivityKind, Task } from '../../lib/types'
 import { PersonAvatar } from '../PersonAvatar'
-import { ErrorText, Tooltip } from '../../ui'
-import { Button } from '../../ui'
-import { Icon, type IconName } from '../../ui'
-import { EmptyState } from '../../ui'
-import { useDateTimeFormat } from '../DateTimePrefsProvider'
+import { Icon, type IconName, Tooltip } from '../../ui'
 import { useFieldDefs } from '../useFields'
 import { RelativeTime } from './RelativeTime'
 import { t } from '../../lib/i18n'
@@ -27,27 +24,26 @@ const KIND_ICON: Record<ActivityKind, IconName> = {
   time_tracked: 'timer', time_changed: 'timer',
 }
 
-export interface ActivityViewProps {
-  runs: ActivityRun[]
+/** What a run needs to read: names, project names, task titles, and how to open a comment. */
+export interface RunProps {
   name: (id: string, ev?: ActivityEvent) => string
+  /** Whether the reader made the event ("You"), for languages that conjugate; others by default. */
+  self?: (id: string, ev?: ActivityEvent) => boolean
   project: (id: string | null) => string
   /** Titles of tasks named in events (what a task waits for), when known on this device. */
   task?: (id: string) => string | undefined
-  /** Open the Comments tab at a comment. */
+  /** Open a comment shown elsewhere in the timeline. */
   onOpenComment: (commentId: string) => void
-  /** Older events can be fetched (online and the server has more). */
-  canLoadOlder: boolean
-  loadState: 'idle' | 'loading' | 'error'
-  onLoadOlder: () => void
   now?: number
-  /** The task's created and completed times: the first entries of Activity (ux-overhaul). */
-  times?: { created: number; completed: number | null }
 }
 
-function RunItem({ run, name, project, task, onOpenComment, now }: { run: ActivityRun } & Pick<ActivityViewProps, 'name' | 'project' | 'task' | 'onOpenComment' | 'now'>) {
+/** One run: a comment line, or a person's changes that expand to their events (the task timeline draws these too). */
+export function RunItem({ run, name, self, project, task, onOpenComment, now }: { run: ActivityRun } & RunProps) {
   const [open, setOpen] = useState(false)
   const first = run.events[0]
   const actor = name(run.actor, first)
+  const own = self?.(run.actor, first) ?? false
+  const isMe = (id: string) => self?.(id) ?? false
   const pending = run.pending && <Tooltip label={t('Not yet synced')}><span className="ms-1 rounded-chip text-meta italic text-warning" tabIndex={0}>{t('pending')}</span></Tooltip>
   if (run.type === 'comment') {
     return (
@@ -56,7 +52,7 @@ function RunItem({ run, name, project, task, onOpenComment, now }: { run: Activi
         <Icon name="message-circle" size="sm" className="shrink-0 text-faint" />
         <button type="button" className="min-w-0 flex-1 rounded-chip text-start hover:underline focus-visible:outline-2 focus-visible:outline-focus"
           onClick={() => onOpenComment(first.entityId)}>
-          {summarizeRun(run, actor)}
+          {summarizeRun(run, actor, own)}
         </button>
         {pending}
         <RelativeTime ts={run.ts} now={now} className="shrink-0" />
@@ -74,10 +70,10 @@ function RunItem({ run, name, project, task, onOpenComment, now }: { run: Activi
             <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
               className="inline-flex max-w-full items-start gap-1 rounded-chip text-start hover:underline focus-visible:outline-2 focus-visible:outline-focus">
               <Icon name="chevron-right" size="xs" className={`mt-1 shrink-0 transition-transform duration-(--duration-ui) ${open ? 'rotate-90' : ''}`} />
-              <span className="user-text">{summarizeRun(run, actor)}</span>
+              <span className="user-text">{summarizeRun(run, actor, own)}</span>
             </button>
           ) : (
-            <span className="user-text">{actor} {describeEvent(first, (id) => name(id), project, task)}</span>
+            <span className="user-text">{activitySentence(own, actor, describeEvent(first, (id) => name(id), project, task, undefined, isMe))}</span>
           )}
           {pending}
         </div>
@@ -88,7 +84,7 @@ function RunItem({ run, name, project, task, onOpenComment, now }: { run: Activi
           {run.events.map((ev) => (
             <li key={ev.id} className="flex items-baseline gap-2 text-meta text-muted" data-event={ev.kind}>
               <Icon name={KIND_ICON[ev.kind] ?? 'pencil'} size="xs" className="shrink-0 text-faint" />
-              <span className="user-text min-w-0 flex-1">{describeEvent(ev, (id) => name(id), project, task)}</span>
+              <span className="user-text min-w-0 flex-1">{describeEvent(ev, (id) => name(id), project, task, undefined, isMe)}</span>
               <RelativeTime ts={ev.ts} now={now} className="shrink-0" />
             </li>
           ))}
@@ -98,33 +94,8 @@ function RunItem({ run, name, project, task, onOpenComment, now }: { run: Activi
   )
 }
 
-export function ActivityView({ runs, name, project, task, onOpenComment, canLoadOlder, loadState, onLoadOlder, now, times }: ActivityViewProps) {
-  const dt = useDateTimeFormat()
-  return (
-    <div className="space-y-3">
-      {times && (
-        <p className="text-meta text-faint" data-activity-times>
-          {t('Created {instant}', { instant: dt.formatInstant(times.created, 'datetime') })}
-          {times.completed && ` · ${t('Completed {instant}', { instant: dt.formatInstant(times.completed, 'datetime') })}`}
-        </p>
-      )}
-      {runs.length === 0 ? (
-        <EmptyState icon="history" title={t('No activity yet')} body={t('Changes to this task show up here, also while offline.')} />
-      ) : (
-        <ol className="space-y-3" aria-label={t('Activity')}>
-          {runs.map((r) => <li key={r.id}><RunItem run={r} name={name} project={project} task={task} onOpenComment={onOpenComment} now={now} /></li>)}
-        </ol>
-      )}
-      {canLoadOlder && (
-        <Button variant="ghost" size="sm" busy={loadState === 'loading'} onClick={onLoadOlder}>{t('Load older activity')}</Button>
-      )}
-      {loadState === 'error' && <ErrorText>{t('Older activity could not be loaded. Try again.')}</ErrorText>}
-    </div>
-  )
-}
-
-/** Container: local events, pending ops and server paging. */
-export function ActivityTab({ task, userId, onOpenComment }: { task: Task; userId?: string; onOpenComment: (commentId: string) => void }) {
+/** The task's activity as runs: local events with pending ops marked, and older pages from the server (also the task timeline's). */
+export function useActivityRuns(task: Task, userId?: string) {
   const online = useOnline()
   useFieldDefs() // "changed Cost" rather than fields.<id> (custom-fields)
   const storedMe = useMe()
@@ -151,6 +122,7 @@ export function ActivityTab({ task, userId, onOpenComment }: { task: Task; userI
     if (id && id === me) return t('You')
     return memberName(id, memberships) ?? (ev?.actorName || older.find((e) => e.actor === id && e.actorName)?.actorName) ?? t('Someone')
   }, [me, memberships, older])
+  const self = useCallback((id: string, ev?: ActivityEvent) => isOwnEvent(id, ev, me), [me])
   const project = useCallback((id: string | null) => (id ? projects.find((p) => p.id === id)?.name ?? t('another project') : t('Inbox')), [projects])
   const runs = useMemo(() => groupRuns(mergeOlder(local, older), { pending }), [local, older, pending])
   // Titles for the tasks a dependencies event names (task-dependencies D8).
@@ -173,9 +145,5 @@ export function ActivityTab({ task, userId, onOpenComment }: { task: Task; userI
     }
   }
 
-  return (
-    <ActivityView runs={runs} name={name} project={project} task={taskTitle} onOpenComment={onOpenComment}
-      times={{ created: task.created_at, completed: task.completed_at }}
-      canLoadOlder={more && online} loadState={loadState} onLoadOlder={() => void loadOlder()} />
-  )
+  return { runs, name, self, project, taskTitle, canLoadOlder: more && online, loadState, loadOlder }
 }

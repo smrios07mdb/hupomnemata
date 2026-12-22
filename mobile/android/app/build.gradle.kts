@@ -25,7 +25,12 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "app.opentodo"
-    compileSdk = 37
+    // Compose 1.13 (the December BOM) needs API 37.1 to compile against; targetSdk is unchanged.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     // Pinned with the Gradle wrapper (checksum), AGP and JDK 21 for reproducible builds (play-production D4).
     buildToolsVersion = "36.0.0"
 
@@ -39,8 +44,9 @@ android {
         buildConfigField("boolean", "PLAY_BUILD", playBuild.toString())
     }
 
-    // The bridge contract's shared fixtures (mobile/contract/fixtures), read by the JVM tests as fixtures/<name>.
+    // The bridge contract's shared fixtures (mobile/contract/fixtures), read by the JVM and the instrumented tests as fixtures/<name>.
     sourceSets.getByName("test").resources.srcDir("../../contract")
+    sourceSets.getByName("androidTest").resources.srcDir("../../contract")
 
     // Only the Play build overlays the release manifest (tools:node="remove" on the location permissions).
     if (playBuild) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
@@ -63,6 +69,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
             vcsInfo.include = false
+        }
+        debug {
+            // Side-by-side debug install alongside the signed release app (app.opentodo).
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
 
@@ -102,10 +113,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.biometric:biometric:1.4.0")
     // The native kit (native-kit D6): Compose's foundation, ui and animation, and the ripple only;
     // no material3. Pinned by the BOM.
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.animation:animation")
@@ -120,7 +131,7 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation("androidx.test.espresso:espresso-intents:3.6.1")
     // The kit gallery's photographs (KitGalleryShots, native-kit 4.1): test and debug only.
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // A local OpenTodo stand-in (health check, pages, the share screen), plain and with a self-signed certificate.

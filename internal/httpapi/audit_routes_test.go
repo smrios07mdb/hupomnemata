@@ -373,6 +373,10 @@ func TestUserExportExcludesAudit(t *testing.T) {
 			"habit_tallies",
 			// desks' request forms (desk-forms).
 			"forms",
+			// personal goals, their links and metric entries (goals).
+			"goals", "goal_links", "goal_metric_entries",
+			// when each note comes back in Resurface (notes-resurface).
+			"resurface",
 			// Hupomnemata site block groups (hupo-site-block-groups).
 			"block-groups",
 			// the caller's workspaces (workspaces).

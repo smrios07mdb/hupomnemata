@@ -18,7 +18,7 @@ Open a [Translation issue](https://github.com/OpenTodoApp/OpenTodo/issues/new?te
 ## Scaffold it
 
 ```sh
-node scripts/i18n/new-language.mjs sv "Svenska"   # every file below that can start empty
+node scripts/i18n/new-language.mjs fi "Suomi"     # every file below that can start empty
 make i18n-status                                   # translated / total per language and surface
 ```
 
@@ -41,7 +41,7 @@ The scaffold refuses a code that is not two or three lowercase letters or that a
 
 A maintained language needs every row. A community language needs the catalog, the list entry and a maintainer; the other surfaces show English until they are translated.
 
-Quick add understands dates and priorities in a language only with a vocabulary in `web/src/lib/nlp/vocab/` ([Writing a quick-add vocabulary](../translating.md#writing-a-quick-add-vocabulary)). That is a separate contribution; without it, quick add keeps English.
+Quick add understands dates and priorities in a language only with a vocabulary in `web/src/lib/nlp/vocab/` ([Writing a quick-add vocabulary](../translating.md#writing-a-quick-add-vocabulary)). That is a separate contribution and can be added before an interface catalog. Parser-only languages need a native display name for the quick-add language picker, but must not be added to `SHIPPED` until an interface translation is ready. Without a vocabulary, quick add keeps English.
 
 ## Check it
 

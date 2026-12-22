@@ -1,8 +1,9 @@
-// The facet model (OpenSpec change task-panel-facets, design D1): the four lines of a
+// The facet model (OpenSpec change task-panel-facets, design D1; task-panel-timeline D5): the lines of a
 // task in the list row's words, from fixtures.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setDateTime } from './dates'
 import { facetsOf, type FacetContext } from './facets'
+import { advanceStartClock } from './startClock'
 import type { Label, Task } from './types'
 
 const TODAY = '2026-10-14'
@@ -37,7 +38,7 @@ describe('facetsOf', () => {
     expect(plain.when.some((p) => p.id === 'when')).toBe(true)
   })
 
-  it('the full task reads as four lines', () => {
+  it('the full task reads as its lines, the labels on their own (task-panel-timeline D5)', () => {
     const task = { ...base, priority: 2, due: { date: '2026-10-15', time: '09:00' }, recurrence: 'every 3 months', deadline: '2026-10-23', start: '2026-10-12', estimate_minutes: 120, assignee_id: 'me', blocked_by: ['b'] } as Task
     const f = facetsOf(task, ctx({
       local: { date: '2026-10-15', time: '09:00' }, projectName: 'Website launch', sectionName: 'Doing', reminders: 2,
@@ -46,9 +47,18 @@ describe('facetsOf', () => {
     expect(texts(f.where)).toEqual(['Website launch', 'Doing'])
     expect(f.where[1].sep).toBe('chevron')
     expect(texts(f.when)).toEqual(['Tomorrow 09:00–11:00', 'every 3 months', 'deadline Fri 23 Oct, 9 days', 'since Mon 12 Oct', '2 reminders'])
-    expect(texts(f.how)).toEqual(['P2', '2h', 'finance, deck, deep-work'])
-    expect(f.how[2].labels).toHaveLength(3)
+    expect(texts(f.how)).toEqual(['P2', '2h'])
+    expect(texts(f.labels)).toEqual(['finance, deck, deep-work'])
+    expect(f.labels[0].labels).toHaveLength(3)
     expect(texts(f.who)).toEqual(['You', 'waits for Collect the numbers'])
+  })
+
+  it('tracked time is the last part of How; no labels means no Labels line', () => {
+    const f = facetsOf({ ...base, priority: 2, estimate_minutes: 120 } as Task, ctx({ trackedText: '35m tracked' }))
+    expect(texts(f.how)).toEqual(['P2', '2h', '35m tracked'])
+    expect(f.how[2].id).toBe('tracked')
+    expect(f.labels).toEqual([])
+    expect(texts(facetsOf(base, ctx({ revealed: new Set(['labels']) })).labels)).toEqual(['Labels'])
   })
 
   it('a timed due with an estimate shows the planned block, as the calendar does (GitHub issue 356)', () => {
@@ -61,10 +71,25 @@ describe('facetsOf', () => {
     expect(texts(facetsOf({ ...base, due: { date: '2026-10-15' }, estimate_minutes: 90 } as Task, ctx({ local: { date: '2026-10-15' } })).when)[0]).toBe('Tomorrow')
   })
 
+  it('a completed task ends its When line with when it was completed (completed-at-edit)', () => {
+    const at = new Date(2026, 9, 12, 14, 5).getTime()
+    const f = facetsOf({ ...base, completed_at: at } as Task, ctx())
+    expect(f.when.at(-1)).toEqual({ id: 'completed', text: expect.stringMatching(/^completed .*12 Oct.*14:05$/) })
+    expect(facetsOf(base, ctx()).when.some((p) => p.id === 'completed')).toBe(false)
+  })
+
   it('a future start reads "from", a past one "since", a parked task "Someday"', () => {
     expect(texts(facetsOf({ ...base, start: '2026-10-20' } as Task, ctx()).when)).toContain('from Tue 20 Oct')
     expect(texts(facetsOf({ ...base, start: '2026-10-10' } as Task, ctx()).when)).toContain('since Sat 10 Oct')
     expect(texts(facetsOf({ ...base, start: 'someday' } as Task, ctx()).when)).toContain('Someday')
+  })
+
+  it('a start time follows the date, "from" until that time (start-time D3)', () => {
+    expect(texts(facetsOf({ ...base, start: '2026-10-20', start_time: '09:00' } as Task, ctx()).when)).toContain('from Tue 20 Oct 09:00')
+    expect(texts(facetsOf({ ...base, start: '2026-10-10', start_time: '09:00' } as Task, ctx()).when)).toContain('since Sat 10 Oct 09:00')
+    advanceStartClock([], new Date('2026-10-14T08:00:00').getTime())
+    expect(texts(facetsOf({ ...base, start: TODAY, start_time: '09:00' } as Task, ctx()).when).some((w) => w.startsWith('from '))).toBe(true)
+    advanceStartClock([], Date.now())
   })
 
   it('an overdue deadline has the overdue tone; today and evening read as the row does', () => {

@@ -5,7 +5,7 @@
 // its composer pinned to the bottom) and the facts (TaskFacts). Below 1024 px the
 // facts sit under the notes (below 768 px a phone draws the task with PhoneTaskPage).
 // Esc, Close and Back return to the list.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, Suspense } from 'react'
 import { roleOf } from '../../lib/sharing'
 import { t } from '../../lib/i18n'
 import { DESKTOP_HEADER_QUERY, IconButton, PAGE_FRAME, PageHeader, useMediaQuery, useNarrow } from '../../ui'
@@ -16,20 +16,24 @@ import { useShortcutScope } from '../shortcuts'
 import { ProjectMark } from '../ProjectMark'
 import { keysOf } from '../../lib/shortcuts'
 import { AttachmentsRow } from './AttachmentsRow'
-import { ConversationTabs } from './ConversationTabs'
+import { TaskTimeline } from './TaskTimeline'
 import { FieldsGroup } from './FieldsGroup'
 import { BillingSlot } from './BillingSlot'
+import { CompletionHistory } from './CompletionHistory'
 import { Subtasks } from './Subtasks'
 import { TaskActionsMenu } from './TaskActionsMenu'
 import { TaskFacts } from './TaskFacts'
 import { ReadOnlyNote, TaskHead, TaskRelations } from './TaskHead'
 import { useFollowing, useOccurrenceView } from './occurrenceView'
 import { TaskNotes } from './TaskNotes'
-import { TaskPageDialog } from './TaskPageDialog'
+import { lazy } from '../../lib/lazy'
 import { TaskPath } from './TaskPath'
 import { useFooterKeepsScroll } from './pinnedFooterScroll'
 import { useTaskDetail } from './useTaskDetail'
 import type { TaskPageViewProps } from './taskPageProps'
+
+// Publishing a task page is rare: its dialog is not on the first load.
+const TaskPageDialog = lazy(() => import('./TaskPageDialog').then((m) => ({ default: m.TaskPageDialog })))
 
 export type { TaskPageViewProps } from './taskPageProps'
 
@@ -143,14 +147,16 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
           {/* Billable and the billing text, for people with Billing on (billable-tasks). */}
           <BillingSlot task={task} readOnly={locked} />
           <Subtasks task={task} items={m.children} progress={m.progress} readOnly={locked} boxed onToggle={m.toggle} onOpen={onOpen} />
+          {/* When a repeating task was done (completion-history). */}
+          <CompletionHistory task={task} />
           <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={root} />
-          <ConversationTabs task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
+          <TaskTimeline task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
           {/* Above the sticky tab bar (z 5), under the page header (z 10): pinned over the thread, the
               composer covers the tab bar scrolling under it instead of being cut by it (GitHub issue 1939). */}
           <div ref={setFooter} data-panel-footer className="sticky bottom-0 z-6 bg-surface pb-3 pt-2 empty:hidden" />
         </div>
       </div>
-      {m.pageDialog && <TaskPageDialog task={task} status={m.pageStatus ?? null} onClose={() => m.setPageDialog(false)} />}
+      {m.pageDialog && <Suspense fallback={null}><TaskPageDialog task={task} status={m.pageStatus ?? null} onClose={() => m.setPageDialog(false)} /></Suspense>}
     </div>
   )
 }

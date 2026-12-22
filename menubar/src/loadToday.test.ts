@@ -66,6 +66,20 @@ describe('loadToday (Hupomnemata P6)', () => {
     expect(r.view.rows.map((x) => x.id)).toEqual(['e', 'a'])
   })
 
+  it('offline: a timed start stays out until its time, then shows', async () => {
+    const down = { v: false }
+    const { src } = source(down)
+    TASKS.push({ id: 't', title: 'At three', start: '2026-12-09', start_time: '15:00', priority: 4, position: 4 } as never)
+    try {
+      expect((await loadToday(src)).view.rows.map((x) => x.id)).toEqual(['e', 'a'])
+      down.v = true
+      src.now = () => new Date(2026, 11, 9, 15, 0).getTime()
+      expect((await loadToday(src)).view.rows.map((x) => x.id)).toEqual(['e', 'a', 't'])
+    } finally {
+      TASKS.pop()
+    }
+  })
+
   it('a 401 is not offline: it throws', async () => {
     const { fetchImpl } = fakeServer(() => ({ status: 401, body: { error: { code: 'unauthorized', message: 'x' } } }))
     const src: TodaySource = { client: createClient('https://hupomnemata.fly.dev', 't', fetchImpl), me: null, now: () => NOW }

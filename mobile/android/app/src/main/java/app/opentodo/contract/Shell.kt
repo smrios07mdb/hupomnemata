@@ -31,6 +31,13 @@ enum class ShellCapability(val wire: String) {
     QUICK_ADD_NOTIFICATION("quick-add-notification"),
     BADGE("badge"),
     SURFACES("surfaces"),
+    FRAME("frame"),
+    ROOT_BACK("root-back"),
+    APP_LOCK("app-lock"),
+    WITHDRAW_REMINDERS("withdraw-reminders"),
+    LIST_REORDER("list-reorder"),
+    LIST_MOVE("list-move"),
+    ROW_DETAILS("row-details"),
     ;
 
     companion object {

@@ -20,6 +20,8 @@
     "src/test/**",
     "src/**/*.testkit.tsx",
     "src/ui/test-utils.tsx",
+    "src/ui/storyTest.ts",
+    "src/guide/markdown.ts",
     "src/app/stories/**",
     "src/phone/stories/**",
     "src/ui/foundations/tokens.tsx",

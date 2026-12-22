@@ -9,7 +9,8 @@ function Introduction() {
         the smart picker, surfaces and patterns. Every story is checked for accessibility and visual changes in light and dark.
       </p>
       <p>
-        How to use them, add an icon or update baselines: <a className="text-accent underline" href="https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/design-system.md">docs/design-system.md</a>.
+        <strong>Guide</strong> says how to use them: the design system, the interface guide, the patterns and the design
+        decisions. <strong>Proposals</strong> holds designs waiting for a choice: a new screen is drawn there before it is built.
       </p>
     </div>
   )

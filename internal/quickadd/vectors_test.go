@@ -29,6 +29,7 @@ func TestSharedVectors(t *testing.T) {
 				SpentMinutes    *int       `json:"spentMinutes"`
 				Recurrence      *string    `json:"recurrence"`
 				Reminders       []Reminder `json:"reminders"`
+				Someday         *bool      `json:"someday"`
 				// DayPart and Evening are compared when a case states them (day-parts).
 				DayPart *string `json:"dayPart"`
 				Evening *bool   `json:"evening"`
@@ -38,6 +39,9 @@ func TestSharedVectors(t *testing.T) {
 				Sector *string `json:"sector"`
 				// Deadline is compared when a case states it (quick-add-by-deadline).
 				Deadline *string `json:"deadline"`
+				// StartDate and StartTime are compared when a case states the date (quick-add-start).
+				StartDate *string `json:"startDate"`
+				StartTime *string `json:"startTime"`
 				// Links are compared when a case states them (quick-add-links).
 				Links *[]string `json:"links"`
 				// AssigneeID is compared when a case states it (quick-add-assignee).
@@ -66,11 +70,20 @@ func TestSharedVectors(t *testing.T) {
 			want := Result{Title: c.Expect.Title, Due: c.Expect.Due, ProjectID: deref(c.Expect.ProjectID), Labels: c.Expect.Labels,
 				Priority: num(c.Expect.Priority), EstimateMinutes: num(c.Expect.EstimateMinutes), SpentMinutes: num(c.Expect.SpentMinutes), Recurrence: deref(c.Expect.Recurrence),
 				Reminders: c.Expect.Reminders}
-			got.Someday = false
+			if c.Expect.Someday != nil {
+				want.Someday = *c.Expect.Someday
+			} else {
+				got.Someday = false
+			}
 			if c.Expect.Deadline != nil {
 				want.Deadline = *c.Expect.Deadline
 			} else {
 				got.Deadline = ""
+			}
+			if c.Expect.StartDate != nil {
+				want.StartDate, want.StartTime = *c.Expect.StartDate, deref(c.Expect.StartTime)
+			} else {
+				got.StartDate, got.StartTime = "", ""
 			}
 			if c.Expect.Evening != nil {
 				want.Evening, want.DayPart = *c.Expect.Evening, deref(c.Expect.DayPart)

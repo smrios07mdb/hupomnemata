@@ -4,7 +4,6 @@
 // its prompts, the row menu, the keyboard, the row actions and the header's actions.
 // The desktop list (TaskListView) and the phone list (src/phone) both draw from it,
 // so neither holds list logic of its own.
-import { useFeature } from '../../lib/features'
 import { useWithMethod } from '../help/MethodLink'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazy } from '../../lib/lazy'
@@ -13,7 +12,7 @@ import { t } from '../../lib/i18n'
 import { useMembershipMap } from '../../lib/localData'
 import { preferredPlacement, USER_PREFS_ID } from '../../lib/userPrefs'
 import { useMarkProjectSeen } from '../../lib/feed'
-import { dayOrderRows, dayOrderSiblings, isTodayProjectGroup, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
 import { useDayOrderDrop } from './useDayOrderDrop'
 import type { TodayListDrop } from './useListDrag'
 import { taskStepEdges, type Step } from '../../lib/move'
@@ -25,14 +24,14 @@ import { canEditTasks, roleOf } from '../../lib/sharing'
 import { isNarrowed } from '../../lib/completedDisplay'
 import { createTaskThenSuggest } from '../../lib/assistantSuggest'
 import { getPlace, locationFromPlace } from '../../lib/locations'
-import { dayTotalsParts } from '../../lib/time'
 import { TrackedLink } from './TrackedLink'
-import { useDayTotals } from '../../lib/timeEntries'
 import { nextViewMode, saveListColumns, saveShowCompleted, saveViewMode, type ProjectViewMode } from '../../lib/sections'
 import { parentReadyToComplete } from '../../lib/subtasks'
 import type { AccountRole, Task } from '../../lib/types'
+import type { Tree } from '../../lib/tree'
+import { parentUndoable } from '../../lib/undoActions'
 import { act } from '../actionError'
-import { useAwayMeta } from '../away/AwayMenu'
+import { offerRepeat } from './repeatTip'
 import { offerArchiveAfterCompletion } from '../ArchivePrompt'
 import { useWorkspaceName } from '../workspaceNav'
 import { useListReady } from './useListReady'
@@ -53,7 +52,7 @@ import { useBoardMoves } from './useBoardMoves'
 import { LayoutTrigger, ProjectDisplayLead, usePhoneListActions } from './ListChrome'
 import { useCalmUpcoming, useListMotion } from './ListGroups'
 import { useListSplit } from './useInboxSplit'
-import { afterListAdd, afterListAddMany } from './afterListAdd'
+import { afterListAdd, afterListAddMany, followAnchor } from './afterListAdd'
 import { addTasksUndoable } from '../../lib/pasteTasks'
 import { useListBindings } from './useListBindings'
 import { useListDrag } from './useListDrag'
@@ -65,7 +64,7 @@ import { useListShortcuts, type ListUi } from './useListShortcuts'
 import { noteTodayOpened } from '../../lib/firstDay'
 import { useTodayAgenda } from '../calendar/TodayAgenda'
 import { useUpcomingList } from '../calendar/UpcomingAgenda'
-import { closedListMeta } from './useClosedList'
+import { useTodayLead } from './useTodayLead'
 import { addManyToList, createUnlessReused } from '../reuseAdd'
 
 // The Completed view's controls load with the view (completed-view-review: bundle budget).
@@ -95,6 +94,20 @@ function useListUi(ticked: ReadonlySet<string>, order: readonly string[], items:
   const rowMenu = useRowMenu(ticked, order, { ...items, expandedId })
   const ui: ListUi = { pickerFor, setPickerFor, assignFor, setAssignFor, prompt, setPrompt, addingUnder, setAddingUnder, addingBelow, setAddingBelow, setAddingTo, openActions }
   return { ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, rowMenu }
+}
+
+/**
+ * The rows a tick can land on: the list's rows, then the completed rows it shows outside
+ * them, a section's revealed completed tasks and the project's open Completed group, so
+ * ticking a completed task counts it (issue #2964).
+ */
+function useTickableRows(rows: ListRow[], groups: readonly ListGroup[], revealed: ReadonlySet<string>, m: Pick<ReturnType<typeof useListModel>, 'showCompleted' | 'doneBySection' | 'completedOpen' | 'completedTree'>): ListRow[] {
+  const { showCompleted, doneBySection, completedOpen, completedTree } = m
+  return useMemo(() => {
+    const shown = showCompleted ? [] : groups.filter((g) => g.count === 0 && revealed.has(g.key)).flatMap((g) => (doneBySection.get(g.section?.id ?? '') ?? []).map((task) => flatRow(task)))
+    const done = showCompleted && completedOpen ? completedTree : []
+    return shown.length || done.length ? [...rows, ...shown, ...done] : rows
+  }, [rows, groups, revealed, showCompleted, doneBySection, completedOpen, completedTree])
 }
 
 /** Bulk selection over the list's rows (bulk-edit D1); read-only tasks cannot be ticked. */
@@ -196,13 +209,46 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
 }
 
 /** The row menu's Reorder items (accessibility-aa D3): the keyboard move's writes, from a pointer; null without a manual order. */
-function useListReorder(manual: boolean, ownOrder: Pick<NonNullable<ReturnType<typeof useOwnOrder>>, 'step' | 'edges' | 'todayDrop'> | null, onReorder: (() => void) | undefined, add?: ListReorder['add']): ListReorder | null {
+function useListReorder(manual: boolean, ownOrder: Pick<NonNullable<ReturnType<typeof useOwnOrder>>, 'step' | 'edges' | 'todayDrop'> | null, onReorder: (() => void) | undefined, add?: ListReorder['add'], nest?: ListReorder['nest']): ListReorder | null {
   return useMemo<ListReorder | null>(() => (!manual ? null : {
     move: (id, step) => { if (ownOrder) act(ownOrder.step(id, step)); else { onReorder?.(); act(stepRowWithUndo(id, step)) } },
     edges: ownOrder?.edges ?? taskStepEdges,
     contextActions: ownOrder?.todayDrop?.contextActions,
     add,
-  }), [manual, ownOrder, onReorder, add])
+    nest,
+  }), [manual, ownOrder, onReorder, add, nest])
+}
+
+/**
+ * The row menu's "Make subtask of …" and "Move out of …" in a tree list (native-list-move, #3373): what Tab and
+ * Shift+Tab do on the row (useListShortcuts), from a menu.
+ */
+export function useListNest(on: boolean, rows: readonly ListRow[], tree: Tree<Task> | null, toggleCollapsed: (id: string, force?: boolean) => void): ListReorder['nest'] {
+  const latest = useRef({ rows, tree })
+  latest.current = { rows, tree }
+  return useMemo(() => (!on ? undefined : {
+    of: (id: string) => {
+      const { rows: rs, tree: tr } = latest.current
+      const at = rs.findIndex((r) => r.task.id === id)
+      const r = rs[at]
+      if (!r) return { under: null, parent: null }
+      let under: ListRow | undefined
+      for (let i = at - 1; i >= 0; i--) {
+        const prev = rs[i]
+        if (prev.depth < r.depth) break
+        if (prev.depth === r.depth && prev.parent === r.parent) { under = prev; break }
+      }
+      const parent = r.parent ? tr?.nodes.get(r.parent)?.item : undefined
+      return { under: under ? { id: under.task.id, title: under.task.title } : null, parent: parent ? { id: parent.id, title: parent.title } : null }
+    },
+    into: (id: string, parent: string) => { toggleCollapsed(parent, false); act(parentUndoable(id, parent)) },
+    out: (id: string) => {
+      const { rows: rs, tree: tr } = latest.current
+      const r = rs.find((x) => x.task.id === id)
+      if (!r?.parent) return
+      act(parentUndoable(id, tr?.nodes.get(r.parent)?.parent ?? null))
+    },
+  }), [on, toggleCollapsed])
 }
 
 /**
@@ -239,14 +285,14 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   // Calm Upcoming (sidebar-brand-and-row-grid D8): the later days are closed bars unless Later days is In full.
   const { summarised, cursorRows } = useCalmUpcoming(route.view === 'upcoming', groups, rows, !!m.display?.laterInFull, collapsedGroups)
   // Bulk selection (bulk-edit D1): ticked rows, separate from the cursor row.
-  const { tickRows, selection, ticked, contextIds } = useTickedRows(rows, taskMap, isReadOnly)
+  const { tickRows, selection, ticked, contextIds } = useTickedRows(useTickableRows(rows, taskGroups, revealed, m), taskMap, isReadOnly)
   const { dockId, holdDock, releaseDock } = useDockHold(selectedId)
   const { inline, setInline, startInline, editTitle } = useInlineEdit(taskMap, board, isReadOnly, setSelectedId, holdDock)
   const { menuItems, expandedId, setExpandedId } = useRowMenuItems(!board && !timeline, editTitle, setSelectedId)
   const { ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, rowMenu } = useListUi(selection.ticked, ticked, menuItems, expandedId)
   // Observe panel presence only so moving the cursor between docked tasks does not redraw the list.
   const panelOpen = usePanelHasTask()
-  const inbox = useListSplit({ inbox: route.view === 'inbox', rows, ownRows: m.ownRows, selectedId, setSelectedId, ticking: selection.ticked.size > 0, dockId })
+  const inbox = useListSplit({ on: viewMode !== 'calendar', inbox: route.view === 'inbox', rows, ownRows: m.ownRows, selectedId, setSelectedId, ticking: selection.ticked.size > 0, dockId })
   const quickAddRef = useRef<HTMLTextAreaElement>(null)
   // The first-day checklist's "Plan today" (moments-and-onboarding D5): Today opened after the first task.
   useEffect(() => { if (route.view === 'today') void noteTodayOpened() }, [route.view])
@@ -285,7 +331,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const toggleCompleteRef = useRef<(id: string, completed: boolean) => Promise<void>>(async () => {})
   const { toggleSection, moveToSection } = useBoardMoves(m.sectionHome, collapsedSections, sectionMap, toggleCompleteRef)
   // Manual ordering (manual-ordering): projects (editors and above) and the Inbox by positions; a label page by its own order (view-manual-order); Today and Upcoming by the day order (day-manual-order).
-  const { dayOrder, dayOrderIds } = useDayOrderPage(route, m.display?.groupBy, m.dayParts, selection.ticked, upcomingCal.groups), projectManual = (route.view === 'project' && m.projectEditable) || route.view === 'inbox', ownOrder = useOwnOrder(route, rows, upcomingCal.groups, board, route.view === 'today' && m.display?.groupBy === 'project', m.nested, taskMap, dayOrder), manual = projectManual || !!ownOrder, listReorder = useListReorder(manual, ownOrder, m.listDisplay.onReorder, useListAdd(projectManual && m.treeView && !board, ui, m.toggleCollapsed))
+  const { dayOrder, dayOrderIds } = useDayOrderPage(route, m.display?.groupBy, m.dayParts, selection.ticked, upcomingCal.groups), projectManual = (route.view === 'project' && m.projectEditable) || route.view === 'inbox', ownOrder = useOwnOrder(route, rows, upcomingCal.groups, board, route.view === 'today' && m.display?.groupBy === 'project', m.nested, taskMap, dayOrder), manual = projectManual || !!ownOrder, listReorder = useListReorder(manual, ownOrder, m.listDisplay.onReorder, useListAdd(projectManual && m.treeView && !board, ui, m.toggleCollapsed), useListNest(projectManual && m.treeView && !board, rows, m.tree, m.toggleCollapsed))
   const sectionOfRow = useMemo(() => sectionOfRows(board, dataColumns, upcomingCal.groups), [board, dataColumns, upcomingCal.groups])
   const [selectDropped, wasDropped] = useDropSelect(selectedId, setSelectedId)
   const drag = useListDrag({ manual, onReorder: ownOrder ? undefined : m.listDisplay.onReorder, source: { rows, groups: upcomingCal.groups, sectionOfRow, tree: m.tree, board, sectionMap, ticked: selection.ticked, onHold: (task) => { if (!contextIds.has(task.id)) holdSelect(task.id, selection, setSelectMode) }, openRowMenu: rowMenu.open, reorder: ownOrder?.reorder, groupOf: ownOrder?.groupOf, across: ownOrder?.across, readOnly: isReadOnly, today: ownOrder?.todayDrop, project: projectId }, moveToSection, onDropped: selectDropped, onDragStart: rowMenu.dismiss })
@@ -298,6 +344,8 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
       if (route.view === 'project' && insertAfter.current) defaults.project_id = taskMap.get(insertAfter.current)?.project_id ?? defaults.project_id // `o` in an open sub-project adds there (subproject-inline)
       // In Someday a line with a date is scheduled, not parked (someday-and-evening); a typed time sector also takes the view's date (time-sectors D2).
       if (rest.due || rest.deadline || rest.sector) { delete defaults.start; if (rest.sector) defaults.due = null }
+      // A typed start without a due starts the task then, not on the view's day (quick-add-start D3).
+      if (rest.start && rest.start !== 'someday' && !rest.due) defaults.due = null
       return {
         ...defaults,
         ...rest,
@@ -308,15 +356,25 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
       }
     })
   }, [route, today, userId, taskMap])
-  const onAdd = useCallback(async (input: QuickAddInput) => {
+  const add = useCallback(async (input: QuickAddInput, open: boolean) => {
     // Top or bottom (add-position D3); `o` keeps its anchor, so that entry appends before it moves.
     const placement = insertAfter.current ? 'bottom' : await preferredPlacement()
     const [task] = await withDefaults([input])
     const id = await createUnlessReused({ placement, ...task }, createTaskThenSuggest) // null: a reusable list reused an item (reusable-lists D3)
+    if (id && open) {
+      // Ctrl/⌘+Enter (#3138): the new task in the side panel, in place of a note about it.
+      await followAnchor(id, { insertAfter, sectionMap: drag.latestSectionMap })
+      setOpenId(id)
+      return
+    }
     // The `o` move, the Inbox's note, or the note for a row out of sight (add-position D5).
     const list = listTitle(route.view, m.currentProject?.name, m.currentLabel?.name, m.currentPlace?.name)
     if (id) await afterListAdd(id, { route, today, insertAfter, sectionMap: drag.latestSectionMap, list, placement: projectManual ? placement : undefined, root: listRoot.current, select: setSelectedId })
+    // A title done twice lately offers to repeat it, once per account (start-guide-discovery D3).
+    if (id && !task.due && !task.recurrence) void offerRepeat(id)
   }, [withDefaults, route, today, drag.latestSectionMap, projectManual, m.currentProject, m.currentLabel, m.currentPlace, setSelectedId])
+  const onAdd = useCallback((input: QuickAddInput) => add(input, false), [add])
+  const onAddAndOpen = useCallback((input: QuickAddInput) => add(input, true), [add])
   // A pasted list (paste-to-tasks D3): every line with the view's defaults, one batch, one Undo.
   const onAddMany = useCallback(async (inputs: QuickAddInput[]) => {
     const placement = insertAfter.current ? 'bottom' : await preferredPlacement()
@@ -353,7 +411,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   // Vim's `o` inserts by project position: only where positions are the order (manual: projectManual).
   const rowActions = useListBindings({ ...shared, manual: projectManual, setSelectMode, startDrag: drag.startDrag, insertAfter, listRoot, wasDropped, projectReadOnly: m.projectReadOnly, startInline, editTitle, holdDock, releaseDock, setExpandedId, openRowMenu: rowMenu.open, draggingId: drag.draggingId })
 
-  const { edgeOf, boardGroups, cardNotes } = useListExtras(board, projectId, !!(projectId && m.projectMap.get(projectId)?.desk)) // Colour by on boards (calendar-clarity)
+  const { edgeOf, boardGroups, cardNotes } = useListExtras(board, projectId, { choices: m.columnChoices, by: m.columnsBy }) // Colour by on boards (calendar-clarity)
   const queryFilter = m.queryFilter // the Filter menu's Custom… (quick-filters D4)
 
   // The list's own rows: Today's Done today group is not part of them (today-closed-list D6).
@@ -377,11 +435,9 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const methodMove = route.view === 'inbox' ? 'catch' as const : route.view === 'someday' ? 'place' as const : undefined
   // Today's planned and tracked totals sit in the header's meta, not a new row (time-tracking D4).
   const listedTasks = useMemo(() => (route.view === 'today' ? m.ownRows.map((r) => r.task) : []), [route.view, m.ownRows])
-  const totals = useDayTotals(listedTasks, today, route.view === 'today'), tracking = useFeature('time-tracking') // the totals belong to Time tracking (workspace-feature-switches D4)
-  const totalParts = tracking ? dayTotalsParts(totals.planned, totals.tracked) : null
-  const todayText /* with the closed list's "3 of 5 · 4 done" (today-closed-list D1, D6) and "Away until Friday" (away-periods D4) */ = [m.dt.formatDate(today, 'heading'), useAwayMeta(today, route.view === 'today'), closedListMeta(m.closed), totalParts?.planned].filter(Boolean).join(' · ')
+  const lead = useTodayLead(route.view === 'today', today, m.dt.formatDate(today, 'heading'), listedTasks, m.closed)
   // The tracked total opens Statistics on Today, where the day's entries are listed (statistics-time-entries D7).
-  const todayMeta = totalParts?.tracked ? <>{todayText} · <TrackedLink text={totalParts.tracked} /></> : todayText
+  const todayMeta = lead.tracked ? <>{lead.text} · <TrackedLink text={lead.tracked} /></> : lead.text
   const meta = useWithMethod(methodMove, route.view === 'today' ? todayMeta : route.view === 'label' ? rows.length : route.view === 'inbox' ? inbox.meta : undefined)
   const methodSubtitle = useWithMethod(methodMove, undefined)
   const title = listTitle(route.view, currentProject?.name, currentLabel?.name, currentPlace?.name)
@@ -392,7 +448,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
     m, workspaceName, rows, taskGroups, groups, columns, board, timeline, projectId, today, taskMap, isReadOnly, viewMode,
     upcomingCal, selectedId, setSelectedId, currentColumn, setCurrentColumn, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, renderInline, editTitle, menuItems, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, expandedId, rowMenu,
-    quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, listReorder, drag, onAdd, onAddMany,
+    quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, listReorder, drag, onAdd, onAddAndOpen, onAddMany,
     toggleComplete, setPrompt, acceptPrompt, listedTasks, rowActions, edgeOf, boardGroups, queryFilter, cardNotes,
     // The query filter is the Filter menu's Custom… step now (quick-filters D1); kept for the phone screen, which still renders it.
     queryHost: null as ReactNode, own, hiddenDone, showCompleted,

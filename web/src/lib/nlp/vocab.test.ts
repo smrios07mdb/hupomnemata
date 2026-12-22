@@ -34,17 +34,19 @@ export function exportVocab() {
 }
 
 describe('quick-add vocabulary shared with the Go port', () => {
-  it('has no Chinese vocabulary, so a zh preference still parses with English', () => {
+  it('has no Chinese vocabulary: Chinese reads through the segmenter as English words (#3288), so the Go port reads English', () => {
     expect(VOCABULARIES).not.toHaveProperty('zh')
-    expect(activeLanguages(['zh', 'zh-CN'])).toEqual(['en'])
+    expect(activeLanguages(['zh', 'zh-CN'])).toEqual(['zh', 'en'])
   })
 
-  it('every bundled language is shipped, so Settings shows its own name and never its code', () => {
+  it('every bundled language has a native name, even without an interface catalog', () => {
     for (const code of BUNDLED_LANGUAGES) {
-      expect(SHIPPED.map((l) => l.code), code).toContain(code)
       expect(languageName(code), code).not.toBe(code)
     }
     expect(languageName('nl')).toBe('Nederlands')
+    expect(languageName('lv')).toBe('Latviešu')
+    expect(SHIPPED.map((l) => l.code)).not.toContain('lv')
+    expect(activeLanguages(['lv-LV', 'lv', 'en-US'])).toEqual(['lv', 'en'])
   })
 
   it('internal/quickadd/vocab.json matches the vocabularies', () => {

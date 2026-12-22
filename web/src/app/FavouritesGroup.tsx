@@ -18,7 +18,7 @@ import { useMembershipMap } from '../lib/localData'
 import { canEditTasks, roleOf } from '../lib/sharing'
 import { LabelMenu } from './LabelsView'
 import { ProjectRowMenu } from './ProjectRowMenu'
-import { navigate, type Route } from './router'
+import { navigateFromSidebar, type Route } from './router'
 import { openTasksLabel } from './useSidebarCounts'
 import { ProjectMark } from './ProjectMark'
 import { ViewMark, ViewMenu } from './ViewsView'
@@ -85,7 +85,7 @@ export function FavouritesGroup({ favourites, route, collapsed, projects, tree, 
       {favourites.map((f) => {
         const common = {
           'data-favourite': keyOf(f), active: isActive(f), collapsed, onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => onKey(e, f),
-          onClick: () => navigate(f.kind === 'note' ? { view: 'notes', id: f.id } : f.kind === 'list' ? { view: f.id } : { view: f.kind, id: f.id } as Route),
+          onClick: () => navigateFromSidebar(f.kind === 'note' ? { view: 'notes', id: f.id } : f.kind === 'list' ? { view: f.id } : { view: f.kind, id: f.id } as Route),
         }
         let item
         let menu
@@ -111,7 +111,7 @@ export function FavouritesGroup({ favourites, route, collapsed, projects, tree, 
           const c = viewCounts.get(f.id)
           const list = !isDashboard(f.item)
           item = <SidebarItem {...common} label={f.item.name}
-            leading={<span data-hue={f.item.color ? hueFor(f.item.color) : undefined} className={f.item.color ? 'text-hue-solid' : undefined}><ViewMark view={f.item} /></span>}
+            leading={<span data-hue={f.item.color ? hueFor(f.item.color) : undefined} className={`flex shrink-0 items-center${f.item.color ? ' text-hue-solid' : ''}`}><ViewMark view={f.item} /></span>}
             count={list && c && c.ok ? c.count : undefined} countMode={countsAll ? 'swap' : 'hidden'} countLabel={openTasksLabel(list && c && c.ok ? c.count : undefined)}
             badge={list && c && !c.ok ? <span className="text-meta text-danger"><ReadAs label={c.error}>!</ReadAs></span> : undefined} />
           menu = <ViewMenu view={f.item} within="favourites" className={menuClass} />

@@ -3,6 +3,7 @@ package app.opentodo
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.service.notification.StatusBarNotification
@@ -59,8 +60,15 @@ class ReminderTest {
         return lines.subList(start, end)
     }
 
-    /** The app's pending alarms (`tag=*walarm*:app.opentodo/.AlarmReceiver`). */
-    private fun armedAlarms(): Int = pendingSection().count { it.contains("*walarm*:${context.packageName}/.AlarmReceiver") }
+    /**
+     * The app's pending alarms (`tag=*walarm*:app.opentodo/.AlarmReceiver`). A debug build's
+     * package (`app.opentodo.debug`) differs from the receiver's class package, so dumpsys
+     * names the receiver in full there (`app.opentodo.debug/app.opentodo.AlarmReceiver`).
+     */
+    private fun armedAlarms(): Int {
+        val receiver = ComponentName(context, AlarmReceiver::class.java).flattenToShortString()
+        return pendingSection().count { it.contains("*walarm*:$receiver") }
+    }
 
     private fun shown(id: String): StatusBarNotification? =
         context.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == Notifier.notificationId(id) }
@@ -104,6 +112,19 @@ class ReminderTest {
         Scheduler.replace(context, schedule("r8", 60 * 60_000, title = null))
         assertTrue(Notifier.reminder(context, Scheduler.find(context, "r8")!!))
         assertEquals(context.getString(R.string.reminder_generic), waitForNotification("r8").notification.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    /** reminder-sound D3: a silent reminder goes on the quiet channel, which has no sound; the others stay on Reminders. */
+    @Test fun aSilentReminderUsesTheQuietChannel() {
+        val quiet = JSONObject().put("id", "r10").put("taskId", "task-r10").put("fireAt", System.currentTimeMillis() + 60 * 60_000).put("silent", true)
+        Scheduler.replace(context, JSONArray().put(quiet).toString())
+        assertTrue(Notifier.reminder(context, Scheduler.find(context, "r10")!!))
+        assertEquals(Notifier.QUIET_CHANNEL, waitForNotification("r10").notification.channelId)
+        val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(Notifier.QUIET_CHANNEL)
+        assertEquals(null, channel.sound)
+        Scheduler.replace(context, schedule("r11", 60 * 60_000))
+        assertTrue(Notifier.reminder(context, Scheduler.find(context, "r11")!!))
+        assertEquals(Notifier.CHANNEL, waitForNotification("r11").notification.channelId)
     }
 
     @Test fun doneAppliesInTheBackgroundAtTheActionAddress() {

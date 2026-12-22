@@ -1,8 +1,8 @@
 /*
  * OpenTodo's Today rule, ported for the menu bar (Hupomnemata P6, D2).
  *
- * The same rule as the web app's `inToday`, `overdueInToday` and `hardDate`
- * (web/src/lib/views.ts), `todayList`, `withoutArchived`,
+ * The same rule as the web app's `inToday`, `isStarted`, `overdueInToday` and
+ * `hardDate` (web/src/lib/views.ts), `startMoment` (web/src/lib/startClock.ts), `todayList`, `withoutArchived`,
  * `assignedToSomeoneElse` and `groupToday` (web/src/lib/dayLists.ts),
  * `logicalDay`, `localDueOf` and `compareDue` (web/src/lib/dates.ts),
  * `readDayStart` (web/src/lib/userPrefs.ts) and `compareDueThenPriority`
@@ -10,7 +10,7 @@
  * in Dexie. `web/src/lib/hupo/today.cases.json` is run against both this
  * file and the web functions, so an upstream change to the rule fails there.
  *
- * Pure: the viewer's zone and the logical today are arguments.
+ * Pure: the viewer's zone, the logical today and the clock are arguments.
  */
 
 export type Due = { date: string; time?: string; tz?: string }
@@ -26,6 +26,8 @@ export type OtTask = {
   due: Due | null
   deadline?: string | null
   start?: string | null
+  /** `HH:MM` a dated `start` begins at. */
+  start_time?: string | null
   evening?: boolean
   completed_at: number | null
   deleted_at?: number | null
@@ -80,6 +82,12 @@ export function logicalDay(ms: number, dayStart = 0): string {
 /** The local wall time as `HH:MM`. */
 export function hhmmOf(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** The local wall minute `YYYY-MM-DDTHH:MM`, which timed starts are read against (web `wallMinute`). */
+export function wallMinute(ms: number): string {
+  const d = new Date(ms)
+  return `${todayISO(d)}T${hhmmOf(d)}`
 }
 
 /** The Mac's IANA zone. */
@@ -161,11 +169,13 @@ export function localDueOf(due: Due | null | undefined, zone: string): Due | nul
 
 // ---- membership ----
 
-type Dated = Pick<OtTask, 'completed_at' | 'due' | 'deadline' | 'start'>
+type Dated = Pick<OtTask, 'completed_at' | 'due' | 'deadline' | 'start' | 'start_time'>
 
-/** A start date that has come (web `isStarted`). */
-export function isStarted(item: Pick<OtTask, 'start'>, today: string): boolean {
-  return !!item.start && item.start !== 'someday' && item.start <= today
+/** A start that has come: the date, and on the logical today its time too (web `isStarted`). */
+export function isStarted(item: Pick<OtTask, 'start' | 'start_time'>, today: string, clock: string): boolean {
+  const { start, start_time: time } = item
+  if (!start || start === 'someday' || start > today) return false
+  return !(start === today && time && `${start}T${time}` > clock)
 }
 
 function hardDate(task: Pick<OtTask, 'due' | 'deadline'>, today: string, zone: string): boolean {
@@ -174,9 +184,9 @@ function hardDate(task: Pick<OtTask, 'due' | 'deadline'>, today: string, zone: s
 }
 
 /** Open, and due or deadline on or before today, or started (web `inToday`). */
-export function inToday(item: Dated, today: string, zone: string): boolean {
+export function inToday(item: Dated, today: string, zone: string, clock: string): boolean {
   if (item.completed_at) return false
-  return hardDate(item, today, zone) || isStarted(item, today)
+  return hardDate(item, today, zone) || isStarted(item, today, clock)
 }
 
 /** The Earlier group: due before today, or deadline passed and not due today (web `overdueInToday`). */
@@ -222,6 +232,8 @@ export type TodayContext = {
   today: string
   /** The viewer's zone, for zoned dues. */
   zone: string
+  /** The local wall minute now (`wallMinute`). */
+  clock: string
   /** The signed-in user's id. */
   me?: string | null
 }
@@ -234,7 +246,7 @@ export type TodayContext = {
 export function todayList(tasks: readonly OtTask[], projects: readonly OtProject[], ctx: TodayContext): OtTask[] {
   const live = withoutArchived(tasks.filter((t) => !t.deleted_at), projects)
   return live
-    .filter((t) => inToday(t, ctx.today, ctx.zone) && !assignedToSomeoneElse(t, ctx.me))
+    .filter((t) => inToday(t, ctx.today, ctx.zone, ctx.clock) && !assignedToSomeoneElse(t, ctx.me))
     .sort(compareDueThenPriority(ctx.zone))
 }
 

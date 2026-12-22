@@ -30,6 +30,7 @@ export const fr: Vocabulary = {
   before: ['le', 'pour'],
   deadlineWords: ['échéance', 'deadline'],
   byWords: [],
+  startOnWords: ['début', 'commence'],
   somedayWords: ['un jour'],
   // Time sectors (time-sectors D8), read only while the switch is on; "next week" alone stays a date.
   sectorPhrases: {
@@ -78,10 +79,12 @@ export const fr: Vocabulary = {
   everyOther: ['tous les deux', 'toutes les deux'],
   everyOtherAround: { before: ['un', 'une'], after: ['sur deux'] },
   weekOnWords: ['le'],
+  cardinalMonthDays: true,
   repeatWords: ['et répéter', 'et répète', 'répéter', 'répète', 'et ensuite', 'ensuite', 'et puis', 'puis', 'et'],
   startWords: ['à partir de', 'à partir du', 'dès', 'dès le', 'en commençant', 'commençant'],
   monthTextBefore: ['depuis', 'de', 'du', 'des'],
   remindWords: ['rappelle-moi', 'rappelle moi'],
   beforeWords: ['avant', 'plus tôt'],
   afterWords: ['après', 'plus tard'],
+  dueTimeWords: ["à l'échéance"],
 }

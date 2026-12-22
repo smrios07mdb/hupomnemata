@@ -30,6 +30,7 @@ export const de: Vocabulary = {
   before: ['am', 'bis'],
   deadlineWords: ['frist', 'deadline'],
   byWords: ['bis'],
+  startOnWords: ['start', 'beginn', 'beginnt'],
   somedayWords: ['irgendwann'],
   // Time sectors (time-sectors D8), read only while the switch is on; "next week" alone stays a date.
   sectorPhrases: {
@@ -84,4 +85,5 @@ export const de: Vocabulary = {
   remindWords: ['erinnere mich', 'erinner mich'],
   beforeWords: ['vorher', 'davor', 'früher'],
   afterWords: ['danach', 'nachher', 'später'],
+  dueTimeWords: ['zur fälligkeit', 'zur faelligkeit', 'bei fälligkeit', 'bei faelligkeit'],
 }

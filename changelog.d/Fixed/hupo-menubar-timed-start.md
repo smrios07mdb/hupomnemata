@@ -1,0 +1,1 @@
+- **The menu bar waits for a start time.** A task set to start later today now stays out of the menu bar's Today until that time, as in the web app.

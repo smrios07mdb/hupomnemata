@@ -154,7 +154,7 @@ export type CachedToday = {
 }
 
 const TASK_FIELDS = [
-  'id', 'title', 'project_id', 'parent_id', 'priority', 'position', 'due', 'deadline', 'start', 'evening',
+  'id', 'title', 'project_id', 'parent_id', 'priority', 'position', 'due', 'deadline', 'start', 'start_time', 'evening',
   'completed_at', 'deleted_at', 'habit', 'habit_graduated_at', 'assignee_id', 'recurrence', 'estimate_minutes',
 ] as const
 

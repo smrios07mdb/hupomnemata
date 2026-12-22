@@ -6,7 +6,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 - Upstream: https://github.com/OpenTodoApp/OpenTodo
 - This fork: https://github.com/smrios07mdb/hupomnemata
-- Based on: OpenTodo v1.17.2 (`3e627c7`)
+- Based on: OpenTodo v1.25.2 (`8faf155`)
 
 ## Branches
 

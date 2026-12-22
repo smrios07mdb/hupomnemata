@@ -29,6 +29,13 @@ public enum ShellCapability: String, Codable, CaseIterable, Sendable {
     case quickAddNotification = "quick-add-notification"
     case badge
     case surfaces
+    case frame
+    case rootBack = "root-back"
+    case appLock = "app-lock"
+    case withdrawReminders = "withdraw-reminders"
+    case listReorder = "list-reorder"
+    case listMove = "list-move"
+    case rowDetails = "row-details"
 }
 
 /// The answer of `scheduleReminders`: whether the shell may show notifications.

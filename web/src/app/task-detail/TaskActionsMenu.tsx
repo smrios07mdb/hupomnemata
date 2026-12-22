@@ -1,12 +1,11 @@
 // The task's header menu, shared by the docked panel and the task page (OpenSpec
-// change task-full-page): Copy link, Help, the parent and recurring task, time
-// tracking, Focus, the task page, Duplicate, Attach, Remove origin, the
+// change task-full-page): Copy link, Help, the parent and recurring task, Version
+// history and Time entries (task-panel-timeline D4), time tracking, Focus, the task page, Duplicate, Attach, Remove origin, the
 // assistant's Rewrite this, Find a slot and Break this down, and Delete. The page has no Expand: it already is the page.
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { openHabitForm } from '../habits/habitFormStore'
 import { keysOf } from '../../lib/shortcuts'
 import { openHelp } from '../../lib/helpRequest'
-import { duplicateTask } from '../../lib/templates'
 import { originRemovedUndoable } from '../../lib/undoActions'
 import { t } from '../../lib/i18n'
 import { Icon, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
@@ -15,25 +14,33 @@ import { navigate } from '../router'
 import { requestAttach } from './attachRequest'
 import { startFocusOn } from '../focus/startFocus'
 import { FocusMenuItem } from '../focus/focusRequest'
-import { TrackMenuItem } from './TimeTab'
+import { TrackMenuItem } from './TrackMenuItem'
+import { showTaskDialog } from './taskDialogs'
+import { useFeature } from '../../lib/features'
 import { openConnections, useConnected } from '../signals'
 import type { TaskDetailModel } from './useTaskDetail'
+import { duplicateTask } from '../../lib/duplicate'
 
-/** The phone page's stepping, which its bar no longer holds (phone-calm D2): the place in the list and the two steps. */
-export interface TaskMenuStep { position: string; hasPrev: boolean; hasNext: boolean; onStep: (step: 1 | -1) => void }
+/**
+ * The phone page's stepping (phone-calm D2): the place in the list and the two steps, and whether this
+ * device puts the arrows in the bar instead (phone-task-bar-arrows D1); then the menu keeps only the switch.
+ */
+export interface TaskMenuStep { position: string; hasPrev: boolean; hasNext: boolean; onStep: (step: 1 | -1) => void; arrows: boolean; onArrows: (on: boolean) => void }
 
 export function TaskActionsMenu({ m, page, readOnly, onOpen, step }: { m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep }) {
   const { task, parent, series } = m
   const connected = useConnected('task', task?.id)
   const habits = useHabitsEnabled()
+  const tracking = useFeature('time-tracking')
   if (!task) return null
   const done = !!task.completed_at
   return (
     <Menu kind="menu" label={t('Task actions')} trigger={<Icon name="ellipsis" size="md" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-2 py-1.5" width="sm:w-60">
-      {step && <>
+      {step && !step.arrows && <>
         <MenuItem label={t('Next task')} icon="arrow-down" description={step.position} disabled={!step.hasNext} onSelect={() => step.onStep(1)} data-task-next />
         <MenuItem label={t('Previous task')} icon="arrow-up" disabled={!step.hasPrev} onSelect={() => step.onStep(-1)} data-task-prev />
       </>}
+      {step && <MenuItem label={t('Arrows in the bar')} checked={step.arrows} description={step.arrows ? step.position : undefined} onSelect={() => step.onArrows(!step.arrows)} data-task-bar-arrows />}
       <MenuItem label={t('Copy link')} icon="link" onSelect={m.copyLink} />
       <MenuItem label={t('Help')} icon="circle-help" description={t('The guide to the task page')} onSelect={() => openHelp('task-panel')} />
       {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
@@ -41,6 +48,9 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step }: { m: TaskDe
       {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
       {parent && <MenuItem label={t('Open parent task')} icon="corner-down-right" onSelect={() => onOpen?.(parent.id)} />}
       {series && <MenuItem label={t('Open recurring task')} icon="repeat" onSelect={() => onOpen?.(series.id)} />}
+      {/* A frame later, once the menu gave focus back to its button: the dialog returns it there on close. */}
+      <MenuItem label={t('Version history')} icon="history" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'history'))} data-open-history />
+      {tracking && <MenuItem label={t('Time entries')} icon="timer" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'time'))} data-open-time />}
       {!readOnly && <TrackMenuItem task={task} />}
       {!readOnly && !done && !task.deleted_at && <MenuItem label={t('Focus on this task')} icon="clock" description={t('One task, a timer, a break when you need one')} onSelect={() => act(startFocusOn(task.id))} />}
       {/* Today's focus is personal (phone-touch-focus): viewers too. */}

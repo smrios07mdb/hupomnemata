@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { InlineEditor } from './task-list/InlineEditor'
 import { AddLine } from './task-list/TaskListRow'
-import { type CSSProperties, type ReactNode, useLayoutEffect } from 'react'
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { setDateTime } from '../lib/dates'
 import { applyFullTitles } from '../lib/fullTitles'
 import type { HabitStats } from '../lib/habits'
@@ -42,13 +42,45 @@ export const Plain: StoryObj = {
   ),
 }
 
-/** The row the keyboard or a click selected: a leading accent bar and a faint tint, no ring (inline-task-editing). */
+/** Moves keyboard focus to the open control of the list's selected row, as `j` does (the visual gate cannot press keys). */
+function KeyboardCursor({ children }: { children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    root.current?.querySelector<HTMLElement>('li.row-selected [data-row-open], li[aria-current] [data-row-open]')?.focus({ focusVisible: true } as FocusOptions)
+  }, [])
+  return <div ref={root}>{children}</div>
+}
+
+/**
+ * The row the keyboard or a click selected: a leading accent bar and a faint tint (inline-task-editing).
+ * The second list has the keyboard cursor on it: the focus ring is the row's own edge, around the bar
+ * and the fill, never a box around the title, and no row action shows (inbox-row-polish D1, D2).
+ */
 export const Selected: StoryObj = {
   render: () => (
+    <div className="space-y-4">
+      <List>
+        <TaskRow {...base} task={task({ id: 't1', title: 'Renew passport' })} />
+        <TaskRow {...base} selected task={task({ id: 't2', title: 'Call the bank about the card limit', estimate_minutes: 15 })} />
+        <TaskRow {...base} task={task({ id: 't3', title: 'Plan the autumn trip' })} />
+      </List>
+      <KeyboardCursor>
+        <List>
+          <TaskRow {...base} onMore={noop} task={task({ id: 't4', title: 'Renew passport' })} />
+          <TaskRow {...base} onMore={noop} selected task={task({ id: 't5', title: 'Call the bank about the card limit and ask why the second statement never arrived', estimate_minutes: 15 })} />
+        </List>
+      </KeyboardCursor>
+    </div>
+  ),
+}
+
+/** A web address in a title reads short in the row, the full title in the tooltip and the description (inbox-row-polish D3). */
+export const AddressTitle: StoryObj = {
+  render: () => (
     <List>
-      <TaskRow {...base} task={task({ id: 't1', title: 'Renew passport' })} />
-      <TaskRow {...base} selected task={task({ id: 't2', title: 'Call the bank about the card limit', estimate_minutes: 15 })} />
-      <TaskRow {...base} task={task({ id: 't3', title: 'Plan the autumn trip' })} />
+      <TaskRow {...base} task={task({ id: 't1', title: 'Read https://example.com/a/very/long/path/that/does/not/fit/segmentsegmentsegmentsegment?ref=x' })} />
+      <TaskRow {...base} task={task({ id: 't2', title: 'Check https://www.example.org' })} />
+      <TaskRow {...base} task={task({ id: 't3', title: 'Compare https://shop.example/products/standing-desk-oak-160 and https://www.example.net/desks/' })} />
     </List>
   ),
 }
@@ -324,7 +356,7 @@ export const TimeColumn12Hour: StoryObj = {
   },
 }
 
-/** The revealed actions (rows-v2 D7) on the selected row, as a hover shows them: Schedule, Priority and More over the trailing group. */
+/** The revealed actions (rows-v2 D7) on the selected row, as a hover or Tab into them shows them (not the cursor alone, inbox-row-polish D1): Schedule, Priority and More over the trailing group. */
 export const ActionsRevealed: StoryObj = {
   ...withSeed(() => seedCounts('t-counts')),
   render: () => <TodayRows forceActions />,
@@ -403,6 +435,16 @@ export const EveryMetadata: StoryObj = {
       <TaskRow {...base} showProject project={work} labels={[errand, call, homeLabel]} progress={{ done: 1, total: 3 }} tracked={35} blockedBy={1}
         habit={{ current: 6, best: 9, pending: true, overdue: false, kept: 6, keptOf: 7, strength: 80, atRisk: false, backOnTrack: false } as HabitStats} assignee="Jo"
         task={task({ id: 't-counts', title: 'Prepare the quarterly report', project_id: work.id, due: { date: TOMORROW }, recurrence: 'every week', deadline: '2026-10-30', start: '2026-10-01', estimate_minutes: 60, labels: [errand.id, call.id, homeLabel.id], description: 'Three charts.', assignee_id: 'u-jo', origin: { kind: 'issue', provider: 'github', id: 'o/r#7', url: 'https://github.com/o/r/issues/7' } })} />
+    </List>
+  ),
+}
+
+/** Tracked time over the estimate (tracked-over-estimate): only `22m` in the danger tone; at the estimate the usual tone. */
+export const TrackedOverEstimate: StoryObj = {
+  render: () => (
+    <List>
+      <TaskRow {...base} tracked={22} task={task({ id: 't-over', title: 'Draft the launch email', estimate_minutes: 5 })} />
+      <TaskRow {...base} tracked={22} task={task({ id: 't-equal', title: 'Review the pricing page', estimate_minutes: 22 })} />
     </List>
   ),
 }

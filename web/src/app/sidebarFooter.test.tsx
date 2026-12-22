@@ -33,13 +33,17 @@ beforeEach(async () => {
 })
 afterEach(() => { vi.unstubAllGlobals(); resetPanel() })
 
+// The bell shows once a notification has reached the device (bell-when-needed D1).
+const aNotice = () => db.notifications.put({ id: 'n1', kind: 'assigned', createdAt: 1, readAt: 1,
+  payload: { assigneeId: 'u1', actorId: 'bob', actorName: 'Bob', taskId: 't1', taskTitle: 'T', projectId: null, projectName: '', at: 1 } } as never)
 const account = (root: ParentNode = document) => root.querySelector<HTMLButtonElement>('[data-account-menu]')!
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')]
 
 describe('one footer row', () => {
   it('Footer names: the account menu button is the name; each icon has its name; the menu items carry their shortcuts', async () => {
+    await aNotice()
     const r = await render(<SidebarFooter route={{ view: 'inbox' }} user={user} collapsed={false} onShortcuts={() => {}} onAssistant={() => {}} onSignOut={() => {}} />)
-    await waitFor(() => !!r.container.querySelector('[data-footer-icons]'), 'the footer')
+    await waitFor(() => !!r.container.querySelector('[data-footer-icons] [data-notifications]'), 'the footer')
     const row = r.container.querySelector('[data-footer-icons]')!
     expect(r.container.querySelectorAll('[data-footer-icons]')).toHaveLength(1)
     expect(account(row).getAttribute('aria-label')).toBeNull()
@@ -89,13 +93,14 @@ describe('one footer row', () => {
     await r.unmount()
   })
 
-  it('the icon rail stacks the avatar, the bell and Search; the name is the tooltip', async () => {
-    const r = await render(<SidebarFooter route={{ view: 'inbox' }} user={user} collapsed onSearch={() => {}} />)
-    await waitFor(() => !!r.container.querySelector('[data-footer-icons] [data-palette-button]'), 'the rail footer')
+  it('the icon rail stacks the avatar and the bell, and Search is at the rail\'s top, not here (sidebar-room D3)', async () => {
+    await aNotice()
+    const r = await render(<SidebarFooter route={{ view: 'inbox' }} user={user} collapsed />)
+    await waitFor(() => !!r.container.querySelector('[data-footer-icons] [data-notifications]'), 'the rail footer')
     const row = r.container.querySelector('[data-footer-icons]')!
     expect(row.className).toContain('flex-col')
     expect(account(row).getAttribute('aria-label')).toBe('Account menu for Ada')
-    expect(row.querySelector('[data-palette-button]')).not.toBeNull()
+    expect(row.querySelector('[data-palette-button]')).toBeNull()
     expect(row.querySelector('[data-notifications]')).not.toBeNull()
     // Expanding is the sidebar's edge toggle (sidebar-edge-toggle D2), not a footer button.
     expect(row.querySelector('[data-sidebar-collapse]')).toBeNull()
@@ -187,6 +192,7 @@ describe('the running pill', () => {
 
   it('Rail: the time alone, the title in its tooltip, Open and Stop in a menu', async () => {
     await start()
+    await aNotice()
     const r = await render(<SidebarFooter route={{ view: 'inbox' }} user={user} collapsed />)
     await waitFor(() => !!r.container.querySelector('[data-tracking-open]'))
     const pill = r.container.querySelector<HTMLButtonElement>('[data-tracking-open]')!

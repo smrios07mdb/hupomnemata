@@ -138,6 +138,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'palette.add-open', keys: ['Shift+Enter'], description: 'In the command bar\'s Add mode: add the task and open it', section: 'everywhere', scope: 'global', local: true },
   { id: 'palette.fields', keys: ['↓', '↑'], description: 'In the command bar\'s Add mode: move over the fields; Tab edits the highlighted one', section: 'everywhere', scope: 'global', local: true },
   // Inside quick add's line (quick-add-notes D2); the command bar keeps Shift+Enter for add and open.
+  // #3138: the list's line and the command bar's Add mode alike; the bar keeps Shift+Enter too.
+  { id: 'quickadd.add-open', keys: ['Ctrl+Enter', '⌘+Enter'], description: 'In quick add: add the task and open it', section: 'everywhere', scope: 'global', local: true },
   { id: 'quickadd.notes', keys: ['Shift+Enter'], description: 'In quick add: write notes under the title; Enter adds the task with them', section: 'everywhere', scope: 'global', local: true },
   { id: 'global.assistant', keys: ['Shift+I'], description: 'Open the assistant (when the server owner has turned it on): ask about your tasks, review proposed changes; Enter sends, Esc closes', section: 'everywhere', scope: 'global' },
   { id: 'assistant.review', keys: ['Enter', 'Esc'], description: 'Apply the checked changes / discard the proposal; Space toggles an item', section: 'everywhere', scope: 'global', local: true, when: 'proposed changes', overrides: ['list.open', 'list.escape', 'calendar.escape', 'month.open', 'month.escape', 'plan.open', 'plan.escape', 'feed.open', 'dashboard.open', 'trash.confirm', 'trash.escape', 'dashboard.escape', 'share.escape', 'panel.escape', 'task.escape', 'routines.escape', 'list.archive-offer'] },
@@ -145,6 +147,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'list.dictate', keys: ['Shift+V'], description: 'Dictate into quick add (turn voice capture on in Settings first); Esc or a pause stops, Enter saves', section: 'everywhere', scope: 'list' },
   { id: 'list.dictate-stop', keys: ['Esc'], description: 'Stop dictating', section: 'everywhere', scope: 'list', hidden: true, typing: true, overrides: ['list.escape', 'panel.escape'] },
   { id: 'global.row-menu', keys: ['.', 'Shift+F10', 'Menu'], description: 'Open the menu of the focused row: a label, view, section heading or project', section: 'everywhere', scope: 'global', local: true },
+  { id: 'section.delete', keys: ['Delete', 'Backspace'], description: 'Delete the section; it asks first, and Undo restores it', section: 'everywhere', scope: 'global', local: true, when: 'focused section heading', overrides: ['list.delete'] },
   { id: 'labels.rename', keys: ['F2'], description: 'Rename the label in place; Alt+↑ / Alt+↓ move it, Alt+Shift+↑ / ↓ to the top / bottom', section: 'everywhere', scope: 'view', views: ['labels'], local: true, when: 'focused label' },
   { id: 'list.escape', keys: ['Esc'], description: 'Close the panel or the picker, else clear the selection', section: 'everywhere', scope: 'list', typing: true },
   { id: 'global.help', keys: ['?'], description: 'Toggle this cheat sheet', section: 'everywhere', scope: 'global' },
@@ -184,12 +187,14 @@ export const SHORTCUTS: Shortcut[] = [
   // Close the day (close-the-day D6): `g d` is the Day calendar and `Shift+D` alone duplicates in a list; a `g` sequence meets neither.
   { id: 'go.close', keys: ['g Shift+D'], label: 'Close the day', description: 'Close the day: how it went, carry over what is left, a line for tomorrow', section: 'go', scope: 'global' },
   // Habits (habits-home D9): `g h` is Updates, so the screen takes the shifted H; it does nothing while Habits is off.
-  { id: 'go.habits', keys: ['g Shift+H'], label: 'Habits', description: 'Go to Habits: your habits, their last seven days and a check button (while Habits is on)', section: 'go', scope: 'global' },
+  { id: 'go.habits', keys: ['g Shift+H'], label: 'Habits', description: 'Go to Habits: your habits, their last seven days and a check button, and the sidebar shows your habits (while Habits is on)', section: 'go', scope: 'global' },
   { id: 'go.focus', keys: ['g Shift+F'], label: 'Focus', description: 'Go to Focus: one task, a timer, a break when you need one', section: 'go', scope: 'global' },
   // Daily notes (daily-notes D5): `j` for journal; it does nothing while Daily notes is off.
   { id: 'go.dailyNote', keys: ['g j'], label: 'Today\'s note', description: 'Open today\'s note (while Daily notes is on)', section: 'go', scope: 'global' },
   // Notes (notes-overview D7): `g n` is Anytime, so the page takes `g e`.
   { id: 'go.notes', keys: ['g e'], label: 'Notes', description: 'Go to Notes: every note with search, and the sidebar shows your notes', section: 'go', scope: 'global' },
+  // Resurface (notes-resurface D5): `b` for "bring back".
+  { id: 'go.resurface', keys: ['g b'], label: 'Resurface', description: 'Go to Resurface: a few older notes, one at a time', section: 'go', scope: 'global' },
   { id: 'go.find', keys: ['g /'], label: 'Find in sidebar', description: 'Find a project, label or filter in the sidebar (opens the sidebar when it is collapsed or a drawer)', section: 'go', scope: 'global' },
 
   // ---- tasks in a list
@@ -391,13 +396,17 @@ export const SHORTCUTS: Shortcut[] = [
   // daily-notes D5: in an open daily note, outside text fields; registered only while one is open.
   { id: 'notes.day-prev', keys: ['['], description: 'In a daily note: the previous day', section: 'notes', scope: 'view', views: ['notes'], overrides: ['global.sidebar'] },
   { id: 'notes.day-next', keys: [']'], description: 'In a daily note: the next day', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'notes.record', keys: ['r'], description: 'On the Notes page: record a voice note', section: 'notes', scope: 'view', views: ['notes'], when: 'a browser that can record' },
   { id: 'notes.from-template', keys: ['Shift+Q'], description: 'On the Notes page: start a new note from a template', section: 'notes', scope: 'view', views: ['notes'], overrides: ['list.quick-add-bar'] },
+  { id: 'notes.shelve', keys: ['e'], description: 'On the Notes page: shelve or unshelve the focused note, or the ticked notes', section: 'notes', scope: 'view', views: ['notes'], local: true, when: 'focused note you may edit' },
+  { id: 'notes.make-task', keys: ['t'], description: 'On the Notes page: make a task from the focused note, which stays', section: 'notes', scope: 'view', views: ['notes'], local: true, when: 'focused note you may edit' },
   { id: 'notes.pin', keys: ['p'], description: 'On the Notes page: pin or unpin the focused note, or the ticked notes', section: 'notes', scope: 'view', views: ['notes'], local: true, when: 'focused note' },
   // notes-bulk-actions D2, D3: the task lists' ticking keys on standalone notes, handled by the list itself; `m` moves the ticked notes.
   { id: 'notes.tick', keys: ['x', 'Space'], description: 'On the Notes page: tick the focused note for an action on several (Shift+↑ / ↓ extend, Ctrl+A ticks all, . the Actions, Delete the Trash, Esc clears)', section: 'notes', scope: 'view', views: ['notes'], local: true, when: 'focused standalone note' },
   { id: 'notes.move', keys: ['m'], description: 'On the Notes page: move the ticked notes to a project', section: 'notes', scope: 'view', views: ['notes'], local: true, when: 'notes ticked' },
   // notes-graph-page D1: the List | Graph switch (the project's layout key). The graph's own keys are local to it, as the Connections dialog's are, and listed in its help.
-  { id: 'notes.view-mode', keys: ['v'], description: 'On the Notes page: switch between the list and the graph', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'notes.stream-save', keys: ['Ctrl+Enter', '⌘+Enter'], description: 'Save the note you are writing', section: 'notes', scope: 'editor', local: true, typing: true, when: 'in a note field' },
+  { id: 'notes.view-mode', keys: ['v'], description: 'On the Notes page: switch between the list, the stream and the graph', section: 'notes', scope: 'view', views: ['notes'] },
   // ---- Habits (habits-home D9): handled by the focused habit row itself.
   { id: 'habits.check', keys: ['Space'], description: 'On the Habits screen: check in the focused habit', section: 'habits', scope: 'view', views: ['habits'], local: true, when: 'focused habit' },
   { id: 'habits.tiny', keys: ['Shift+Space'], description: 'On the Habits screen: log the tiny version of the focused habit', section: 'habits', scope: 'view', views: ['habits'], local: true, when: 'focused habit' },
@@ -413,6 +422,12 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'routines.words', keys: ['←', '→'], description: 'In the routine editor: move between the words of a step; Esc closes a picker, then goes back to Routines', section: 'routines', scope: 'view', views: ['rules'], local: true },
 
   // ---- Process the Inbox (inbox-triage): one Inbox task at a time, a key per decision; every decision but Labels moves on to the next task.
+  // Resurface (notes-resurface D5).
+  { id: 'resurface.keep', keys: ['→'], description: 'In Resurface: keep the note, it comes back later', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'resurface.task', keys: ['t'], description: 'In Resurface: make a task from the note, which stays', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'resurface.shelve', keys: ['e'], description: 'In Resurface: shelve the note', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'resurface.open', keys: ['Enter'], description: 'In Resurface: open the note to edit it', section: 'notes', scope: 'view', views: ['notes'] },
+  { id: 'resurface.escape', keys: ['Esc'], description: 'In Resurface: back to Notes', section: 'notes', scope: 'view', views: ['notes'] },
   { id: 'triage.today', keys: ['t'], description: 'Due today, then the next task', section: 'triage', scope: 'view', views: ['triage'] },
   { id: 'triage.schedule', keys: ['s'], description: 'Schedule: pick a choice or a day, or type a date (fri, 3/11) and press Enter, then the next task', section: 'triage', scope: 'view', views: ['triage'] },
   { id: 'triage.relative', keys: ['1', '2', '3', '4', '5', '6'], description: 'In the scheduling sheet of a task with a deadline: on the deadline, 1 day, 3 days, 1 week, 2 weeks or 1 month before', section: 'triage', scope: 'view', views: ['triage'], dialog: true, overrides: ['vim.priority'] },
@@ -466,6 +481,9 @@ export const SHORTCUTS: Shortcut[] = [
 
   // ---- settings
   { id: 'settings.search', keys: ['/'], description: 'Settings: focus the search field, which finds sections and single settings by name', section: 'settings', scope: 'view', views: ['settings'] },
+  { id: 'settings.search-nav', keys: ['↑', '↓'], description: 'Settings search: move through matching settings', section: 'settings', scope: 'view', views: ['settings'], local: true, when: 'in settings search' },
+  { id: 'settings.search-open', keys: ['Enter'], description: 'Settings search: open the highlighted setting', section: 'settings', scope: 'view', views: ['settings'], local: true, when: 'in settings search' },
+  { id: 'settings.search-clear', keys: ['Escape'], description: 'Settings search: clear the query, then return focus to the navigation pane', section: 'settings', scope: 'view', views: ['settings'], local: true, when: 'in settings search' },
   { id: 'settings.invite-copy', keys: ['Enter'], description: 'Settings → People → Users and invitations: copy the invite link created in this session', section: 'settings', scope: 'view', views: ['settings'], local: true, when: 'focused invitation' },
   { id: 'settings.invite-revoke', keys: ['Delete'], description: 'Settings → People → Users and invitations: revoke the focused pending invitation', section: 'settings', scope: 'view', views: ['settings'], local: true, when: 'focused invitation' },
   // The profile picture dialog's cropper (settings-refresh D11): handled by the cropper itself, only inside its dialog.
@@ -481,10 +499,10 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'themes.save', keys: ['Ctrl+S', '⌘+S'], description: 'Theme editor: save the theme', section: 'settings', scope: 'view', views: ['theme-editor'], typing: true },
 
   // ---- comments and notes
-  { id: 'panel.comment', keys: ['Shift+C'], description: 'Comment on the open task: switch to the Comments tab and focus the composer (markdown; @ completes members, ↑ / ↓ and Enter pick)', section: 'comments', scope: 'panel' },
+  { id: 'panel.comment', keys: ['Shift+C'], description: 'Comment on the open task: close Version history or Time entries, go to the end of the timeline and focus the composer (markdown; @ completes members, ↑ / ↓ and Enter pick)', section: 'comments', scope: 'panel', dialog: true },
   { id: 'editor.send', keys: ['Ctrl+Enter', '⌘+Enter'], description: 'Post the comment, reply or edit; Esc cancels or leaves the field', section: 'comments', scope: 'editor', local: true, typing: true, when: 'in a comment' },
-  { id: 'panel.thread', keys: ['Tab', 'Enter'], description: 'In the Comments tab: reach Reply, Edit and Delete; in the Activity tab: expand a group or load older activity', section: 'comments', scope: 'panel', local: true, when: 'in the thread' },
-  { id: 'panel.tabs', keys: ['←', '→'], description: 'Switch between Comments, Activity and History in the task panel', section: 'comments', scope: 'panel', local: true, when: 'on the task tabs' },
+  { id: 'panel.thread', keys: ['Tab', 'Enter'], description: 'In the task’s timeline: reach Reply, Edit and Delete, expand a group of changes or show older entries', section: 'comments', scope: 'panel', local: true, when: 'in the timeline' },
+  { id: 'panel.tabs', keys: ['←', '→'], description: 'Show All or Comments in the task’s timeline', section: 'comments', scope: 'panel', local: true, when: 'on the timeline filter' },
   { id: 'project.activity', keys: ['Shift+H'], description: 'Show or hide the project activity; Tab reaches the person and kind filters', section: 'comments', scope: 'view', views: ['project'] },
   { id: 'editor.inline', keys: ['Ctrl+B', 'Ctrl+I', 'Ctrl+Shift+X', 'Ctrl+E', 'Ctrl+K'], description: 'In the notes and comments: bold, italic, strikethrough, inline code, link (⌘ on a Mac)', section: 'comments', scope: 'editor', local: true, typing: true },
   { id: 'editor.heading', keys: ['Ctrl+Alt+1', 'Ctrl+Alt+2', 'Ctrl+Alt+3', 'Ctrl+Alt+0'], description: 'In the notes and comments: heading 1–3 / normal text', section: 'comments', scope: 'editor', local: true, typing: true },
@@ -492,6 +510,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'editor.subtask', keys: ['Ctrl+Shift+Enter', '⌘+Shift+Enter'], description: 'In a task\'s notes: make the check-list lines a subtask each; in a project or standalone note: a task each, read like quick add (Ctrl+Z takes them back)', section: 'comments', scope: 'editor', local: true, typing: true, when: 'on a check-list line or a selection of them' },
   { id: 'editor.outline', keys: ['Ctrl+Shift+O', '⌘+Shift+O'], description: 'In the notes: go to the outline of the headings; ↑ / ↓ move, Home / End jump, Enter goes to the heading, Esc returns to the note', section: 'comments', scope: 'editor', local: true, typing: true, when: 'in a note with three or more headings' },
   { id: 'editor.source', keys: ['Ctrl+Shift+M', '⌘+Shift+M'], description: 'In the notes: show the note\'s Markdown source as plain text, or back to rich text', section: 'comments', scope: 'editor', local: true, typing: true },
+  { id: 'editor.plainPaste', keys: ['Ctrl+Shift+V', '⌘+Shift+V'], description: 'In the notes and comments: paste as plain text, without reading it as Markdown', section: 'comments', scope: 'editor', local: true, typing: true },
   { id: 'editor.slash', keys: ['/'], description: 'In the notes and comments: the command menu (headings, lists, table, quote, code, link, image, date, mention); ↑ / ↓ move, Enter applies, Esc closes', section: 'comments', scope: 'editor', local: true, typing: true, when: 'at the start of a line or after a space' },
   { id: 'editor.table', keys: ['Tab', 'Shift+Tab'], description: 'In a table: next / previous cell; Tab in the last cell adds a row', section: 'comments', scope: 'editor', local: true, typing: true, when: 'in a table' },
   { id: 'note.markdown', keys: ['- · 1. · # · [ ] · > · ``` · **x** (typed in the notes)'], description: 'Markdown typing becomes formatting (``` and Enter starts a code block); Shift+Enter is a line break, Esc leaves the notes', section: 'comments', scope: 'editor', note: true },
@@ -507,7 +526,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'vim.open-below', keys: ['o'], description: 'Quick add; in project lists and the Inbox the new task lands after the selection', section: 'vim', scope: 'vim', overrides: ['dashboard.open-view'] },
   { id: 'vim.insert', keys: ['i'], description: 'Open the selected task and edit its title (Insert mode)', section: 'vim', scope: 'vim' },
   { id: 'vim.priority', keys: ['1', '2', '3', '4'], description: 'Priority, applied after 1 s or at the next key (a digit followed by a motion is a count)', section: 'vim', scope: 'vim', overrides: ['list.priority', 'panel.priority'] },
-  { id: 'vim.leave-field', keys: ['Esc'], description: 'In a field: leave it and return to Normal mode; the text is kept, the panel stays open. In Normal mode Esc closes the panel and clears the selection as usual', section: 'vim', scope: 'vim', typing: true, overrides: ['list.escape', 'list.dictate-stop', 'calendar.escape', 'month.escape', 'plan.escape', 'quarter.escape', 'panel.escape', 'trash.escape', 'dashboard.escape', 'share.escape', 'triage.escape', 'focus.escape', 'task.escape', 'routines.escape', 'display.exit', 'close.leave'] },
+  { id: 'vim.leave-field', keys: ['Esc'], description: 'In a field: leave it and return to Normal mode; the text is kept, the panel stays open. In Normal mode Esc closes the panel and clears the selection as usual', section: 'vim', scope: 'vim', typing: true, overrides: ['list.escape', 'list.dictate-stop', 'calendar.escape', 'month.escape', 'plan.escape', 'quarter.escape', 'panel.escape', 'trash.escape', 'dashboard.escape', 'share.escape', 'triage.escape', 'resurface.escape', 'focus.escape', 'task.escape', 'routines.escape', 'display.exit', 'close.leave'] },
   { id: 'vim.command', keys: [':'], description: 'Open the command line (Tab completes, Enter runs, Esc cancels)', section: 'vim', scope: 'vim' },
 ]
 
@@ -552,7 +571,7 @@ const SPOTLIGHT_GROUPS: Record<string, SpotlightGroup> = {
   'go.completed': 'views', 'go.labels': 'views', 'go.projects': 'views', 'go.filter': 'views', 'go.views': 'views', 'go.trash': 'views', 'go.feed': 'views',
   'go.day': 'calendar', 'go.week': 'calendar', 'go.month': 'calendar', 'go.quarter': 'calendar', 'go.plan': 'calendar',
   'go.triage': 'method', 'go.review': 'method', 'go.waiting': 'method',
-  'go.close': 'method', 'go.focus': 'method', 'go.stats': 'method', 'go.notes': 'views', 'go.habits': 'method', 'go.dailyNote': 'views',
+  'go.close': 'method', 'go.focus': 'method', 'go.stats': 'method', 'go.notes': 'views', 'go.habits': 'method', 'go.dailyNote': 'views', 'go.resurface': 'views',
 }
 export function spotlightGroup(id: string): SpotlightGroup {
   if (id.startsWith('arrange.group-')) return 'group'

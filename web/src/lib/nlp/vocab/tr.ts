@@ -36,6 +36,7 @@ export const tr: Vocabulary = {
   before: [],
   deadlineWords: ['son teslim', 'son tarih'],
   byWords: [],
+  startOnWords: ['başlangıç tarihi'],
   somedayWords: ['bir gün', 'birgün'],
   sectorPhrases: {
     'this-week': ['bu hafta', 'bu hafta bir ara'],
@@ -76,7 +77,7 @@ export const tr: Vocabulary = {
   pm: [],
   halfWords: [],
   guardedAbbreviations: [],
-  every: ['her'],
+  every: ['her', 'her ayın', 'her ayin'],
   everyOne: {
     'günlük': 'day',
     'haftalık': 'week',
@@ -107,4 +108,5 @@ export const tr: Vocabulary = {
   remindWords: ['hatırlat', 'hatirlat', 'bana hatırlat', 'bana hatirlat'],
   beforeWords: ['önce'],
   afterWords: ['sonra'],
+  dueTimeWords: ['bitiş zamanında', 'bitiş anında', 'bitis zamaninda', 'bitis aninda'],
 }

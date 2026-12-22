@@ -57,7 +57,7 @@ func (s *Server) registerAccountRoutes(mux *routes) {
 	s.registerFormRoutes(mux)
 	s.registerNotePageRoutes(mux)
 
-	mux.handle("GET /api/v1/me", signedIn, s.handleMe)
+	mux.handle("GET /api/v1/me", signedIn.Workspaces(), s.handleMe)
 	mux.handle("GET /api/v1/tokens", signedIn.FullTokens(), s.handleListTokens)
 	mux.handle("POST /api/v1/tokens", signedIn.Sensitive().DemoDenied(), s.handleCreateToken)
 	mux.handle("DELETE /api/v1/tokens/{id}", signedIn.DemoDenied(), s.handleDeleteToken)
@@ -141,6 +141,7 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	s.registerCalendarFeedRoutes(mux)
 	// Issue import (OpenSpec `issue-connections`); before MCP, whose resource reads it.
 	s.registerIssueRoutes(mux)
+	s.registerA2ARoutes(mux)
 	// Calendar sync (OpenSpec change calendar-two-way), after calendar feeds, whose event store it shares.
 	s.registerCalendarSyncRoutes(mux)
 	s.speech.Register(mux)
@@ -169,6 +170,7 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	s.registerEncryptionRoutes(mux)
 	// Read-only MCP endpoint and its owner toggle (OpenSpec `mcp-server`).
 	s.registerMCPRoutes(mux)
+	s.registerAgentAccountRoutes(mux)
 	// Device relay for encrypted accounts' MCP calls (OpenSpec `mcp-device-relay`).
 	s.registerRelayRoutes(mux)
 	s.registerAppSignInRoutes(mux)
@@ -176,6 +178,8 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	// In-app assistant (OpenSpec `in-app-assistant`): settings, consent, usage
 	// and the turn route over the same tool registry.
 	s.registerAssistantRoutes(mux)
+	// Who is in a note (OpenSpec `notes-presence`).
+	s.registerPresenceRoutes(mux)
 	// Email to task (OpenSpec `email-to-task`).
 	s.registerEmailRoutes(mux)
 	// Demo sandboxes (OpenSpec `demo-sandboxes`): registered on a demo instance only.
@@ -198,6 +202,8 @@ func (s *Server) registerDataRoutes(mux *routes) {
 	mux.handle("GET /api/v1/import/jobs/{id}", signedIn, s.handleImportJob)
 	mux.handle("GET /api/v1/import/jobs/{id}/items", signedIn, s.handleImportItems)
 	mux.handle("POST /api/v1/import/jobs/{id}/undo", signedIn.DemoDenied(), s.handleImportUndo)
+	// A saved view's tasks, evaluated on the server (rest-view-tasks).
+	mux.handle("GET /api/v1/views/{id}/tasks", signedIn, s.handleViewTasks)
 	mux.handle("GET /api/v1/{collection}", signedIn.Workspaces(), s.handleList)
 	mux.handle("POST /api/v1/{collection}", signedIn.Workspaces(), s.handleCreate)
 	mux.handle("GET /api/v1/{collection}/{id}", signedIn.Workspaces(), s.handleGet)
@@ -242,5 +248,8 @@ func (s *Server) registerWebAppRoutes(mux *routes, web http.Handler) {
 		// A routine email's stop page (routines-shared-email D5): the same small
 		// document, never the app; its data comes from the stop link API.
 		mux.handle("GET /routine-emails/", public("a routine email's stop page; its data comes from the stop link API"), taskPage)
+		// A request form's page (desk-forms D4): the same small document; with
+		// ?embed=1 only the form's allowed origins may frame it.
+		mux.handle("GET /f/", public("a request form's page; its data comes from the request form API").DemoDenied(), s.formPage(web))
 	}
 }

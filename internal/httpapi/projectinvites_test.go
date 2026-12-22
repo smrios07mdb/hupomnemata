@@ -606,6 +606,14 @@ func TestRedactPath(t *testing.T) {
 		"/api/v1/public/party-otl_secret/tick":   "/api/v1/public/[redacted]/tick",
 		"/api/v1/public/party-otl_secret":        "/api/v1/public/[redacted]",
 		"/public/party-groceries-otl_secret":     "/public/[redacted]",
+		// Request forms (desk-forms): the link's and a confirmation's secrets.
+		"/api/v1/forms/otf_secret/submit": "/api/v1/forms/[redacted]/submit",
+		"/api/v1/forms/confirm":           "/api/v1/forms/confirm", // the secret is in the body
+		"/f/confirm":                      "/f/[redacted]",         // the secret is in the fragment
+		"/f/otf_secret":                   "/f/[redacted]",
+		// Task feeds (calendar-feeds): the secret is the only credential.
+		"/feeds/otfeed_secret/tasks.ics": "/feeds/[redacted]/tasks.ics",
+		"/x/otfeed_secret":               "/x/[redacted]",
 	} {
 		if got := redactPath(in); got != want {
 			t.Errorf("redactPath(%q) = %q, want %q", in, got, want)

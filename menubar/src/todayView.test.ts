@@ -4,7 +4,7 @@ import type { OtProject, OtTask } from './ot/today'
 import { applyOptimistic, buildTodayView } from './todayView'
 
 const TODAY = '2026-12-09'
-const ctx = { today: TODAY, zone: 'America/New_York', me: 'u' }
+const ctx = { today: TODAY, zone: 'America/New_York', clock: `${TODAY}T12:00`, me: 'u' }
 const projects: OtProject[] = [
   { id: 'work', name: 'Work', color: '#3b82f6', archived: false } as OtProject,
   { id: 'old', name: 'Old', color: '#999', archived: true } as OtProject,
