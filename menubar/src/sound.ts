@@ -2,7 +2,7 @@
  * Sound presets (chunk 95, D10) and the shape of the shell's Spotify state.
  * Pure table. The three playlists are Spotify-owned editorial playlists
  * (ids start `37i9dQZF1`), each confirmed to exist on open.spotify.com on
- * 2026-11-10. Chunk 97's settings let Sergio put his own playlist behind
+ * 2026-11-10. Chunk 97's settings let the user put their own playlist behind
  * any of the three (`soundPrefs.playlists`); `presetsFor` / `presetFor`
  * resolve what actually plays, and this table stays the built-in fallback.
  */
