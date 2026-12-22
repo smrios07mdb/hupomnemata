@@ -53,6 +53,8 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
+      # The monthly upstream check (hupo-upstream.yml). No other job runs its tests.
+      - run: node --test scripts/hupo-upstream-gap.test.mjs
 
   go:
     name: Go tests
