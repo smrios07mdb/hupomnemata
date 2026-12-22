@@ -15,10 +15,10 @@ const HEADINGS: OutlineEntry[] = [
 function Body() {
   return (
     <div className="notes-editor space-y-2">
-      <h1>Flights</h1><p>Tuesday at 9:40 from Terminal 2.</p>
-      <h2>Outbound</h2><p>Window seats, one bag each.</p>
-      <h2>Return</h2><p>Sunday evening.</p>
-      <h1>Hotels</h1><p>Two nights near the river.</p>
+      <h2>Flights</h2><p>Tuesday at 9:40 from Terminal 2.</p>
+      <h3>Outbound</h3><p>Window seats, one bag each.</p>
+      <h3>Return</h3><p>Sunday evening.</p>
+      <h2>Hotels</h2><p>Two nights near the river.</p>
     </div>
   )
 }
