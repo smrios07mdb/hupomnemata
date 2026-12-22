@@ -2237,7 +2237,7 @@
   "Highlight, then dismiss the last chip": "Son öğeyi vurgula, ardından kapat",
   "Highlighted text": "Vurgulanan metin",
   "History": "Geçmiş",
-  "History could not be loaded. Open it again to retry.": "Geçmiş yüklenemedi. Yeniden denemek için tekrar açın.",
+  "History could not be loaded.": "Geçmiş yüklenemedi.",
   "History needs a connection to the server": "Geçmiş için sunucu bağlantısı gerekir",
   "History needs a connection to the server.": "Geçmiş için sunucu bağlantısı gerekir.",
   "Home": "Ana Sayfa",

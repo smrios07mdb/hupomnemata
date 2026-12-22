@@ -2096,7 +2096,7 @@
   "Highlight, then dismiss the last chip": "高亮并移除最后一个标记",
   "Highlighted text": "高亮文本",
   "History": "历史记录",
-  "History could not be loaded. Open it again to retry.": "无法加载历史记录。重新打开即可重试。",
+  "History could not be loaded.": "无法加载历史记录。",
   "History needs a connection to the server": "查看历史记录需要连接服务器",
   "History needs a connection to the server.": "查看历史记录需要连接服务器。",
   "Home": "家庭",

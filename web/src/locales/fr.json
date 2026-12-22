@@ -2125,7 +2125,7 @@
   "Highlight, then dismiss the last chip": "Mettre en évidence, puis retirer la dernière puce",
   "Highlighted text": "Texte surligné",
   "History": "Historique",
-  "History could not be loaded. Open it again to retry.": "L’historique n’a pas pu être chargé. Rouvre-le pour réessayer.",
+  "History could not be loaded.": "L’historique n’a pas pu être chargé.",
   "History needs a connection to the server": "L’historique nécessite une connexion au serveur",
   "History needs a connection to the server.": "L’historique nécessite une connexion au serveur.",
   "Home": "Maison",

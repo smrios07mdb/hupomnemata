@@ -2,7 +2,9 @@
 // Hupomnemata's reading floor (OpenSpec hupo-floor).
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { DOMParser, DOMSerializer } from 'prosemirror-model'
 import { describe, expect, it } from 'vitest'
+import { schema } from '../lib/richtextEditor'
 import { PhoneTaskView } from '../phone/screens/PhoneTaskView'
 import { render } from '../ui/test-utils'
 
@@ -24,5 +26,23 @@ describe('the floor', () => {
         schedule={[]} details={[]} backLabel="Today" notes={null} openFact={null} onBack={noop} onToggle={noop} onFact={noop} />,
     )
     expect([...container.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Renew passport'])
+  })
+
+  it('keeps that one heading when the notes hold a Heading 1', async () => {
+    const h1 = schema.nodes.heading.create({ level: 1 }, schema.text('Plan'))
+    const notes = document.createElement('div')
+    notes.append(DOMSerializer.fromSchema(schema).serializeNode(h1))
+    const { container } = await render(
+      <PhoneTaskView heading="Renew passport" title={<textarea aria-label="Title" />} done={false} priority={4} backLabel="Today"
+        schedule={[]} details={[]} notes={<div ref={(el) => { el?.append(notes) }} />} openFact={null} onBack={noop} onToggle={noop} onFact={noop} />,
+    )
+    expect(container.textContent).toContain('Plan')
+    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    // The editor reads its own drawing back as level 1, and a pasted h1 too.
+    const level = (el: HTMLElement) => DOMParser.fromSchema(schema).parse(el).firstChild!.attrs.level
+    expect(level(notes)).toBe(1)
+    const pasted = document.createElement('div')
+    pasted.innerHTML = '<h1>Plan</h1>'
+    expect(level(pasted)).toBe(1)
   })
 })

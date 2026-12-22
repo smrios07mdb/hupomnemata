@@ -981,10 +981,10 @@ select.ui-input:not([multiple]):dir(rtl) { background-position: 0.625rem 50%, 0.
   @apply -mx-2 min-h-8 w-[calc(100%+1rem)] resize-y rounded-control border border-transparent bg-transparent px-2 py-1 text-body text-default
     placeholder:text-faint focus:min-h-28 focus:border-input focus:bg-surface focus:outline-none focus:ring-2 focus:ring-focus/30 dark:focus:bg-raised;
 }
-.notes-editor h1 { @apply text-h2 font-semibold; }
-.notes-editor h2 { @apply text-h3 font-semibold; }
-.notes-editor h3, .notes-editor h4, .notes-editor h5, .notes-editor h6 { @apply font-semibold; }
-.notes-editor :is(p, li, h1, h2, h3, blockquote, td, th) { unicode-bidi: plaintext; }
+.notes-editor h2 { @apply text-h2 font-semibold; }
+.notes-editor h3 { @apply text-h3 font-semibold; }
+.notes-editor h4, .notes-editor h5, .notes-editor h6 { @apply font-semibold; }
+.notes-editor :is(p, li, h2, h3, h4, blockquote, td, th) { unicode-bidi: plaintext; }
 .notes-editor ul { @apply list-disc space-y-1 ps-5; }
 .notes-editor ol { @apply list-decimal space-y-1 ps-5; }
 .notes-editor li > * + * { @apply mt-1; }

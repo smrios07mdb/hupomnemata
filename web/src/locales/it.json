@@ -2123,7 +2123,7 @@
   "Highlight, then dismiss the last chip": "Evidenzia, poi rimuovi l’ultimo chip",
   "Highlighted text": "Testo evidenziato",
   "History": "Cronologia",
-  "History could not be loaded. Open it again to retry.": "Impossibile caricare la cronologia. Riaprila per riprovare.",
+  "History could not be loaded.": "Impossibile caricare la cronologia.",
   "History needs a connection to the server": "La cronologia richiede una connessione al server",
   "History needs a connection to the server.": "La cronologia richiede una connessione al server.",
   "Home": "Casa",

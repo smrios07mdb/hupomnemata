@@ -2233,7 +2233,7 @@
   "Highlight, then dismiss the last chip": "Выделить, затем убрать последний элемент",
   "Highlighted text": "Выделенный текст",
   "History": "История",
-  "History could not be loaded. Open it again to retry.": "Не удалось загрузить историю. Откройте её снова, чтобы повторить.",
+  "History could not be loaded.": "Не удалось загрузить историю.",
   "History needs a connection to the server": "Для истории нужно подключение к серверу",
   "History needs a connection to the server.": "Для истории нужно подключение к серверу.",
   "Home": "Главная",

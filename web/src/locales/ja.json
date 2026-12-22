@@ -2096,7 +2096,7 @@
   "Highlight, then dismiss the last chip": "最後のチップを強調表示してから閉じる",
   "Highlighted text": "強調表示されたテキスト",
   "History": "履歴",
-  "History could not be loaded. Open it again to retry.": "履歴を読み込めませんでした。もう一度開いて再試行してください。",
+  "History could not be loaded.": "履歴を読み込めませんでした。",
   "History needs a connection to the server": "履歴にはサーバーへの接続が必要です",
   "History needs a connection to the server.": "履歴にはサーバーへの接続が必要です。",
   "Home": "自宅",

@@ -2271,7 +2271,7 @@
   "Highlight, then dismiss the last chip": "تمييز آخر رقاقة ثم إزالتها",
   "Highlighted text": "نص مميّز",
   "History": "السجل",
-  "History could not be loaded. Open it again to retry.": "تعذّر تحميل السجل. افتحه مجددًا لإعادة المحاولة.",
+  "History could not be loaded.": "تعذّر تحميل السجل.",
   "History needs a connection to the server": "يحتاج السجل إلى اتصال بالخادم",
   "History needs a connection to the server.": "يحتاج السجل إلى اتصال بالخادم.",
   "Home": "المنزل",

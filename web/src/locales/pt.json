@@ -2123,7 +2123,7 @@
   "Highlight, then dismiss the last chip": "Destacar e depois remover o último chip",
   "Highlighted text": "Texto realçado",
   "History": "Histórico",
-  "History could not be loaded. Open it again to retry.": "Não foi possível carregar o histórico. Abra-o novamente para tentar de novo.",
+  "History could not be loaded.": "Não foi possível carregar o histórico.",
   "History needs a connection to the server": "O histórico precisa de conexão com o servidor",
   "History needs a connection to the server.": "O histórico precisa de conexão com o servidor.",
   "Home": "Casa",

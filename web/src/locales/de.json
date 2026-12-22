@@ -2123,7 +2123,7 @@
   "Highlight, then dismiss the last chip": "Letzten Chip hervorheben, dann entfernen",
   "Highlighted text": "Hervorgehobener Text",
   "History": "Verlauf",
-  "History could not be loaded. Open it again to retry.": "Der Verlauf konnte nicht geladen werden. Öffne ihn noch einmal, um es erneut zu versuchen.",
+  "History could not be loaded.": "Der Verlauf konnte nicht geladen werden.",
   "History needs a connection to the server": "Der Verlauf braucht eine Verbindung zum Server",
   "History needs a connection to the server.": "Der Verlauf braucht eine Verbindung zum Server.",
   "Home": "Zuhause",

@@ -2123,7 +2123,7 @@
   "Highlight, then dismiss the last chip": "Resaltar y después quitar la última etiqueta de entrada",
   "Highlighted text": "Texto resaltado",
   "History": "Historial",
-  "History could not be loaded. Open it again to retry.": "No se pudo cargar el historial. Ábrelo de nuevo para reintentarlo.",
+  "History could not be loaded.": "No se pudo cargar el historial.",
   "History needs a connection to the server": "El historial necesita conexión con el servidor",
   "History needs a connection to the server.": "El historial necesita conexión con el servidor.",
   "Home": "Hogar",

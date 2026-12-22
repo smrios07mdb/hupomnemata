@@ -24,6 +24,10 @@ The phone task page SHALL have exactly one level-one heading, which names the ta
 - **WHEN** a screen reader user opens a task on a phone
 - **THEN** the page's one level-one heading reads the task's title
 
+#### Scenario: A Heading 1 in the notes
+- **WHEN** a task's notes hold a Heading 1
+- **THEN** the notes draw it one level down, and the page still has one level-one heading
+
 ### Requirement: A reminder does not compete with the screen's action
 The buttons of an in-app reminder SHALL NOT use the filled primary style.
 

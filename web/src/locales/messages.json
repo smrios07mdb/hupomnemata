@@ -8140,7 +8140,7 @@
     "web/src/app/routines/RoutinesView.tsx",
     "web/src/app/task-detail/ConversationTabs.tsx"
   ],
-  "History could not be loaded. Open it again to retry.": [
+  "History could not be loaded.": [
     "web/src/app/HistoryPanel.tsx",
     "web/src/app/task-detail/HistoryTab.tsx"
   ],
@@ -20972,8 +20972,10 @@
   ],
   "Try again": [
     "web/src/app/EmailScreens.tsx",
+    "web/src/app/HistoryPanel.tsx",
     "web/src/app/TwoFactorPanel.tsx",
-    "web/src/app/task-detail/AttachmentsRow.tsx"
+    "web/src/app/task-detail/AttachmentsRow.tsx",
+    "web/src/app/task-detail/HistoryTab.tsx"
   ],
   "Try the demo": [
     "web/src/app/AuthScreen.tsx"

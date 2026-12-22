@@ -2235,7 +2235,7 @@
   "Highlight, then dismiss the last chip": "Wyróżnij, a potem usuń ostatnią etykietkę",
   "Highlighted text": "Wyróżniony tekst",
   "History": "Historia",
-  "History could not be loaded. Open it again to retry.": "Nie udało się wczytać historii. Otwórz ją ponownie, aby spróbować jeszcze raz.",
+  "History could not be loaded.": "Nie udało się wczytać historii.",
   "History needs a connection to the server": "Historia wymaga połączenia z serwerem",
   "History needs a connection to the server.": "Historia wymaga połączenia z serwerem.",
   "Home": "Dom",

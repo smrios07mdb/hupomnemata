@@ -2117,7 +2117,7 @@
   "Highlight, then dismiss the last chip": "Laatste chip markeren en daarna verbergen",
   "Highlighted text": "Gemarkeerde tekst",
   "History": "Geschiedenis",
-  "History could not be loaded. Open it again to retry.": "De geschiedenis kon niet worden geladen. Open de geschiedenis opnieuw om het nog eens te proberen.",
+  "History could not be loaded.": "De geschiedenis kon niet worden geladen.",
   "History needs a connection to the server": "De geschiedenis heeft een verbinding met de server nodig",
   "History needs a connection to the server.": "De geschiedenis heeft een verbinding met de server nodig.",
   "Home": "Thuis",
