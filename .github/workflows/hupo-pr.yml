@@ -1,0 +1,98 @@
+# Hupomnemata fork only (not upstream). Tests every pull request into the hupo branch.
+# It builds and pushes no image and reads no secret: hupo-image.yml does that after a merge.
+# No test is left out: the known baseline failures (HUPOMNEMATA.md, P1) are the Mac's, not
+# Linux's, apart from TestTaskPageLiveRead, which is flaky (run the job again).
+name: Hupomnemata pull request
+
+on:
+  pull_request:
+    branches: [hupo]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      menubar: ${{ steps.filter.outputs.menubar }}
+    steps:
+      # The pull request merged onto hupo, and its parents: HEAD^1 is hupo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      # The menubar's tests also read web/src/lib/hupo/today.cases.json.
+      - id: filter
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD > changed.txt
+          cat changed.txt
+          if grep -Eq '^(menubar/|web/src/lib/hupo/today\.cases\.json$|\.github/workflows/hupo-pr\.yml$)' changed.txt; then
+            echo "menubar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "menubar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  web:
+    name: Web tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm test
+        working-directory: web
+
+  go:
+    name: Go tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # go test needs the built web app (internal/web embeds dist), which also typechecks it;
+      # node_modules goes again so ./... does not include Go code that npm packages ship.
+      - name: Web build
+        run: |
+          (cd web && npm ci --no-audit --no-fund)
+          ./scripts/ci-web-build.sh
+          rm -rf web/node_modules
+      - run: go test ./...
+
+  menubar:
+    name: Menubar typecheck and tests
+    needs: changes
+    if: needs.changes.outputs.menubar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: menubar/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: menubar
+      - run: npm run typecheck
+        working-directory: menubar
+      - run: npm test
+        working-directory: menubar
