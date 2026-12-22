@@ -118,7 +118,7 @@ export function ActivityView({ runs, name, project, task, onOpenComment, canLoad
       {canLoadOlder && (
         <Button variant="ghost" size="sm" busy={loadState === 'loading'} onClick={onLoadOlder}>{t('Load older activity')}</Button>
       )}
-      {loadState === 'error' && <ErrorText>{t('Older activity could not be loaded.')}</ErrorText>}
+      {loadState === 'error' && <ErrorText>{t('Older activity could not be loaded. Try again.')}</ErrorText>}
     </div>
   )
 }

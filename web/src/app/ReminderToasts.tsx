@@ -121,7 +121,7 @@ export function ReminderToasts() {
               <Menu kind="menu" label={t('Snooze')} namedByContent trigger={t('Snooze')} triggerClassName="ui-btn ui-btn--secondary ui-btn--sm" triggerProps={{ 'data-reminder-first': '' }}>
                 {choices.map(([choice, label]) => <MenuItem key={choice} label={label} onSelect={() => void act(d, choice)} />)}
               </Menu>
-              <Button variant="primary" size="sm" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
+              <Button size="sm" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
             </div>
           ) : (
             <div className="mt-2 flex flex-wrap gap-1">
@@ -130,7 +130,7 @@ export function ReminderToasts() {
                 <Button key={choice} size="sm" className="px-2 py-0.5 text-meta" data-reminder-first={i + c === 0 ? '' : undefined} onClick={() => void act(d, choice)}>{label}</Button>
               ))}
               <div className="flex-1" />
-              <Button variant="primary" size="sm" className="px-2 py-0.5 text-meta" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
+              <Button size="sm" className="px-2 py-0.5 text-meta" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
             </div>
           )}
         </div>

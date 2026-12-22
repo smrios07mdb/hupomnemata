@@ -11,6 +11,28 @@ order: 31
 
 The [design system](design-system.md) says which tokens and building blocks exist. This page says how a screen uses them, so that every view feels like the same app. The rules come from the OpenSpec capabilities `app-shell`, `task-list-presentation`, `keyboard-shortcuts`, `settings-navigation` and `design-system`; where a rule is enforced by a test, the test is named.
 
+## The floor
+
+Every screen meets these. Checked on Today, Inbox, Upcoming, a project and the task page.
+
+| Floor | Value |
+| --- | --- |
+| Running text and form fields, on a phone | 16 px or more |
+| Second lines and table cells | 14 px or more |
+| Smallest text | 12 px, and 12 px only for tags |
+| Text contrast, in every theme | 4.5:1 or more |
+| Buttons, on a phone | 44 px high or more |
+| Level-one headings on a screen | one |
+| Sideways page scroll at 390 px | none |
+| Icon buttons | each has a name |
+
+- Each screen makes the next step plain, with one filled button.
+- Undo first; confirm only what can't be undone.
+- An error says how to fix it.
+- Plain, short sentences.
+
+Hupomnemata holds the phone sizes with `web/src/brand/floor.css` (OpenSpec `hupo-floor`). From 768 px the sizes are the design system's, which are under this floor: list text 13 px, second lines 12.5 px, the smallest labels 11.5 px.
+
 ## Ten rules
 
 1. **Three columns, three scrollers.** Sidebar, content, panel: each fills the viewport height and scrolls alone. Nothing else scrolls vertically; the board's columns and the calendar grid are the only designated regions (`data-scroll-y`). Enforced by the layout check and `budget.test.tsx`.

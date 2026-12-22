@@ -186,7 +186,7 @@ export function HistoryView(props: HistoryViewProps) {
   if (state === 'empty') return <EmptyState icon="history" title={t('No history on the server yet')} body={t('Changes appear here once this task has synced.')} />
   return (
     <div className="space-y-3 text-body">
-      {state === 'error' && <ErrorText>{t('History could not be loaded.')}</ErrorText>}
+      {state === 'error' && <ErrorText>{t('History could not be loaded. Open it again to retry.')}</ErrorText>}
       {state === 'loading' && versions.length === 0 && <Skeleton shape="line" count={4} label={t('Loading history')} />}
       {message && <p role="status" className="text-meta text-success">{message}</p>}
       {versions.length > 0 && (

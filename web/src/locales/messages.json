@@ -8140,7 +8140,7 @@
     "web/src/app/routines/RoutinesView.tsx",
     "web/src/app/task-detail/ConversationTabs.tsx"
   ],
-  "History could not be loaded.": [
+  "History could not be loaded. Open it again to retry.": [
     "web/src/app/HistoryPanel.tsx",
     "web/src/app/task-detail/HistoryTab.tsx"
   ],
@@ -12541,7 +12541,7 @@
   "Old someday": [
     "web/src/app/review/MonthlyLook.tsx"
   ],
-  "Older activity could not be loaded.": [
+  "Older activity could not be loaded. Try again.": [
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/task-detail/ActivityTab.tsx"
@@ -19866,7 +19866,7 @@
   "This event has guests": [
     "web/src/lib/calendarEventEdits.ts"
   ],
-  "This file could not be opened.": [
+  "This file could not be opened. Try again.": [
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
   "This file is a template. Importing it creates it once, with the ids and dates in the file. To start a fresh copy with dates moved to a start day, use": [

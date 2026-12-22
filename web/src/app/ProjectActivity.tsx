@@ -133,7 +133,7 @@ function ActivityList({ project }: { project: Project }) {
           {state === 'loading' ? t('Fetching older activity…') : t('Load older activity')}
         </Button>
       )}
-      {state === 'error' && <ErrorText>{t('Older activity could not be loaded.')}</ErrorText>}
+      {state === 'error' && <ErrorText>{t('Older activity could not be loaded. Try again.')}</ErrorText>}
     </div>
   )
 }
