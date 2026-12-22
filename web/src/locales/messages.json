@@ -12541,7 +12541,7 @@
   "Old someday": [
     "web/src/app/review/MonthlyLook.tsx"
   ],
-  "Older activity could not be loaded.": [
+  "Older activity could not be loaded. Try again.": [
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/task-detail/ActivityTab.tsx"
@@ -19866,7 +19866,7 @@
   "This event has guests": [
     "web/src/lib/calendarEventEdits.ts"
   ],
-  "This file could not be opened.": [
+  "This file could not be opened. Try again.": [
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
   "This file is a template. Importing it creates it once, with the ids and dates in the file. To start a fresh copy with dates moved to a start day, use": [
@@ -20972,8 +20972,10 @@
   ],
   "Try again": [
     "web/src/app/EmailScreens.tsx",
+    "web/src/app/HistoryPanel.tsx",
     "web/src/app/TwoFactorPanel.tsx",
-    "web/src/app/task-detail/AttachmentsRow.tsx"
+    "web/src/app/task-detail/AttachmentsRow.tsx",
+    "web/src/app/task-detail/HistoryTab.tsx"
   ],
   "Try the demo": [
     "web/src/app/AuthScreen.tsx"

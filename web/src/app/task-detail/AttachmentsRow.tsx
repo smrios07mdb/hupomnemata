@@ -140,7 +140,7 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
     try {
       await openAttachment(a, { download })
     } catch (err) {
-      setNotes((n) => ({ ...n, [a.id]: err instanceof AttachmentError ? err.message : t('This file could not be opened.') }))
+      setNotes((n) => ({ ...n, [a.id]: err instanceof AttachmentError ? err.message : t('This file could not be opened. Try again.') }))
     }
   }
 
@@ -354,7 +354,7 @@ export function CommentAttachments({ list }: { list: Attachment[] }) {
     try {
       await openAttachment(a)
     } catch (err) {
-      setNote(err instanceof AttachmentError ? err.message : t('This file could not be opened.'))
+      setNote(err instanceof AttachmentError ? err.message : t('This file could not be opened. Try again.'))
     }
   }
   return (

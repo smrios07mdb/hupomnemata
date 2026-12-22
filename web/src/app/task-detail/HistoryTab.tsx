@@ -50,6 +50,8 @@ export interface HistoryViewProps {
   readOnly: boolean
   canLoadOlder: boolean
   onLoadOlder: () => void
+  /** Loads the history again after a failure. */
+  onRetry?: () => void
   onRestoreValue: (field: string, value: unknown) => Promise<unknown>
   onRestoreVersion: (v: Version) => Promise<unknown>
   message?: string | null
@@ -186,7 +188,12 @@ export function HistoryView(props: HistoryViewProps) {
   if (state === 'empty') return <EmptyState icon="history" title={t('No history on the server yet')} body={t('Changes appear here once this task has synced.')} />
   return (
     <div className="space-y-3 text-body">
-      {state === 'error' && <ErrorText>{t('History could not be loaded.')}</ErrorText>}
+      {state === 'error' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ErrorText>{t('History could not be loaded.')}</ErrorText>
+          <Button size="sm" onClick={props.onRetry}>{t('Try again')}</Button>
+        </div>
+      )}
       {state === 'loading' && versions.length === 0 && <Skeleton shape="line" count={4} label={t('Loading history')} />}
       {message && <p role="status" className="text-meta text-success">{message}</p>}
       {versions.length > 0 && (
@@ -296,7 +303,7 @@ export function HistoryTab({ taskId, readOnly, onRestored }: HistoryTabProps) {
 
   return (
     <HistoryView state={state} versions={toVersions(sets)} author={author} refName={(f, id) => refNames.get(`${f}:${id}`)} labels={labels}
-      readOnly={readOnly} canLoadOlder={before !== undefined} onLoadOlder={() => void load(before)}
+      readOnly={readOnly} canLoadOlder={before !== undefined} onLoadOlder={() => void load(before)} onRetry={() => void load()}
       onRestoreValue={restoreOne} onRestoreVersion={restoreVersion} message={message} />
   )
 }

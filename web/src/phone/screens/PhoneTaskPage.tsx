@@ -117,6 +117,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
   return (
     <>
       <PhoneTaskView
+        heading={task.title || t('Untitled')}
         title={(
           <TitleField multiline title={task.title} value={m.title} onChange={m.setTitle} onCommit={m.commitTitle}
             projects={props.projects} labels={m.labelList} readOnly={readOnly} fieldRef={m.titleField}

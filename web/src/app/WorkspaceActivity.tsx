@@ -171,7 +171,7 @@ export default function WorkspaceActivity({ id }: { id: string }) {
           {state_ === 'loading' ? t('Fetching older activity…') : t('Load older activity')}
         </Button>
       )}
-      {state_ === 'error' && <ErrorText className="mt-2">{t('Older activity could not be loaded.')}</ErrorText>}
+      {state_ === 'error' && <ErrorText className="mt-2">{t('Older activity could not be loaded. Try again.')}</ErrorText>}
     </PageBody>
   )
 }

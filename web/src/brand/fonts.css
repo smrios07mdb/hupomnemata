@@ -1,5 +1,7 @@
 /* Hupomnemata brand fonts (hupo-brand). Unlayered, so these rules win over Tailwind's
    theme and utility layers; a theme's --ot-font still wins for headings. */
+@import './floor.css';
+
 @font-face {
   font-family: "Newsreader";
   src: url("./newsreader-latin-wght-normal.woff2") format("woff2-variations");

@@ -101,7 +101,13 @@ export function HistoryPanel({ entity, id, readOnly = false, onRestored, embedde
       {open && (
         <div className="mt-2 text-body">
           {state === 'offline' && <p className="text-meta text-muted">{t('History needs a connection to the server.')}</p>}
-          {state === 'error' && <ErrorText>{t('History could not be loaded.')}</ErrorText>}
+          {state === 'error' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <ErrorText>{t('History could not be loaded.')}</ErrorText>
+              {/* Rows still shown mean an older page failed: ask for that one again. */}
+              <Button size="sm" onClick={() => void load(sets.length ? before : undefined)}>{t('Try again')}</Button>
+            </div>
+          )}
           {state === 'empty' && <p className="text-meta text-muted">{t('No history on the server yet.')}</p>}
           {state === 'loading' && sets.length === 0 && <Skeleton shape="line" count={4} label={t('Loading history')} />}
           {message && <p role="status" className="mb-1 text-meta text-success">{message}</p>}
