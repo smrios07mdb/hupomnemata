@@ -38,8 +38,15 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Pull requests: `.github/workflows/hupo-pr.yml` tests every pull request into `hupo`. It pushes no image and reads no secret.
 - Before a deploy, take a manual backup (`POST /api/v1/backups/run`).
 - Deploy from the Mac, once `hupo-image.yml` is green for that SHA: `fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:<full sha> --ha=false`.
-- After a deploy, `/healthz` reports `dev+<short sha>`.
-- Last deployed commit: `45f8e3d` (what `/healthz` reported on 2026-12-22).
+- After a deploy, `/healthz` reports `dev+<short sha>` as `version`, but only to a request with an API token or a session; anyone else gets an empty `version`. Check it with the menu bar app's token:
+
+  ```sh
+  printf 'Authorization: Bearer %s\n' "$(security find-generic-password -s net.mdblabs.hupomnemata.menubar -a api-token -w)" \
+    | curl -s -H @- https://hupomnemata.fly.dev/healthz
+  ```
+
+  macOS may ask you to let `security` read the item. An empty `version` here means the token is missing or refused, not that the deploy failed.
+- Last deployed commit: `45f8e3d` (read from `/healthz` on 2026-12-22; from OpenTodo 1.25.2 on, read it with the command above).
 - Keychain items (account `hupomnemata`): `hupo-owner-password`, `hupo-backup-passphrase`, `hupo-b2-bucket`, `hupo-b2-endpoint`, `hupo-b2-key-id`, `hupo-b2-app-key`. Check each has a value (an item can exist and be empty), printing lengths only:
 
   ```sh
@@ -83,8 +90,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - `web/src/main.tsx`: one import (brand fonts).
 - `web/src/app/SettingsView.tsx`: one changed line (Source code link).
 - `web/src/sw.ts`: three lines (Decisions (P8c)).
-- `internal/calfeed/fetch.go`: one call (Decisions (P11b)), and `SetClock`, which only tests call.
-- Calendar tests in `internal/cli/` (`calendar_events_test.go`, `cli_test.go`) and `internal/httpapi/` (`calfeed_test.go`, `freetime_test.go`): pinned dates, taken from upstream `d3d5f93b8` and `ac6a63553`. Take upstream's version when a release has them.
+- `internal/calfeed/fetch.go`: one call (Decisions (P11b)).
 - Block groups: the files listed in Decisions (P8).
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
