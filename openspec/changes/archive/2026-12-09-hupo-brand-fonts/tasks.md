@@ -17,4 +17,4 @@
 - [x] 3.1 Add `changelog.d/Changed/hupo-brand-fonts.md`. Verify: `make repo-check` passes.
 - [x] 3.2 In `HUPOMNEMATA.md`, add the Changes row with the paths and the class-rename risk, and mark P2 ☑. Verify: the file shows both.
 - [x] 3.3 Run `make web`, `make bundle-budget`, and the 15 `make check` targets one at a time (each `test` suite on its own). Verify: nothing fails outside the known Mac baseline list in `HUPOMNEMATA.md`.
-- [x] 3.4 Take before (`fa7b6b9`) and after screenshots of the same screen at 1280 and 390 px, light and dark. Verify: 8 PNGs in `~/Documents/Claude/Projects/To-Do App/port-shots/p2/`.
+- [x] 3.4 Take before (`fa7b6b9`) and after screenshots of the same screen at 1280 and 390 px, light and dark. Verify: 8 PNGs, kept outside the repository.

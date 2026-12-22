@@ -4,7 +4,7 @@ What OpenTodo's REST API does for each call the Hupomnemata menu bar will make (
 
 - Server: `hupo` at `f2dda94f9` (OpenTodo v1.17.2 + P1, P2), built with `make build`.
 - Date: 2026-12-09, run at about 15:20–15:30 America/New_York.
-- Driver: `curl -sS -D -` against `scripts/preview.mjs` (`PREVIEW_PORT=8090`, seeded throwaway data directory, deleted afterwards) on Sergio's Mac, Node 24.24.0, signed in as the seeded owner `ada@example.com`. The web app's Today list was read with Playwright.
+- Driver: `curl -sS -D -` against `scripts/preview.mjs` (`PREVIEW_PORT=8090`, seeded throwaway data directory, deleted afterwards) on a Mac, Node 24.24.0, signed in as the seeded owner `ada@example.com`. The web app's Today list was read with Playwright.
 - Tokens and passwords redacted. `Bearer <full>`, `Bearer <read>` and `Bearer <revoked>` stand for three tokens created with `POST /api/v1/tokens` from Ada's session.
 - Responses are trimmed to the fields that matter. Times are Unix milliseconds. Every JSON request also sends `Content-Type: application/json`.
 
