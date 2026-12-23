@@ -47,8 +47,8 @@ page says where each part runs. How the app works inside is in upstream's
 - Fly's own app secrets and GitHub's secrets are not in backups either.
 - Off-site backups go to Backblaze B2 daily at 08:00 UTC. The server keeps 7.
 - They are encrypted. Without the passphrase nobody can open them, so keep it off the server.
-- To get data back: ["Way back"](DEPLOY.md#way-back) after a bad deploy, otherwise
-  [Restore](../docs/backups.md#restore).
+- To get data back: ["Way back"](DEPLOY.md#way-back) after a bad deploy,
+  [`RECOVER.md`](RECOVER.md) after a lost server.
 
 ## GitHub workflows
 
