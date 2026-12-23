@@ -188,8 +188,11 @@ func TestToolSurfaceIsClosed(t *testing.T) {
 		names = append(names, d.Name)
 		// archive_projects is the one archiving tool, on purpose (agent-tools-complete D4).
 		archiver := d.Name == "archive_projects"
+		// The two settings tools, on purpose (fork change hupo-assistant-settings): a
+		// short list of preferences, pinned by hupo_settings_test.go.
+		settings := d.Name == "get_settings" || d.Name == "update_settings"
 		for _, bad := range []string{"purge", "delete", "archive", "assign", "share", "member", "token", "setting", "webhook", "backup", "import", "export", "invite", "role", "password", "fetch", "url", "email"} {
-			if strings.Contains(d.Name, bad) && !(archiver && bad == "archive") {
+			if strings.Contains(d.Name, bad) && !(archiver && bad == "archive") && !(settings && bad == "setting") {
 				t.Fatalf("tool %q touches %q", d.Name, bad)
 			}
 		}
@@ -201,7 +204,7 @@ func TestToolSurfaceIsClosed(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "add_comment,add_reminders,append_to_note,archive_projects,complete_tasks,create_label,create_note,create_project,create_routine,create_sections,create_tasks,find_free_time,get_habit,get_note,get_routine,get_routine_run,get_task,list_calendar_events,list_frames,list_habits,list_icons,list_notes,list_objectives,list_projects,list_routine_runs,list_routines,list_slots,list_tasks,list_time_entries,list_workspaces,log_habit,log_time,move_tasks,note_to_task,remove_reminders,reopen_tasks,reorder_sections,run_routine,schedule_tasks,search_notes,search_tasks,set_favourite,set_routine_enabled,set_today_focus,start_timer,stop_timer,today_summary,trash_note,trash_routine,trash_tasks,update_calendar_event,update_labels,update_note,update_project,update_reminders,update_routine,update_sections,update_tasks,update_time_entries"
+	want := "add_comment,add_reminders,append_to_note,archive_projects,complete_tasks,create_label,create_note,create_project,create_routine,create_sections,create_tasks,find_free_time,get_habit,get_note,get_routine,get_routine_run,get_settings,get_task,list_calendar_events,list_frames,list_habits,list_icons,list_notes,list_objectives,list_projects,list_routine_runs,list_routines,list_slots,list_tasks,list_time_entries,list_workspaces,log_habit,log_time,move_tasks,note_to_task,pause_habit,remove_reminders,reopen_tasks,reorder_sections,resume_habit,run_routine,schedule_tasks,search_notes,search_tasks,set_favourite,set_routine_enabled,set_today_focus,start_timer,stop_timer,today_summary,trash_note,trash_routine,trash_tasks,update_calendar_event,update_labels,update_note,update_project,update_reminders,update_routine,update_sections,update_settings,update_tasks,update_time_entries"
 	if got := strings.Join(names, ","); got != want {
 		t.Fatalf("tools = %s", got)
 	}

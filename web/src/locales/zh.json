@@ -3636,6 +3636,7 @@
   "Pause": "暂停",
   "Pause all routines": "暂停所有例行流程",
   "Paused": "已暂停",
+  "Paused until {date}": "已暂停至 {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "已暂停：由 {who} 编辑。重新开启后将以你的身份运行。",
   "Paused: it ran too often": "已暂停：运行过于频繁",
   "Paused: the time entry was stopped on another device. Start again to go on.": "已暂停：该计时记录已在另一台设备上停止。重新开始即可继续计时。",

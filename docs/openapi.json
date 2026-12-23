@@ -1114,6 +1114,10 @@
               "null"
             ]
           },
+          "habit_paused": {
+            "description": "A paused habit (fork, hupo-habit-pause): \"\" or \"FROM..UNTIL STAMP\" or \"FROM..\" without an end. Its skipped records, or habit_graduated_at, carry the pause; this only names it. Not content; additive.",
+            "type": "string"
+          },
           "habit_period": {
             "type": "string"
           },
@@ -15830,6 +15834,8 @@
                       "kept_days": 0,
                       "kept_of": 0,
                       "overdue": false,
+                      "paused": false,
+                      "paused_until": null,
                       "pending": true,
                       "project_id": null,
                       "rule": "every day",
@@ -15905,6 +15911,8 @@
                     "kept_days": 0,
                     "kept_of": 0,
                     "overdue": false,
+                    "paused": false,
+                    "paused_until": null,
                     "pending": true,
                     "project_id": null,
                     "rule": "every day",
@@ -48247,6 +48255,9 @@
                       "null"
                     ]
                   },
+                  "habit_paused": {
+                    "type": "string"
+                  },
                   "habit_period": {
                     "type": "string"
                   },
@@ -48790,6 +48801,9 @@
                       "number",
                       "null"
                     ]
+                  },
+                  "habit_paused": {
+                    "type": "string"
                   },
                   "habit_period": {
                     "type": "string"

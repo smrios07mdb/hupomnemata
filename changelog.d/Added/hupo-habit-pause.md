@@ -1,0 +1,1 @@
+- **An assistant can pause a habit.** With `pause_habit` a habit stops until a date you name, or until you resume it: it is not due, sends no reminder and keeps its streak. Its page shows "Paused until" the date, with a Resume button. See [assistant tools](docs/contributing/hupomnemata-assistant.md).

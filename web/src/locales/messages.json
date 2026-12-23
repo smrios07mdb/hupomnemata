@@ -14454,11 +14454,15 @@
     "web/src/app/AgentAccountsSection.tsx",
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/focus/FocusParts.tsx",
+    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx",
     "web/src/app/routines/RoutinesView.tsx",
     "web/src/app/routines/SharedRoutine.tsx",
     "web/src/lib/reviewCadence.ts",
     "web/src/lib/webhooks.ts"
+  ],
+  "Paused until {date}": [
+    "web/src/app/hupo/HabitPaused.tsx"
   ],
   "Paused: edited by {who}. Turn it on again to run it as you.": [
     "web/src/app/routines/SharedRoutine.tsx"
@@ -16407,6 +16411,7 @@
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitSection.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
+    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx",
     "web/src/app/routines/RoutinesView.tsx"
   ],
@@ -22766,6 +22771,7 @@
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/HabitsSidebar.tsx",
     "web/src/app/habits/TodayStrip.tsx",
+    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",

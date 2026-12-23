@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/freetime"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/zoned"
 )
 
@@ -162,7 +163,7 @@ func (r *Registry) freeTimeSources(ctx context.Context, userID string, in *freet
 		return err
 	}
 	for _, t := range snap.tasks {
-		if !isOpen(t) || !snap.listed(t, true) {
+		if !isOpen(t) || !snap.listed(t, true) || habits.Held(t) {
 			continue
 		}
 		d := zoned.DecodeDue(t["due"])

@@ -3636,6 +3636,7 @@
   "Pause": "一時停止",
   "Pause all routines": "すべてのルーティンを一時停止",
   "Paused": "一時停止中",
+  "Paused until {date}": "{date} まで一時停止中",
   "Paused: edited by {who}. Turn it on again to run it as you.": "一時停止：{who} が編集しました。あなたとして実行するには再びオンにしてください。",
   "Paused: it ran too often": "一時停止：実行回数が多すぎました",
   "Paused: the time entry was stopped on another device. Start again to go on.": "一時停止：時間記録が別の端末で停止されました。続けるにはもう一度開始してください。",

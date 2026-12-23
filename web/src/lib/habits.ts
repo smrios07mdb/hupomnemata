@@ -13,6 +13,7 @@ import { isRecordOf, recordDate } from './recurring'
 import type { HabitTally, Task, UserPrefs } from './types'
 import type { TaskChange } from './taskDelta'
 import { t } from './i18n'
+import { pausedPeriods } from './hupo/pausedPeriods'
 import { daysInMonth } from './dates'
 
 export type DayState = 'blank' | 'done' | 'tiny' | 'partial' | 'skipped' | 'missed' | 'rest' | 'pending' | 'upcoming'
@@ -437,9 +438,11 @@ function targetStats(m: Measure, dueDate: string, today: string, target: number,
   const count = new Map<string, number>()
   for (const [d, r] of m.records) if (kept(r)) count.set(periodStart(d, period, weekStart), (count.get(periodStart(d, period, weekStart)) ?? 0) + 1)
   const now = periodStart(today, period, weekStart)
-  const past: string[] = []
+  const paused = pausedPeriods(m.records, (d) => periodStart(d, period, weekStart))
+  let past: string[] = []
   for (let p = periodStart(firstDay(dueDate < today ? dueDate : today, m.records), period, weekStart); p < now; p = addDays(periodEnd(p, period, weekStart), 1)) past.push(p)
   const met = (p: string) => (count.get(p) ?? 0) >= target
+  past = past.filter((p) => met(p) || !paused.has(p))
   const nowCount = count.get(now) ?? 0
   const nowMet = nowCount >= target
   let best = 0
@@ -460,7 +463,7 @@ function targetStats(m: Measure, dueDate: string, today: string, target: number,
   const daysLeft = dayOf(periodEnd(today, period, weekStart)) - dayOf(today) + (checkedToday ? 0 : 1)
   return {
     current, best, pending: !nowMet && !checkedToday, overdue: false, kept: nowCount, keptOf: target,
-    strength: Math.round(s * 100), atRisk: !nowMet && (target - nowCount > daysLeft || (n >= 2 && missed(n - 1) && missed(n - 2))),
+    strength: Math.round(s * 100), atRisk: !nowMet && !paused.has(now) && (target - nowCount > daysLeft || (n >= 2 && missed(n - 1) && missed(n - 2))),
     backOnTrack: n > 0 && met(past[n - 1]) && gap >= 2, period, target, met: nowMet,
   }
 }

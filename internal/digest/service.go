@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/mail"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -406,6 +407,9 @@ func (s *Service) input(ctx context.Context, userID string, loc *time.Location, 
 		in.Shared[id] = a.Role
 	}
 	for _, e := range tasks {
+		if habits.Held(e) {
+			continue
+		}
 		in.Tasks = append(in.Tasks, TaskOf(e))
 	}
 	for _, e := range projects {

@@ -300,6 +300,7 @@
       "habit_ask",
       "habit_color",
       "habit_graduated_at",
+      "habit_paused",
       "habit_period",
       "habit_step",
       "habit_target",

@@ -1,0 +1,1 @@
+- **An assistant can read your settings and change four of them.** The Today limit, day start, week start and time format, with the limits the app has. Sign-in, email, tokens, backups, sharing and encryption are never included. See [assistant tools](docs/contributing/hupomnemata-assistant.md).

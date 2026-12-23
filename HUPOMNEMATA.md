@@ -95,6 +95,21 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - `web/src/sw.ts`: three lines (Decisions (P8c)).
 - `internal/calfeed/fetch.go`: one call (Decisions (P11b)).
 - Block groups: the files listed in Decisions (P8).
+- Habit pause and assistant settings (`docs/contributing/hupomnemata-assistant.md`):
+  - `internal/sync/ops.go`: the `habit_paused` field after `habit_ask`. Regenerate the op schema.
+  - `internal/habits/view.go`: `Paused` and `PausedUntil` in `Habit`, the `pausedView` call at the top of `View`, `!Paused(t, today)` in `List`, the `Shown` call in `DaysView`.
+  - `internal/habits/targets.go`: the `metOrPaused` line and `pausedIn` in `AtRisk`, both in `targetStats`.
+  - `internal/push/service.go`: the `habitPaused` check in `eligible`.
+  - `habits.Held` in the task loops of `internal/agenttools/read.go` (two), `internal/agenttools/read_freetime.go`, `internal/digest/service.go` and `internal/httpapi/davroutes/feed.go`, with its import where it was missing.
+  - `internal/agenttools/apply.go`: `r.applyOps` in place of `r.sync.ApplyStrict`.
+  - `internal/agenttools/read_habits.go`: one phrase of the `list_habits` description.
+  - `internal/assistant/loop.go`: the four tools in `notInApp`.
+  - Tests that pin the tool list: `agenttools_test.go` in `internal/agenttools/`, `mcp_test.go` in `internal/mcp/`, both with golden files; `mcp_test.go`, `mcp_write_test.go` and `assistant_disclosure_test.go` in `internal/httpapi/`; `internal/rules/routine_tools_test.go`.
+  - `docs/api.md`: two fields. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`, `internal/sync/testdata/schema_fixture.json`, `web/src/generated/opSchema.ts`.
+  - `web/src/lib/habits.ts`: an import and four lines in `targetStats`.
+  - `web/src/lib/habitActions.ts`: an import and two lines in `resume`. `web/src/lib/reminderWatcher.ts`: an import and one line in `dueReminders`.
+  - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it. `HabitsScreen.tsx`, `HabitBoard.tsx` and `web/src/phone/screens/PhoneHabits.tsx`: `HabitPausedRow` for a paused habit, with imports; `shared.ts`: its export.
+  - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

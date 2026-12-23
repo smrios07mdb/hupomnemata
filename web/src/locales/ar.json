@@ -3867,6 +3867,7 @@
   "Pause all routines": "إيقاف كل الروتينات مؤقتًا",
   "Pause reminders": "إيقاف التذكيرات مؤقتًا",
   "Paused": "متوقف مؤقتًا",
+  "Paused until {date}": "متوقف مؤقتًا حتى {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "متوقف مؤقتًا: عدّله {who}. فعّله مجددًا ليعمل باسمك.",
   "Paused: it ran too often": "متوقف مؤقتًا: عمل مرات كثيرة جدًا",
   "Paused: the time entry was stopped on another device. Start again to go on.": "متوقف مؤقتًا: أُوقف إدخال الوقت على جهاز آخر. ابدأ مجددًا للمتابعة.",

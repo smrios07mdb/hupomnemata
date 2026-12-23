@@ -4144,6 +4144,7 @@
   "Pause all routines": "暫停所有例行程序",
   "Pause reminders": "暫停提醒",
   "Paused": "已暫停",
+  "Paused until {date}": "已暫停至 {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "已暫停：由 {who} 編輯。重新開啟即可用你的身分執行。",
   "Paused: it ran too often": "已暫停：執行過於頻繁",
   "Paused: the time entry was stopped on another device. Start again to go on.": "已暫停：時間記錄已在其他裝置上停止。再次開始即可繼續。",
