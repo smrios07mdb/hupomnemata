@@ -54,15 +54,16 @@ function loggedDays(series: Task, tasks: readonly Task[], tallies: Tallies): Map
 
 /**
  * The writes of a pause without an end written out to the day before `back`: its days
- * skipped, due from `back` on, whatever moved the due date since. Null when the rule
- * ended during the pause, which leaves the habit where it stood.
+ * skipped, due from `back` on, whatever moved the due date since. A rule with no day
+ * left has its days skipped all the same and keeps its due date. The series' own
+ * change is last.
  */
-function fill(series: Task, tasks: readonly Task[], tallies: Tallies, p: Pause, back: string, now: number, today: string): Change[] | null {
+function fill(series: Task, tasks: readonly Task[], tallies: Tallies, p: Pause, back: string, now: number, today: string): Change[] {
   const records = recordsOf(series, tasks)
   const next = nextFree(series, records, back)
-  return next === null ? null : [
+  return [
     ...skipDays(series, new Map([...loggedDays(series, tasks, tallies), ...records]), p.from, back, now, today),
-    { entity: 'task', entityId: series.id, patch: series.due && series.due.date !== next ? moveDates(series, next, today) : {} },
+    { entity: 'task', entityId: series.id, patch: next && series.due && series.due.date !== next ? moveDates(series, next, today) : {} },
   ]
 }
 
@@ -75,7 +76,7 @@ export function planHabitResume(series: Task, tasks: readonly Task[], now: numbe
   if (!p) return null
   if (tasks.some((x) => x.split_from?.series === series.id && !x.deleted_at)) return null
   if (p.until === null) {
-    const changes = fill(series, tasks, tallies, p, today, now, today) ?? [{ entity: 'task' as const, entityId: series.id, patch: {} }]
+    const changes = fill(series, tasks, tallies, p, today, now, today)
     Object.assign(changes[changes.length - 1].patch, { habit_paused: '', habit_graduated_at: null })
     return changes
   }
@@ -83,9 +84,10 @@ export function planHabitResume(series: Task, tasks: readonly Task[], now: numbe
   const ids = new Set(lineageOf(series, tasks).map((x) => x.task.id))
   const own = tasks.filter((x) => !x.deleted_at && x.series_id && ids.has(x.series_id) && x.skipped && x.completed_at === p.stamp)
     .map((x) => ({ id: x.id, date: recordDate(x) ?? '' })).filter((x) => x.date >= today && x.date < until && [...ids].some((id) => occurrenceId(id, x.date) === x.id))
-  // A day with part of its amount logged was not skipped: it is due again too.
+  // A scheduled day with part of its amount logged was not skipped: it is due again too.
   const amount = loggedDays(series, tasks, tallies).get(today) ?? 0
-  const partial = !recordsOf(series, tasks).has(today) && amount > 0 && amount < habitGoal(series)
+  const rule = habitRule(series)
+  const partial = !recordsOf(series, tasks).has(today) && amount > 0 && amount < habitGoal(series) && !!rule && !!series.due && scheduled(rule, series.due.date, today)
   const first = [...own.map((x) => x.date), ...(partial ? [today] : [])].sort()[0]
   return [
     ...own.map((x): Change => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } })),
@@ -99,7 +101,7 @@ export function shownHabits(tasks: readonly Task[], today: string, tallies?: Tal
   if (held.length === 0) return tasks
   const patches = new Map<string, Record<string, unknown>>()
   for (const x of held) {
-    for (const c of fill(x, tasks, tallies, pauseOf(x, today) as Pause, addDaysISO(today, 1), 1, today) ?? [{ entityId: x.id, patch: {} }]) {
+    for (const c of fill(x, tasks, tallies, pauseOf(x, today) as Pause, addDaysISO(today, 1), 1, today)) {
       patches.set(c.entityId, { ...c.patch, ...(c.entityId === x.id ? { habit_graduated_at: null } : {}) })
     }
   }

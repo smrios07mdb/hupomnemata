@@ -37,6 +37,7 @@ it('shows Paused until the date in place of the check-in, and Resume ends it', a
   await waitFor(() => !!line(), 'the paused line')
   expect(line()).toBe('Paused until 20 Nov')
   expect(document.querySelector('[data-habit-log]')).toBeNull()
+  expect(document.querySelector('[data-habit-paused] [data-resume]')!.classList).toContain('touch-target')
   await click(document.querySelector<HTMLElement>('[data-habit-paused] [data-resume]')!)
   await waitFor(() => !line() && !!document.querySelector('[data-habit-log]'), 'the check-in is back')
   expect((await db.tasks.get(id))!.habit_paused).toBe('')
@@ -82,6 +83,7 @@ for (const [kind, over, due, text] of [['with a date', dated, '2026-11-20', 'Pau
       await waitFor(() => !!row(), 'the row')
       expect(row()!.textContent).toContain(text)
       expect(row()!.querySelector('[data-check-in], [aria-haspopup]')).toBeNull()
+      expect(row()!.querySelector('[data-resume]')!.classList).toContain('touch-target')
       await click(row()!.querySelector<HTMLElement>('[data-resume]')!)
       await waitFor(() => !!row()?.querySelector('[data-check-in]'), 'the check-in is back')
       const after = (await db.tasks.get(id))!
