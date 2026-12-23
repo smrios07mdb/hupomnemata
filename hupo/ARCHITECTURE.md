@@ -40,9 +40,10 @@ page says where each part runs. How the app works inside is in upstream's
 | Attached files | Yes |
 | Key for push notifications | Yes |
 | `secrets/`: passwords and keys for backups, calendar sync, email and the assistant | **No** |
+| `branding/`: the uploaded app logo | **No** |
 | Map cache, and any backups saved on the volume | No |
 
-- A lost volume means entering those passwords and keys again.
+- A lost volume means entering those passwords and keys again, and uploading a custom logo again.
 - Fly's own app secrets and GitHub's secrets are not in backups either.
 - Off-site backups go to Backblaze B2 daily at 08:00 UTC. The server keeps 7.
 - They are encrypted. Without the passphrase nobody can open them, so keep it off the server.
