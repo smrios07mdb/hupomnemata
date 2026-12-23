@@ -1,15 +1,17 @@
-# Hupomnemata fork only (not upstream). On the 1st of each month, says how many OpenTodo
-# releases the hupo branch is behind and which of them fix security problems, in the run
-# summary. The run is red on a security fix, on 3 or more releases, or when upstream cannot
-# be read: GitHub emails a red scheduled run, so there is no issue and no message service.
-# A second job audits the menu bar app's dependencies every Monday (scripts/hupo-audit) and
-# is red on a high or critical finding. Run by hand, both jobs run.
+# Hupomnemata fork only (not upstream). Every Monday, compares the newest OpenTodo release
+# with what is live (the newest deployed-* tag) and what hupo holds, and says the next step
+# in the run summary. The run is red on a security fix that is not live, on a merged release
+# left undeployed for more than 7 days, on a release left unmerged for more than 30 days, or
+# when upstream cannot be read: GitHub emails a red scheduled run, so there is no issue and
+# no message service.
+# A second job audits the menu bar app's dependencies, also on Mondays (scripts/hupo-audit),
+# and is red on a high or critical finding. Run by hand, both jobs run.
 # It reads no secret; the token is the run's own.
 name: Hupomnemata upstream check
 
 on:
   schedule:
-    - cron: '17 13 1 * *' # monthly: releases behind upstream
+    - cron: '17 13 * * 1' # Mondays: upstream against what is live
     - cron: '41 13 * * 1' # Mondays: the menu bar audit
   workflow_dispatch:
 
@@ -23,12 +25,12 @@ concurrency:
 
 jobs:
   gap:
-    name: Releases behind upstream
-    if: github.event_name != 'schedule' || github.event.schedule == '17 13 1 * *'
+    name: Upstream against what is live
+    if: github.event_name != 'schedule' || github.event.schedule == '17 13 * * 1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The whole history: where the fork stands is the newest upstream release in it.
+      # The whole history: the merged and the live release are the newest ones in it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: hupo
