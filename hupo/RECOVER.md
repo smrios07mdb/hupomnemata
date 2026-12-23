@@ -109,17 +109,21 @@ Start its server on a helper machine with no public address, and open a private 
 
 ```sh
 fly machine run $IMAGE -a hupomnemata -r iad -n check -v $VOL:/data --restart no \
-  --vm-size shared-cpu-1x --vm-memory 256 --detach
+  --vm-size shared-cpu-1x --vm-memory 256 -e OPENTODO_BASE_URL=https://hupomnemata.fly.dev --detach
 fly proxy 18080:8080 -a hupomnemata &
 B=http://127.0.0.1:18080
 api -X POST $B/api/v1/backups/run; echo
 api $B/api/v1/backups | jq '{running, lastRun: (.lastRun | {kind, status, error})}'
 ```
 
+The helper is a working server on your real data. It can sync calendars and send reminders or
+email while it runs, so remove it as soon as you have the backup. The address is the one in
+[`fly.toml`](fly.toml). Without it, calendar sync rewrites your events without their task link.
+
 If `api` cannot connect, wait a few seconds for the tunnel and try again. Repeat the last line
-until `running` is `null` and it says `succeeded`. If the first `api` line
-answers `conflict`, the server had already started a backup by itself: wait for that one. Then
-fetch it and remove the helper:
+until `running` is `null` and it says `succeeded`. If it says `failed`, see
+[If the backup fails](#if-the-backup-fails). If the first `api` line answers `conflict`, the server
+had already started a backup by itself: wait for that one. Then fetch it and remove the helper:
 
 ```sh
 FILE=$(newest_backup); get_backup "$FILE" && ls -l ~/hupo-predeploy/"$FILE"
@@ -128,7 +132,56 @@ fly machine destroy <helper machine id> -a hupomnemata --force
 ```
 
 The time in the file name must be now, in UTC. Rehearsed with a backup kept on the volume. Sending
-it to the real backup store from the helper was **not rehearsed**.
+it to the real backup store from the helper was **not rehearsed**, nor was the public address on
+this helper or the one in step 5.
+
+#### If the backup fails
+
+The status line then says `failed`, and `error` says why. If the store did not answer, run the
+first `api` line again. If the key or passphrase is wrong, give the helper the ones from the
+Keychain. The `api` token may not change them, and a browser is refused through the tunnel. So
+sign in as the owner with `curl`:
+
+```sh
+read -r 'EMAIL?Owner email: '; read -rs 'PW?Owner password: '; echo
+```
+
+```sh
+JAR=$(mktemp)
+web() { curl -sS --fail-with-body -b $JAR -c $JAR -H 'Content-Type: application/json' -d @- "$@"; echo; }
+PW="$PW" jq -n --arg email "$EMAIL" '{email: $email, password: env.PW}' | web $B/api/v1/auth/login
+unset PW
+```
+
+With two-factor on, the answer has `mfaRequired` and a `challenge`. Send that with a code:
+
+```sh
+read -r 'CHALLENGE?Challenge: '; read -r 'CODE?Code: '
+```
+
+```sh
+jq -n --arg challenge "$CHALLENGE" --arg code "$CODE" '{$challenge, $code}' | web $B/api/v1/auth/mfa
+```
+
+Then save both secrets. The other backup settings stay as they are:
+
+```sh
+api $B/api/v1/backups/settings |
+  KEY=$(backup_key hupo-b2-app-key) PASS=$(backup_key hupo-backup-passphrase) jq '
+    if env.KEY == "" or env.PASS == "" then error("a Keychain item is missing") else
+    {settings, secrets: {s3SecretKey: env.KEY, passphrase: env.PASS}} end' |
+  web -X PUT $B/api/v1/backups/settings
+rm $JAR
+```
+
+Run the two `api` lines above again, and once it says `succeeded`, fetch it and remove the helper
+as above. The sign-in and save commands ran on the Mac against a test server, **not on Fly** and not
+with your password or Keychain.
+
+If it still fails, or you cannot sign in, go on without this backup: `kill %1`, remove the helper,
+and [restore](#restore) the newest backup from step 2. The restore keeps the snapshot's database on
+the volume as `opentodo.db.pre-restore-<time>`, and phones and browsers send back what they hold.
+Some of what came between may still be missing. This way out was **not rehearsed**.
 
 ### Restore
 
@@ -168,12 +221,15 @@ Look at the restored data before anything old is removed and before phones can r
 
 ```sh
 fly machine run $IMAGE -a hupomnemata -r iad -n check -v $VOL:/data --restart no \
-  --vm-size shared-cpu-1x --vm-memory 256 --detach
+  --vm-size shared-cpu-1x --vm-memory 256 -e OPENTODO_BASE_URL=https://hupomnemata.fly.dev --detach
 fly proxy 18080:8080 -a hupomnemata &
 B=http://127.0.0.1:18080
 api $B/healthz; echo
 counts
 ```
+
+This helper is a working server too: it can sync calendars and send reminders or email. Remove it
+as soon as the check is done, also when something looks wrong.
 
 - The version is `dev+` and the first 7 characters of the image's commit.
 - `counts` prints a number per kind, and the tasks, projects and notes are about what you had.
@@ -292,8 +348,8 @@ If the name does not resolve on the Mac for a few minutes, it remembers the fail
 **Not rehearsed**:
 
 - Taking the name `hupomnemata` again. With another name, change `app` and `OPENTODO_BASE_URL` in
-  `fly.toml` and `B` in `scripts/hupo-deploy-helpers.sh`. Passkeys, the installed phone app and
-  the menu bar app stay tied to the old address.
+  `fly.toml`, `B` in `scripts/hupo-deploy-helpers.sh`, and the address in the helpers of steps 4
+  and 5. Passkeys, the installed phone app and the menu bar app stay tied to the old address.
 - Whether the images outlive the app. If `$IMAGE` is not found, make a new Fly deploy token, save
   it as the Actions secret `FLY_API_TOKEN`, and build again:
 
