@@ -134,7 +134,7 @@ The new server upgrades the database when it starts. In the rehearsal no item wa
 3. Record what is live. The weekly upstream check reads the newest `deployed-*` tag.
 
    ```sh
-   git push origin "$NEW:refs/tags/deployed-$(date +%Y%m%d)-${NEW:0:7}"
+   git push origin "${NEW}:refs/tags/deployed-$(date +%Y%m%d)-${NEW:0:7}"
    ```
 
 4. **Not rehearsed.** In the browser:
