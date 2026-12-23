@@ -9,11 +9,13 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 ## Before
 
 1. Check you are signed in: `fly auth whoami` and `gh auth status`.
-2. Set up the window.
+2. Set up the window. The helpers go into a file, so a new window can load them again.
 
    ```sh
    git switch hupo && git pull
    R=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+   mkdir -p ~/hupo-predeploy && chmod 700 ~/hupo-predeploy
+   cat > ~/hupo-predeploy/setup.sh <<'EOF'
    B=https://hupomnemata.fly.dev
    api() {
      printf 'Authorization: Bearer %s\n' "$(security find-generic-password -s net.mdblabs.hupomnemata.menubar -a api-token -w)" |
@@ -23,7 +25,35 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
      api $B/api/v1/export |
        jq -r 'to_entries[] | select(.value | type == "array") | "\(.key) \(.value | length)"' | sort
    }
-   mkdir -p ~/hupo-predeploy && chmod 700 ~/hupo-predeploy
+   # One line of ids per item. No titles or text.
+   items() {
+     api $B/api/v1/export |
+       jq -c 'if .format != "opentodo-export" then error("no export") else . end |
+         [to_entries[] | select(.value | type == "array") | .key as $kind | .value[] |
+         {kind: $kind, id, deleted_at, project_id, parent_id, task_id, note_id, series_id}]'
+   }
+   # Saved items that are gone now, leaving out what Trash cleanup removes.
+   lost() {
+     items > ~/hupo-predeploy/items-now.json || return
+     jq -rn --slurpfile old ~/hupo-predeploy/items-before.json --slurpfile new ~/hupo-predeploy/items-now.json '
+       ($old[0] // error("no saved list")) as $old | ($new[0] // error("no current list")) as $new |
+       ((now - 30 * 86400) * 1000) as $cut |
+       def has($set; $id): $set[$id // ""] // false;
+       def ids: map({(.id): true}) | add // {};
+       def grow: . as $g | ($g + ([$old[] | select(
+           has($g; .task_id) or has($g; .note_id)
+           or ((.kind | IN("tasks", "sections", "fields", "notes", "rules", "forms")) and has($g; .project_id))
+           or (.kind == "tasks" and .deleted_at != null and has($g; .parent_id))
+           or (.kind == "habit_tallies" and has($g; .series_id))
+         )] | ids)) as $n | if ($n | length) == ($g | length) then $g else $n | grow end;
+       ([$old[] | select((.kind | IN("tasks", "projects", "notes", "attachments"))
+           and .deleted_at != null and .deleted_at < $cut)] | ids | grow) as $cleaned |
+       ($new | map({(.kind + " " + .id): true}) | add // {}) as $have |
+       [$old[] | select((has($have; .kind + " " + .id) or has($cleaned; .id)) | not)] |
+       "lost: \(length)", (group_by(.kind)[] | "  \(.[0].kind) \(length)")'
+   }
+   EOF
+   . ~/hupo-predeploy/setup.sh
    ```
 
 3. Name the two images. `OLD` runs now. `NEW` is the newest commit with a green image.
@@ -37,7 +67,8 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
    The third command must print `success`. Stop if `OLD` and `NEW` are the same. A commit that
    only changes documents builds no image, so `NEW` can be older than the tip of `hupo`.
-4. Take a backup.
+4. **From here until Check passes, add nothing to the app.** Quit the menu bar app too: it writes
+   focus and breathing sessions. Then take a backup.
 
    ```sh
    api -X POST $B/api/v1/backups/run; echo
@@ -65,14 +96,16 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
    ```
 
    The date and time in the file name (UTC) must be the backup you just took.
-6. Save the counts.
+6. Save the counts and the list of ids.
 
    ```sh
    counts > ~/hupo-predeploy/counts-before.txt
+   items > ~/hupo-predeploy/items-before.json
    cat ~/hupo-predeploy/counts-before.txt
+   lost
    ```
 
-Add nothing to the app until Check passes.
+   `lost` must print `lost: 0` here.
 
 ## Deploy
 
@@ -108,13 +141,26 @@ The new server upgrades the database when it starts. In the rehearsal no item wa
    > resurface 0
    ```
 
-   If a number went down, take the way back.
+   If a number went down, run `lost` before anything else. The server removes for good what has
+   been in the Trash for over 30 days, along with its comments, time entries and, for a project,
+   its tasks. That lowers the counts after a good upgrade, and `lost` leaves it out.
+
+   ```sh
+   lost
+   ```
+
+   `lost: 0` means Trash cleanup explains the drop, so stay. Anything else: take the way back.
 3. **Not rehearsed.** In the browser:
    - Today and one project look right.
    - Settings → Server → Backups → **Back up now** succeeds.
    - Calendar sync still shows as connected.
    - With the web app installed, `https://hupomnemata.fly.dev/hupo/blocked.html` shows the
      blocked page, not the app.
+4. When you accept the deploy, delete the older backup copies. This keeps the newest one.
+
+   ```sh
+   (cd ~/hupo-predeploy && ls opentodo-* | sed '$d' | xargs rm -f --)
+   ```
 
 ## Way back
 
@@ -125,9 +171,11 @@ phone or browser that still holds a change may send it back when it next syncs. 
 
 The order is: old image first, then restore in the app.
 
-1. Put the old image back. **Not rehearsed** on Fly.
+1. Put the old image back. **Not rehearsed** on Fly. Run this from the clone. The first two lines
+   load the helpers and image names, also in a new window.
 
    ```sh
+   . ~/hupo-predeploy/setup.sh
    . ~/hupo-predeploy/images.sh
    fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:$OLD --ha=false
    ```
@@ -135,8 +183,8 @@ The order is: old image first, then restore in the app.
    The old server starts on the upgraded data. Do not stop here: OpenTodo
    [does not support downgrades](../docs/stability.md#upgrades).
 2. Sign in as the owner. Open Settings → Server → Backups → **Restore from a backup** →
-   **Upload a file**, and choose the file in `~/hupo-predeploy`. If it asks for a passphrase,
-   copy it with:
+   **Upload a file**. In `~/hupo-predeploy`, choose the newest `opentodo-` file: the one from
+   Before step 5. The names sort by date. If it asks for a passphrase, copy it with:
 
    ```sh
    security find-generic-password -a hupomnemata -s hupo-backup-passphrase -w | tr -d '\n' | pbcopy
@@ -154,6 +202,9 @@ The order is: old image first, then restore in the app.
    api $B/healthz; echo
    counts | diff ~/hupo-predeploy/counts-before.txt -
    ```
+
+   If a number is lower, run `lost`. The old server cleans the Trash too, so `lost: 0` means the
+   restore is good.
 
 Keep in mind:
 
