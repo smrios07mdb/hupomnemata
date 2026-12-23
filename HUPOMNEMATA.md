@@ -84,9 +84,20 @@ The Mac needs a case-sensitive volume and Node 24 (Homebrew's default `node` can
 
 The theme failures come from arm64 zlib writing different deflate bytes than the x86 test vectors; both decode to the same themes. They pass on Linux, where only `TestTaskPageLiveRead` can fail (run the job again).
 
+## Upstream check
+
+Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes the next step, merge or deploy, in the run summary. **Live** is the newest `deployed-*` tag, which the deploy script pushes; before the first one, the merged release stands in for it. The run is red when:
+
+- a release with a Security section is newer than what is live;
+- the newest merged release has not been deployed for more than 7 days;
+- `hupo` has lacked an upstream release for more than 30 days;
+- upstream cannot be read.
+
+After going back to the old image, remove the newer tag (`scripts/hupo-deploy.sh --back` prints the command), or the check takes it as live.
+
 ## Merging upstream
 
-Merge the pull request that brings in an upstream release with **Create a merge commit**, never squash or rebase. Either one drops the upstream parent, so the next merge conflicts and the upstream check reports the fork as behind.
+Merge the pull request that brings in an upstream release with **Create a merge commit**, never squash or rebase. Either one drops the upstream parent, so the next merge conflicts and the upstream check reports the release as not merged.
 
 Upstream lines the fork edits, besides new files. A merge must keep them.
 
