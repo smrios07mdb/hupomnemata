@@ -28,6 +28,6 @@ Both lists are in `internal/agenttools/read_hupo_settings.go`. `TestEverySetting
 
 `habit_paused` on the task says which: `FROM..UNTIL STAMP` or `FROM..`. The stamp is the completion time of the records the pause wrote, so resuming removes only those.
 
-The planners are `internal/habits/hupo_pause.go` and `web/src/lib/hupo/habitPause.ts`, pinned together by `web/src/lib/hupo/habitPause.vectors.json`. The app only shows a pause and resumes.
+The planners are `internal/habits/hupo_pause.go` and `web/src/lib/hupo/habitPause.ts`, pinned together by `web/src/lib/hupo/habitPause.vectors.json`. The app only shows a pause and resumes. `pauseState.ts` beside it, read by the reminder watcher on the first load, stays free of the planner: the bundle budget has little room.
 
 A calendar app that syncs over [CalDAV](../caldav.md) keeps showing the due date of a habit paused without an end.

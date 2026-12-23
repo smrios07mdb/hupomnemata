@@ -12,7 +12,7 @@ import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, type Habit
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
-import { pauseOf } from '../../lib/hupo/habitPause'
+import { pauseOf } from '../../lib/hupo/pauseState'
 import { HabitPaused, useShownHabits } from '../hupo/HabitPaused'
 import { useProjects } from '../../lib/localData'
 import type { Task } from '../../lib/types'

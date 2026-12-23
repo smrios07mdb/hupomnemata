@@ -6,7 +6,7 @@
 import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
 import { logicalDay } from './dates'
-import { pauseOf } from './hupo/habitPause'
+import { pauseOf } from './hupo/pauseState'
 import { db, getMeta, setMeta } from './db'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'

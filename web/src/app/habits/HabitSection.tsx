@@ -18,7 +18,7 @@ import { navigate } from '../router'
 import { pickDay } from './habitUndo'
 import { openDayNote } from './dayNoteStore'
 import { composing } from '../../lib/composeKey'
-import { pauseOf } from '../../lib/hupo/habitPause'
+import { pauseOf } from '../../lib/hupo/pauseState'
 import { HabitPaused } from '../hupo/HabitPaused'
 
 // Note on a past day (habit-notes D2): the dialog loads when a day's note opens.

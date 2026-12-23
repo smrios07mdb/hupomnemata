@@ -12,7 +12,8 @@ import { dueReminders } from '../reminderWatcher'
 import type { Change } from '../ops'
 import type { Reminder, Task } from '../types'
 import { undoBatch } from '../undo'
-import { parsePause, pauseOf, planHabitResume, shownHabits } from './habitPause'
+import { planHabitResume, shownHabits } from './habitPause'
+import { parsePause, pauseOf } from './pauseState'
 import vectors from './habitPause.vectors.json'
 
 type Case = (typeof vectors.cases)[number] & {
