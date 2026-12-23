@@ -14,7 +14,7 @@ Rehearsed on 2026-12-23 at the deployed commit, `45f8e3d` (OpenTodo 1.17.2):
 ## Until it is back
 
 - Do not sign out on any phone or browser, and do not clear its data. Each one holds a copy and
-  sends back what the backup misses.
+  sends back what the backup misses, once a restore has run.
 - Do not put an empty server at the real address. The menu bar app forgets its token when a server
   refuses it. The steps below restore before anything is public.
 
@@ -31,9 +31,9 @@ marks a volume whose host does not answer: wait for Fly, or treat it as gone.
 
 | What you see | Do |
 | --- | --- |
-| The volume is there and healthy, the machine is not | Steps 2, 5 and 6. Nothing is lost |
-| The volume is gone, a snapshot is listed | Steps 2 to 7, with the snapshot. The stored passwords come back too |
-| No snapshot | Steps 2 to 7, without one. Then type the passwords in again |
+| The volume is there and healthy, the machine is not | Steps 2, 6 and 7. Nothing is lost |
+| The volume is gone, a snapshot is listed | Steps 2 to 8, with the snapshot. The stored passwords come back too |
+| No snapshot | Steps 2 to 8, without one. Then type the passwords in again |
 | No app `hupomnemata` | [Make the app](#if-the-whole-app-is-gone) first |
 
 Fly takes a snapshot daily and keeps it 5 days. Backups run daily at 08:00 UTC, and the newest 7
@@ -59,17 +59,18 @@ IMAGE=registry.fly.io/hupomnemata:<full commit>
 ```
 
 If that fails or is empty, `git ls-remote --tags origin 'deployed-*'` names deployed commits, and
-[Deploy](../HUPOMNEMATA.md#deploy) the last one written down. Never use one older than the server that made the backup: it refuses a newer database.
+[Deploy](../HUPOMNEMATA.md#deploy) the last one written down. Images are tagged with the full
+commit, so expand a short one first: `git rev-parse <short commit>`. Never use one older than the
+server that made the backup: it refuses a newer database.
 
-Then get the newest backup and its passphrase:
+Then get the newest backup:
 
 ```sh
 FILE=$(newest_backup); get_backup "$FILE" && ls -l ~/hupo-predeploy/"$FILE"
-(umask 077; backup_key hupo-backup-passphrase | tr -d '\n' > ~/hupo-predeploy/passphrase)
 ```
 
 The file name holds the date and time in UTC. Changes made after it come back only from a
-snapshot, a phone or a browser.
+newer snapshot, a phone or a browser.
 
 ## 3. Make the volume
 
@@ -94,11 +95,42 @@ The name, region and size match [`fly.toml`](fly.toml). Copy the new `vol_` id:
 VOL=<volume id>
 ```
 
-## 4. Restore the backup onto it
+## 4. Restore a backup onto it
 
-If the snapshot is newer than the backup, only run `rm ~/hupo-predeploy/passphrase` and go on to
-step 5. Otherwise restore onto a snapshot too: it replaces the database and leaves the stored
-passwords alone.
+**Always restore, also onto a snapshot.** Only a restore tells phones and browsers that the server
+went back in time. On a bare snapshot, what they synced after it never comes back, and they miss
+new changes from other devices. Rehearsed: that is what happened without the restore. The restore
+leaves the stored passwords on the volume alone.
+
+### Only if the snapshot is newer than the backup
+
+Restoring the older backup would lose what came between. So make a backup of the snapshot first.
+Start its server on a helper machine with no public address, and open a private tunnel to it:
+
+```sh
+fly machine run $IMAGE -a hupomnemata -r iad -n check -v $VOL:/data --restart no \
+  --vm-size shared-cpu-1x --vm-memory 256 --detach
+fly proxy 18080:8080 -a hupomnemata &
+B=http://127.0.0.1:18080
+api -X POST $B/api/v1/backups/run; echo
+api $B/api/v1/backups | jq '{running, lastRun: (.lastRun | {kind, status, error})}'
+```
+
+If `api` cannot connect, wait a few seconds for the tunnel and try again. Repeat the last line
+until `running` is `null` and it says `succeeded`. If the first `api` line
+answers `conflict`, the server had already started a backup by itself: wait for that one. Then
+fetch it and remove the helper:
+
+```sh
+FILE=$(newest_backup); get_backup "$FILE" && ls -l ~/hupo-predeploy/"$FILE"
+kill %1
+fly machine destroy <helper machine id> -a hupomnemata --force
+```
+
+The time in the file name must be now, in UTC. Rehearsed with a backup kept on the volume. Sending
+it to the real backup store from the helper was **not rehearsed**.
+
+### Restore
 
 The image has no shell, and a restore needs the server stopped. So start a helper machine whose
 server uses a temporary folder. That leaves `/data` free. It has no public address.
@@ -108,11 +140,13 @@ fly machine run $IMAGE -a hupomnemata -r iad -n restore -v $VOL:/data --restart 
   --vm-size shared-cpu-1x --vm-memory 256 -e OPENTODO_DATA_DIR=/tmp/idle --detach
 ```
 
-Copy the two files in, then restore:
+Copy the backup and its passphrase in, then restore:
 
 ```sh
+(umask 077; backup_key hupo-backup-passphrase | tr -d '\n' > ~/hupo-predeploy/passphrase)
 fly ssh sftp put ~/hupo-predeploy/"$FILE" /tmp/archive -a hupomnemata
 fly ssh sftp put ~/hupo-predeploy/passphrase /tmp/passphrase -a hupomnemata
+rm ~/hupo-predeploy/passphrase
 fly ssh console -a hupomnemata -u nonroot --pty=false \
   -C "/opentodo restore --data-dir /data --passphrase-file /tmp/passphrase /tmp/archive"
 ```
@@ -126,18 +160,42 @@ Remove the helper. The copied files go with it, and the volume stays.
 
 ```sh
 fly machine destroy <helper machine id> -a hupomnemata --force
-rm ~/hupo-predeploy/passphrase
 ```
 
-## 5. Start the server
+## 5. Prove the new volume
+
+Look at the restored data before anything old is removed and before phones can reach it.
 
 ```sh
+fly machine run $IMAGE -a hupomnemata -r iad -n check -v $VOL:/data --restart no \
+  --vm-size shared-cpu-1x --vm-memory 256 --detach
+fly proxy 18080:8080 -a hupomnemata &
+B=http://127.0.0.1:18080
+api $B/healthz; echo
+counts
+```
+
+- The version is `dev+` and the first 7 characters of the image's commit.
+- `counts` prints a number per kind, and the tasks, projects and notes are about what you had.
+- If `~/hupo-predeploy/items-before.json` is left from the last deploy, `lost` lists what was
+  there then and is gone now. You may have deleted some of it yourself since.
+
+Stop here if anything looks wrong, and keep the old volume. If it is right, close the tunnel,
+remove the helper and go back to the real address:
+
+```sh
+kill %1
+fly machine destroy <helper machine id> -a hupomnemata --force
+. scripts/hupo-deploy-helpers.sh
 fly volumes list -a hupomnemata
 ```
 
-It must show one volume, the one you want. With two of the same name the deploy could take the
-wrong one. Once the new one is ready, remove the old: `fly volumes destroy <old volume id> -a
-hupomnemata`. This can't be undone. In the rehearsal its snapshots were still there afterwards.
+The list must show one volume, the new one. With two of the same name the deploy could take the
+wrong one. Only now remove an old one that is still listed:
+`fly volumes destroy <old volume id> -a hupomnemata`. This can't be undone. In the rehearsal its
+snapshots were still there afterwards.
+
+## 6. Start the server
 
 ```sh
 fly deploy -c hupo/fly.toml --image $IMAGE --ha=false
@@ -145,21 +203,19 @@ fly deploy -c hupo/fly.toml --image $IMAGE --ha=false
 
 The deploy makes a new machine and attaches the volume to it.
 
-## 6. Check
+## 7. Check
 
 ```sh
 api $B/healthz; echo
 counts
 ```
 
-- The version is `dev+` and the first 7 characters of the image's commit.
-- The menu bar token works again, so `counts` prints a number per kind. In the rehearsal it was
-  the token from before the loss.
-- If `~/hupo-predeploy/items-before.json` is left from the last deploy, `lost` lists what was
-  there then and is gone now. You may have deleted some of it yourself since.
+- The version and the counts are the ones from step 5. Counts can go up as phones and browsers
+  send back what they hold. After a lost machine only, there are no earlier counts to compare.
+- The menu bar token works again. In the rehearsal it was the token from before the loss.
 - **Not rehearsed**: the checks in the browser, listed in [Check](DEPLOY.md#check), step 3.
 
-## 7. Type in again
+## 8. Type in again
 
 With a snapshot, only what changed since it was taken. Without one, everything here that you use.
 Settings such as addresses, user names and schedules are in the backup. Only the passwords and
@@ -202,9 +258,10 @@ These need nothing:
 ## What the other apps do
 
 - **While the server is down**, phones and browsers keep working on their own copy.
-- **Phones and browsers** notice the restore at their next sync and send back all they hold. The
-  newer edit wins and nothing is doubled. Rehearsed with a phone-size browser: a task added after
-  the backup came back.
+- **Phones and browsers** notice the restore of step 4 at their next sync and send back all they
+  hold. The newer edit wins and nothing is doubled. This happens only because a restore ran, not
+  because a snapshot was used. Rehearsed with a phone-size browser: tasks added after the backup,
+  and tasks synced after the snapshot, came back.
 - **A device that signed in after the backup** must sign in again. In the rehearsal it kept its
   list meanwhile and sent its late task after the sign-in. Others stay signed in.
 - **Something deleted after the backup** stays deleted if a device that saw the deletion syncs.
@@ -222,7 +279,7 @@ apps. A CalDAV request with an app password worked on the restored server.
 fly apps create hupomnemata
 ```
 
-Then do steps 2 to 7. After step 5, give the app its public addresses. The deploy did not do it in
+Then do steps 2 to 8. After step 6, give the app its public addresses. The deploy did not do it in
 the rehearsal:
 
 ```sh
@@ -255,7 +312,7 @@ If the name does not resolve on the Mac for a few minutes, it remembers the fail
 | Download the newest backup (0.8 MB) | 2 seconds |
 | Restore it on the Mac and start the server | 1 second |
 | Fly, empty volume: from no app to a running server | 73 seconds |
-| Fly, from a snapshot: new volume and deploy | 23 seconds |
+| Fly, from a snapshot: new volume and deploy, without the restore and check | 23 seconds |
 | Fly, restore a backup onto a snapshot volume | 35 seconds |
 
 These are the commands alone, run by a script. Reading, copying ids and typing passwords come on
