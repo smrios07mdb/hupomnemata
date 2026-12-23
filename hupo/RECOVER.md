@@ -229,7 +229,8 @@ counts
 ```
 
 This helper is a working server too: it can sync calendars and send reminders or email. Remove it
-as soon as the check is done, also when something looks wrong.
+as soon as the check is done, also when something looks wrong. If `api` cannot connect, wait a few
+seconds for the tunnel and try again.
 
 - The version is `dev+` and the first 7 characters of the image's commit.
 - `counts` prints a number per kind, and the tasks, projects and notes are about what you had.

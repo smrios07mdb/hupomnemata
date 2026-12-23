@@ -202,4 +202,6 @@ Keep in mind:
 - The restore keeps the replaced database on the server, listed under **Safety copies**. Delete
   it only when you need nothing from it.
 - The old server cannot restore a backup that the new server made. Use the one from Before.
-- **Not rehearsed**: what phones and browsers do after the way back.
+- **Not rehearsed**: what phones and browsers do after this way back, on the older image. After a
+  restore in the [recovery rehearsal](RECOVER.md#what-the-other-apps-do), a phone-size browser sent
+  back tasks added after the backup.

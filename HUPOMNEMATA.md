@@ -30,16 +30,25 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 | 2026-12-16 | Breathing length set from the menu bar popover (`hupo-menubar-breathe-length`): one stepper, 1–60 minutes, in the reminder panel, a new `Breathe` row with Start, and Settings › Meditation | `menubar/`, `openspec/specs/hupo-menubar/`, `docs/contributing/hupomnemata-menubar.md`, `changelog.d/Added/hupo-menubar-breathe-length.md` |
 | 2026-12-16 | Breathing overlay drawn as a bloom (`hupo-menubar-breathe-bloom`): two layers of eight translucent petals, a core and a glow, in markup and CSS only; new `--calm-rose` and `--bo-*` tokens in light and dark | `menubar/`, `openspec/specs/hupo-menubar/`, `docs/contributing/hupomnemata-menubar.md`, `changelog.d/Changed/hupo-menubar-breathe-bloom.md` |
 | 2026-12-16 | Breathing overlay's time left stays legible over bright screens (`hupo-menubar-time-left-legibility`): a brighter ink in dark and a text halo, from two tokens; contrast over a white page 3.54 → 7.52 (dark) and 3.93 → 5.07 (light) | `menubar/src/menubar.css`, `menubar/src/dark.css`, `openspec/specs/hupo-menubar/`, `changelog.d/Fixed/hupo-menubar-time-left-legibility.md` |
+| 2026-12-22 | Running the fork: deploy guide and script, recovery guide, daily server and backup watch, weekly upstream check and menu bar audit, menu bar Rust tests in CI, rules for Claude sessions, what runs where | `hupo/`, `scripts/hupo-*`, `.github/workflows/hupo-*.yml`, `.claude/rules/hupo.md` |
+| 2026-12-23 | Assistant tools to read and change settings and to pause a habit (`hupo-assistant-settings`, `hupo-habit-pause`); the app shows a pause and resumes it. Upstream lines: "Merging upstream" | `internal/agenttools/`, `internal/habits/hupo_pause.go`, `web/src/lib/hupo/`, `web/src/app/hupo/`, `openspec/specs/hupo-assistant-settings/`, `openspec/specs/hupo-habit-pause/`, `docs/contributing/hupomnemata-assistant.md`, `changelog.d/Added/hupo-assistant-settings.md`, `changelog.d/Added/hupo-habit-pause.md` |
 
 ## Deploy
 
 - Step by step, with checks and the way back: [`hupo/DEPLOY.md`](hupo/DEPLOY.md).
 - If the machine, the volume or the app is lost: [`hupo/RECOVER.md`](hupo/RECOVER.md).
 - Config: `hupo/fly.toml` (app `hupomnemata`, region `iad`, https://hupomnemata.fly.dev). One machine, 256 MB shared-cpu-1x, one 1 GB volume, no dedicated IPv4.
-- Image: `.github/workflows/hupo-image.yml` tests every push to `hupo` and pushes `registry.fly.io/hupomnemata:<full sha>` (and `:hupo`). It never deploys.
-- Pull requests: `.github/workflows/hupo-pr.yml` tests every pull request into `hupo`. It pushes no image and reads no secret.
-- Before a deploy, take a manual backup (`POST /api/v1/backups/run`).
-- Deploy from the Mac, once `hupo-image.yml` is green for that SHA: `fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:<full sha> --ha=false`.
+- Image: `.github/workflows/hupo-image.yml` tests a push to `hupo` and pushes `registry.fly.io/hupomnemata:<full sha>` (and `:hupo`). A push that changes only documents or the menu bar app builds no image. It never deploys.
+- Pull requests: `.github/workflows/hupo-pr.yml` tests every pull request into `hupo`, and the menu bar app when it changed. It pushes no image and reads no secret.
+- Deploy from the Mac with `scripts/hupo-deploy.sh`, in a clone on `hupo`:
+
+  ```sh
+  scripts/hupo-deploy.sh --dry-run   # every check up to the deploy; changes nothing
+  scripts/hupo-deploy.sh             # backs up, then deploys after you type DEPLOY
+  scripts/hupo-deploy.sh --back      # the old image again, then the restore steps
+  ```
+
+  It deploys the newest green image and pushes the `deployed-*` tag. The script has not been run against Fly or the live server. The steps by hand are in [`hupo/DEPLOY.md`](hupo/DEPLOY.md), "By hand"; they take a manual backup before the deploy.
 - After a deploy, `/healthz` reports `dev+<short sha>` as `version`, but only to a request with an API token or a session; anyone else gets an empty `version`. Check it with the menu bar app's token:
 
   ```sh
@@ -58,9 +67,10 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
   done
   ```
 - Actions secret `FLY_API_TOKEN`: Fly deploy token `hupo-image`, expires 2027-12-09.
-- Backups: Backblaze B2 (the bucket is in the Keychain item `hupo-b2-bucket`), prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted.
+- Watch: `.github/workflows/hupo-watch.yml` checks each day that the server answers and that the newest backup arrived. Its four Actions secrets are `HUPO_WATCH_S3_ENDPOINT`, `HUPO_WATCH_S3_BUCKET`, `HUPO_WATCH_S3_KEY_ID` and `HUPO_WATCH_S3_KEY`. `hupo/make-watch-key.sh` makes them, with a Backblaze key (`hupo-watch`) that can only list file names. A backup made by hand or by a deploy counts too, so it can hide one missed daily backup.
+- Backups: Backblaze B2 (the bucket is in the Keychain item `hupo-b2-bucket`), prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted. They leave out `secrets/` and `branding/` (the uploaded logo). Upstream's `docs/self-hosting/branding.md` says the logo is in backups; it is not.
 - Settings → About reads **Self-built**: the image has no web signing key, so updates are not signature-checked.
-- Every upstream workflow is disabled in the fork. Only `hupo-image.yml`, `hupo-pr.yml` and `hupo-upstream.yml` run. After each upstream merge, disable any new one.
+- Every upstream workflow is disabled in the fork. Five fork workflows run: `hupo-image.yml`, `hupo-menubar-cache.yml`, `hupo-pr.yml`, `hupo-upstream.yml` and `hupo-watch.yml` (the table in [`hupo/ARCHITECTURE.md`](hupo/ARCHITECTURE.md#github-workflows)). After each upstream merge, disable any new one.
 - Menu bar app: built and signed on the Mac (`menubar/README.md`); it needs no server deploy. Replace the installed app at the same path, so open-at-login and the macOS permission grants keep working, and keep the old bundle as the rollback copy.
 
 ### Decisions (P5): deployment
@@ -69,7 +79,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Config in `hupo/fly.toml`, not `deploy/hupomnemata/`: `scripts/deploy-check.mjs` fails on any `deploy/<folder>` without an upstream checker.
 - The image workflow builds and pushes only; deploys run from the Mac with an explicit SHA, so a push never changes the live server.
 - Unsigned web app (Self-built), accepted.
-- Restore drill on the Mac with `bin/opentodo restore` at the deployed commit into a throwaway data dir, not a scratch Fly volume.
+- Restore drills run on the Mac, with `bin/opentodo restore` at the deployed commit into a throwaway data dir. The recovery rehearsal also used a throwaway Fly app, with made-up data only: a copy of real data could message real devices.
 - Region `iad`: `mia` is not offered by `fly platform regions`.
 - The `check` job builds the web app (`scripts/ci-web-build.sh`) before `go test ./...`: `internal/web` embeds `dist`.
 - `superfly/flyctl-actions` is pinned to tag `1.6` (`ed8efb3`, same commit as `v1`) with the comment `# v1.6.0`: the repo check wants vX.Y.Z and the tag has no patch number.
@@ -77,17 +87,18 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 ## Known test failures on a Mac (P1)
 
-The Mac needs a case-sensitive volume and Node 24 (Homebrew's default `node` can be newer; put `node@24` on `PATH`).
+The Mac needs Node 24 (Homebrew's default `node` can be newer; put `node@24` on `PATH`). A case-insensitive disk, the macOS default, works.
 
 - `TestTaskPageLiveRead`: flaky (a comment and a publish in the same millisecond).
 - `link.test.ts`: "writes one dark theme", "a light and dark pair", "every key as the vector".
 - `deploy-check`: "theme-kit/: one module that reads, links and colours themes as the app does".
+- On a heavily loaded Mac, a full web run can also time out or miss a time budget, for example in the `syncLeader`, `personalStaysSealed` and `notes` tests. Run those files again alone.
 
 The theme failures come from arm64 zlib writing different deflate bytes than the x86 test vectors; both decode to the same themes. They pass on Linux, where only `TestTaskPageLiveRead` can fail (run the job again).
 
 ## Upstream check
 
-Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes the next step, merge or deploy, in the run summary. **Live** is the newest `deployed-*` tag, which the deploy script pushes. A deploy by hand needs that tag too (`hupo/DEPLOY.md`, "By hand"), or the check reads the older one. Before the first tag, the merged release stands in for it. The run is red when:
+Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes the next step, merge or deploy, in the run summary. **Live** is the newest `deployed-*` tag, which the deploy script pushes. A deploy by hand needs that tag too (`hupo/DEPLOY.md`, "By hand"), or the check reads the older one. Before the first tag, the merged release stands in for it, so the 7-day rule below cannot fire. No tag exists until the first deploy. The run is red when:
 
 - a release with a Security section is newer than what is live;
 - the newest merged release has not been deployed for more than 7 days;
@@ -95,6 +106,8 @@ Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes
 - upstream cannot be read.
 
 After going back to the old image, remove the newer tag (`scripts/hupo-deploy.sh --back` prints the command), or the check takes it as live.
+
+A comment in `hupo-pr.yml` still calls this check monthly. Fix it in a change that runs the menu bar jobs anyway, since any edit to that file starts them.
 
 ## Merging upstream
 
@@ -159,6 +172,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - **Accounts.** Sign-out: stop, one drain with a 5 s limit, then clear the token. `hup:mb:ledger-owner` holds the `/me` id; a different user triggers `sessions_clear` before the first write and forgets `hup:mb:live`, `hup:mb:live-done` and `hup:mb:hosts`. Rows leave the ledger only by ack after their writes, or by clear on an account change.
 - `pomodoro.rs` stores a break's start (`end_phase` sets `started_at`), so `snapshot_json` can give a break's `startedAt`.
 - **Habit log side effect.** Logging a recurring habit done creates a completed occurrence copy of the task (`PlanHabitLog` returns a `Create`), titled like the habit with `habit` and `recurrence` null.
+
+### Decisions: habit pause (assistant tools)
+
+- **Stored as** skipped records plus a moved due date for a pause with a return date. A pause without an end borrows `habit_graduated_at`, and resuming writes the skipped records. `habit_paused` says which.
+- **Rejected:** a date range that every reader applies. An older client would show the days as due, then missed.
+- **Resuming** removes only the records the pause stamped, so a day the person skipped inside a pause stays skipped.
+- Details: `docs/contributing/hupomnemata-assistant.md`.
 
 ### Decisions (P8): site block groups
 
