@@ -57,9 +57,37 @@ page says where each part runs. How the app works inside is in upstream's
 | [`hupo-pr.yml`](../.github/workflows/hupo-pr.yml) | A pull request into `hupo` | Tests the web app and server, and the menu bar app if it changed |
 | [`hupo-image.yml`](../.github/workflows/hupo-image.yml) | A push to `hupo`, or by hand | Tests, builds the server image, pushes it to Fly's registry. Never deploys |
 | [`hupo-upstream.yml`](../.github/workflows/hupo-upstream.yml) | Monthly, or by hand | Counts the OpenTodo releases the fork lacks. Fails on a security fix or 3 or more |
+| [`hupo-watch.yml`](../.github/workflows/hupo-watch.yml) | Daily after the backup, or by hand | Checks the server answers and the newest backup arrived. See [the watch](#the-watch) |
 
 A push that changes only documents or the menu bar app builds no image. Upstream's workflows are
 turned off in the fork.
+
+## The watch
+
+GitHub emails you when the daily run is red. It is red when:
+
+- the server does not answer `/healthz` with status ok, after three tries;
+- the newest encrypted backup is 26 hours old or more, or there is none;
+- the newest backup is under half the size of the one before it.
+
+The log shows ages and sizes. A backup made by hand or by a deploy counts too, so it can hide
+one missed daily backup.
+
+Set it up once, on the Mac, with the Backblaze master key at hand:
+
+```sh
+hupo/make-watch-key.sh
+```
+
+It makes a key that can only list the file names of the backup bucket, and saves it as four
+Actions secrets. It cannot open, change or delete a backup. To replace the key, delete
+`hupo-watch` in Backblaze and run the script again.
+
+To run the watch by hand:
+
+```sh
+gh workflow run hupo-watch.yml -R "$(git remote get-url origin)" --ref hupo
+```
 
 ## The Mac
 
