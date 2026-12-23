@@ -1,65 +1,57 @@
 # Deploy Hupomnemata
 
-Run this on the Mac, from a clone of this repo, in one `zsh` window.
+Run this on the Mac, from a clone of this repo.
+
+```sh
+git switch hupo && git pull
+scripts/hupo-deploy.sh --dry-run
+scripts/hupo-deploy.sh
+```
+
+1. `--dry-run` does every check up to the deploy and changes nothing. It takes no backup: it
+   downloads the newest one to a temporary folder, to prove the backup store answers, then
+   deletes it.
+2. The second command asks you to quit the menu bar app, takes and downloads a backup, and shows
+   a summary. It deploys only after you type `DEPLOY`.
+3. It then checks the version and the counts, pushes the tag `deployed-<date>-<commit>` and lists
+   what is left to check in the browser.
+
+It stops at the first surprise and says whether anything was deployed. To go back:
+
+```sh
+scripts/hupo-deploy.sh --back
+```
+
+That puts the old image back and prints the restore steps. **Do the restore too**:
+[Way back](#way-back) says why.
+
+`git ls-remote --tags origin 'deployed-*'` lists what was deployed.
+
+**Not rehearsed**: the script itself against Fly and the live server. Its tests use fake commands.
+
+## By hand
+
+The same steps, for when the script cannot be used. Use one `zsh` window.
 
 Rehearsed on 2026-12-22 on a copy of that day's backup, going from `45f8e3d` (OpenTodo 1.17.2)
 to `a24a973` (OpenTodo 1.25.2). Both servers ran on the Mac with all outgoing connections
 blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
-## Before
+### Before
 
 1. Check you are signed in: `fly auth whoami` and `gh auth status`.
-2. Set up the window. The helpers go into a file, so a new window can load them again.
+2. Set up the window. The [helpers](../scripts/hupo-deploy-helpers.sh) are the ones the script uses.
 
    ```sh
    git switch hupo && git pull
-   R=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
    mkdir -p ~/hupo-predeploy && chmod 700 ~/hupo-predeploy
-   cat > ~/hupo-predeploy/setup.sh <<'EOF'
-   B=https://hupomnemata.fly.dev
-   api() {
-     printf 'Authorization: Bearer %s\n' "$(security find-generic-password -s net.mdblabs.hupomnemata.menubar -a api-token -w)" |
-       curl -sS --fail-with-body -H @- "$@"
-   }
-   counts() {
-     api $B/api/v1/export |
-       jq -r 'to_entries[] | select(.value | type == "array") | "\(.key) \(.value | length)"' | sort
-   }
-   # One line of ids per item. No titles or text.
-   items() {
-     api $B/api/v1/export |
-       jq -c 'if .format != "opentodo-export" then error("no export") else . end |
-         [to_entries[] | select(.value | type == "array") | .key as $kind | .value[] |
-         {kind: $kind, id, deleted_at, project_id, parent_id, task_id, note_id, series_id}]'
-   }
-   # Saved items that are gone now, leaving out what Trash cleanup removes.
-   lost() {
-     items > ~/hupo-predeploy/items-now.json || return
-     jq -rn --slurpfile old ~/hupo-predeploy/items-before.json --slurpfile new ~/hupo-predeploy/items-now.json '
-       ($old[0] // error("no saved list")) as $old | ($new[0] // error("no current list")) as $new |
-       ((now - 30 * 86400) * 1000) as $cut |
-       def has($set; $id): $set[$id // ""] // false;
-       def ids: map({(.id): true}) | add // {};
-       def grow: . as $g | ($g + ([$old[] | select(
-           has($g; .task_id) or has($g; .note_id)
-           or ((.kind | IN("tasks", "sections", "fields", "notes", "rules", "forms")) and has($g; .project_id))
-           or (.kind == "tasks" and .deleted_at != null and has($g; .parent_id))
-           or (.kind == "habit_tallies" and has($g; .series_id))
-         )] | ids)) as $n | if ($n | length) == ($g | length) then $g else $n | grow end;
-       ([$old[] | select((.kind | IN("tasks", "projects", "notes", "attachments"))
-           and .deleted_at != null and .deleted_at < $cut)] | ids | grow) as $cleaned |
-       ($new | map({(.kind + " " + .id): true}) | add // {}) as $have |
-       [$old[] | select((has($have; .kind + " " + .id) or has($cleaned; .id)) | not)] |
-       "lost: \(length)", (group_by(.kind)[] | "  \(.[0].kind) \(length)")'
-   }
-   EOF
-   . ~/hupo-predeploy/setup.sh
+   . scripts/hupo-deploy-helpers.sh
    ```
 
 3. Name the two images. `OLD` runs now. `NEW` is the newest commit with a green image.
 
    ```sh
-   OLD=$(git rev-parse "$(api $B/healthz | jq -r .version | cut -d+ -f2)")
+   OLD=$(git rev-parse "$(live_version | cut -d+ -f2)")
    NEW=$(gh run list -R $R --workflow hupo-image.yml --branch hupo --status success -L 1 --json headSha -q '.[0].headSha')
    gh run list -R $R --workflow hupo-image.yml --commit "$OLD" --json conclusion -q '.[].conclusion'
    echo "OLD=$OLD; NEW=$NEW" | tee ~/hupo-predeploy/images.sh
@@ -81,18 +73,7 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 5. Keep a copy on the Mac. The server keeps 7 backups, so this one is deleted after about a week.
 
    ```sh
-   (
-     cd ~/hupo-predeploy || exit
-     k() { security find-generic-password -a hupomnemata -s "$1" -w; }
-     EP=$(k hupo-b2-endpoint); EP=${EP#https://}; EP=${EP%/}
-     ROOT="https://$EP/$(k hupo-b2-bucket)"
-     s3() {
-       printf 'user = "%s:%s"\n' "$(k hupo-b2-key-id)" "$(k hupo-b2-app-key)" |
-         curl -sS --fail -K - --aws-sigv4 "aws:amz:$(echo "$EP" | cut -d. -f2):s3" "$@"
-     }
-     KEY=$(s3 "$ROOT?list-type=2&prefix=hupomnemata%2F" | grep -o '<Key>[^<]*' | sed 's/<Key>//' | sort | tail -1)
-     s3 -o "${KEY##*/}" "$ROOT/$KEY" && ls -l "${KEY##*/}"
-   )
+   FILE=$(newest_backup) && get_backup "$FILE" && ls -l ~/hupo-predeploy/"$FILE"
    ```
 
    The date and time in the file name (UTC) must be the backup you just took.
@@ -107,7 +88,7 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
    `lost` must print `lost: 0` here.
 
-## Deploy
+### Deploy
 
 **Not rehearsed** on Fly.
 
@@ -117,7 +98,7 @@ fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:$NEW --ha=false
 
 The new server upgrades the database when it starts. In the rehearsal no item was lost or changed.
 
-## Check
+### Check
 
 1. The version must be `dev+` and the first 7 characters of `NEW`.
 
@@ -162,7 +143,7 @@ The new server upgrades the database when it starts. In the rehearsal no item wa
    (cd ~/hupo-predeploy && ls opentodo-* | sed '$d' | xargs rm -f --)
    ```
 
-## Way back
+### Way back
 
 Use it if Check fails or the new server does not start.
 
@@ -175,7 +156,7 @@ The order is: old image first, then restore in the app.
    load the helpers and image names, also in a new window.
 
    ```sh
-   . ~/hupo-predeploy/setup.sh
+   . scripts/hupo-deploy-helpers.sh
    . ~/hupo-predeploy/images.sh
    fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:$OLD --ha=false
    ```
@@ -205,6 +186,8 @@ The order is: old image first, then restore in the app.
 
    If a number is lower, run `lost`. The old server cleans the Trash too, so `lost: 0` means the
    restore is good.
+5. Remove the tag of the deploy you took back, if the script pushed one:
+   `git push origin :refs/tags/deployed-<date>-<commit>`.
 
 Keep in mind:
 

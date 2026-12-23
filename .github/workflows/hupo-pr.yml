@@ -55,6 +55,9 @@ jobs:
         working-directory: web
       # The monthly upstream check (hupo-upstream.yml). No other job runs its tests.
       - run: node --test scripts/hupo-upstream-gap.test.mjs
+      # The deploy script, against fake fly, gh, curl and security commands. It deploys nothing.
+      - run: shellcheck -S warning scripts/hupo-deploy.sh scripts/hupo-deploy-helpers.sh
+      - run: node --test scripts/hupo-deploy.test.mjs
 
   go:
     name: Go tests
