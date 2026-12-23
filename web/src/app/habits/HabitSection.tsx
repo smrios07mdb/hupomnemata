@@ -18,6 +18,8 @@ import { navigate } from '../router'
 import { pickDay } from './habitUndo'
 import { openDayNote } from './dayNoteStore'
 import { composing } from '../../lib/composeKey'
+import { pauseOf } from '../../lib/hupo/habitPause'
+import { HabitPaused } from '../hupo/HabitPaused'
 
 // Note on a past day (habit-notes D2): the dialog loads when a day's note opens.
 const DayNoteHost = lazy(() => import('./DayNoteDialog').then((m) => ({ default: m.DayNoteHost })))
@@ -45,6 +47,7 @@ export function HabitSection({ task, related, today }: { task: Task; related: re
   if (choice === undefined || choice === 'off') return null
   const stats = enabled && task.habit ? habitStats(task, related, today) : null
   const graduated = isGraduated(task)
+  const paused = !!pauseOf(task, today)
   const undo = (p: Promise<{ entry: { id: string }; label: string } | null>) => act(p.then((r) => { if (r?.entry) showUndoToast(r.label, r.entry.id) }))
   return (
     <div className="space-y-2 pt-2" data-habit>
@@ -59,7 +62,8 @@ export function HabitSection({ task, related, today }: { task: Task; related: re
           <button type="button" className="text-accent underline" onClick={() => navigate({ view: 'settings', section: 'account', page: 'profile', anchor: 'how-you-work' })}>{t('Turn it off in How you work')}</button>
         </p>
       )}
-      {enabled && task.habit && graduated && (
+      {enabled && paused && <HabitPaused task={task} today={today} />}
+      {enabled && task.habit && graduated && !paused && (
         <div className="flex items-center gap-2" data-habit-graduated>
           <p className="min-w-0 flex-1 text-meta text-muted">{t('Graduated')} · {t('{n, plural, one {Kept for # day} other {Kept for # days}}', { n: keptDays(task, related) })}</p>
           <Button size="sm" variant="secondary" onClick={() => undo(resume(task.id))} data-resume>{t('Resume')}</Button>
@@ -82,7 +86,7 @@ export function HabitSection({ task, related, today }: { task: Task; related: re
           <Suspense fallback={null}><DayNoteHost /></Suspense>
         </>
       )}
-      {stats && !graduated && (
+      {stats && !graduated && !paused && (
         <Button size="sm" variant="ghost" icon="graduation-cap" onClick={() => undo(graduate(task.id))} data-graduate>{t('Graduate')}</Button>
       )}
     </div>

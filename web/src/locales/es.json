@@ -3597,6 +3597,7 @@
   "Pause": "Pausar",
   "Pause all routines": "Pausar todas las rutinas",
   "Paused": "En pausa",
+  "Paused until {date}": "En pausa hasta el {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "En pausa: editada por {who}. Vuelve a activarla para que se ejecute como tú.",
   "Paused: it ran too often": "En pausa: se ejecutó demasiadas veces",
   "Paused: the time entry was stopped on another device. Start again to go on.": "En pausa: el registro de tiempo se detuvo en otro dispositivo. Vuelve a empezar para seguir.",

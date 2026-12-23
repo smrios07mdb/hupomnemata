@@ -46,6 +46,8 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 		"list_objectives": "",
 		// Not offered in the app either (calendar-event-edits D8): the disclosure does not name event titles.
 		"list_calendar_events": "",
+		// Nor is this one (fork, hupo-assistant-settings).
+		"get_settings": "",
 	}
 	reg := agenttools.New(nil, agenttools.Options{})
 	reads := 0
@@ -63,7 +65,7 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 			t.Errorf("%s: %q is not in consentFields", d.Name, entry)
 		}
 	}
-	if reads < len(covers)-2 {
+	if reads < len(covers)-3 {
 		t.Fatalf("only %d read tools listed", reads)
 	}
 }

@@ -3895,6 +3895,7 @@
   "Pause": "Пауза",
   "Pause all routines": "Приостановить все процедуры",
   "Paused": "Приостановлено",
+  "Paused until {date}": "Приостановлено до {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "Приостановлено: изменено пользователем {who}. Включите снова, чтобы запускать от своего имени.",
   "Paused: it ran too often": "Приостановлено: запускалась слишком часто",
   "Paused: the time entry was stopped on another device. Start again to go on.": "Приостановлено: запись времени остановлена на другом устройстве. Запустите снова, чтобы продолжить.",

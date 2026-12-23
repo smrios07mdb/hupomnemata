@@ -3597,6 +3597,7 @@
   "Pause": "Pausieren",
   "Pause all routines": "Alle Routinen pausieren",
   "Paused": "Pausiert",
+  "Paused until {date}": "Pausiert bis {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "Pausiert: bearbeitet von {who}. Schalte sie wieder ein, damit sie als du läuft.",
   "Paused: it ran too often": "Pausiert: lief zu oft",
   "Paused: the time entry was stopped on another device. Start again to go on.": "Pausiert: Die Zeiterfassung wurde auf einem anderen Gerät beendet. Starte erneut, um weiterzumachen.",

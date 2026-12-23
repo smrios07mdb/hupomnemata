@@ -47,6 +47,9 @@ type Habit struct {
 	KeptDays    int     `json:"kept_days"`
 	GraduatedAt *string `json:"graduated_at"`
 	Encrypted   bool    `json:"encrypted,omitempty"`
+	// A pause (hupo-habit-pause): paused_until is the day the habit is back, null without an end.
+	Paused      bool    `json:"paused"`
+	PausedUntil *string `json:"paused_until"`
 	// A target habit (habit-targets D1): check-ins per period ("week" or
 	// "month"); kept counts the current period, met says it holds the target.
 	Target int    `json:"target,omitempty"`
@@ -96,6 +99,9 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	if text == nil {
 		text = display
 	}
+	if h, ok := pausedView(id, row, tasks, today, text, opts); ok {
+		return h
+	}
 	h := Habit{ID: id, Untrusted: Text{Title: text(row, "title"), Tiny: text(row, "habit_tiny"), Anchor: text(row, "habit_anchor")},
 		Rule: row.String("recurrence")}
 	if pid := row.String("project_id"); pid != "" {
@@ -136,7 +142,7 @@ func List(tasks []opsync.Entity, today string, graduated bool, visible func(opsy
 	by := rowsBySeries(tasks)
 	out := []Habit{}
 	for _, t := range tasks {
-		if !IsOpen(t) || (IsGraduated(t) && !graduated) || (visible != nil && !visible(t)) || continued(t, tasks) {
+		if !IsOpen(t) || (IsGraduated(t) && !graduated && !Paused(t, today)) || (visible != nil && !visible(t)) || continued(t, tasks) {
 			continue
 		}
 		id := t.String("id")
@@ -189,6 +195,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 	if text == nil {
 		text = display
 	}
+	row, tasks = Shown(id, row, tasks, today)
 	notes := map[string]string{}
 	pieces := opsync.Lineage(id, row, tasks)
 	for _, t := range tasks {

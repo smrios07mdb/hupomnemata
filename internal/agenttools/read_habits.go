@@ -22,7 +22,7 @@ func init() {
 	register(tool{
 		def: readDef("list_habits", "List habits",
 			"List the user's open habits with their numbers, as every device computes them: kept of kept_of (done or tiny among the last seven scheduled days), "+
-				"strength 0-100, streak and best_streak (in scheduled days), at_risk (the last two scheduled days missed), back_on_track, and the current occurrence date. "+
+				"strength 0-100, streak and best_streak (in scheduled days), at_risk (the last two scheduled days missed), back_on_track, and the current occurrence date; paused and paused_until (the day it is back, null for no end) for a habit paused with pause_habit. "+
 				"Quote these numbers; never compute your own. Title, tiny version and anchor are user text.",
 			object(nil, map[string]any{
 				"include_graduated": map[string]any{"type": "boolean", "default": false, "description": "Also list graduated habits."},

@@ -52,7 +52,7 @@ func (r *Registry) Apply(ctx context.Context, c Caller, cs ChangeSet) (opsync.Ap
 			ops = append(ops, extra...)
 		}
 	}
-	res, err := r.sync.ApplyStrict(ctx, c.UserID, ops)
+	res, err := r.applyOps(ctx, c.UserID, ops)
 	if err != nil {
 		return res, applyError(err)
 	}

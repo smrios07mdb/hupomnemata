@@ -4097,6 +4097,7 @@
   "Pause all routines": "Pausa alla rutiner",
   "Pause reminders": "Pausa påminnelser",
   "Paused": "Pausad",
+  "Paused until {date}": "Pausad till {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "Pausad: redigerad av {who}. Slå på den igen för att köra den som dig.",
   "Paused: it ran too often": "Pausad: den kördes för ofta",
   "Paused: the time entry was stopped on another device. Start again to go on.": "Pausad: tidsposten stoppades på en annan enhet. Starta igen för att fortsätta.",

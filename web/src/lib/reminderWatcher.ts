@@ -6,6 +6,7 @@
 import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
 import { logicalDay } from './dates'
+import { pauseOf } from './hupo/habitPause'
 import { db, getMeta, setMeta } from './db'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
@@ -81,6 +82,7 @@ export function dueReminders(
     if (heldAway(away, r.fire_at)) continue
     // A graduated habit fires no reminder (habits-home D7).
     if (task?.habit_graduated_at != null) continue
+    if (task && pauseOf(task, logicalDay(now))) continue
     if (inQuietProject(task?.project_id, projects)) continue
     const s = shown[r.id]
     if (s && s.by === 'sw' && s.fireAt === r.fire_at) continue

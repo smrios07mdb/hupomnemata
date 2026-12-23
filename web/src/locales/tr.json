@@ -3901,6 +3901,7 @@
   "Pause": "Duraklat",
   "Pause all routines": "Tüm rutinleri duraklat",
   "Paused": "Duraklatıldı",
+  "Paused until {date}": "{date} tarihine kadar duraklatıldı",
   "Paused: edited by {who}. Turn it on again to run it as you.": "Duraklatıldı: {who} tarafından düzenlendi. Sizin adınıza çalışması için tekrar açın.",
   "Paused: it ran too often": "Duraklatıldı: çok sık çalıştı",
   "Paused: the time entry was stopped on another device. Start again to go on.": "Duraklatıldı: zaman kaydı başka bir cihazda durduruldu. Devam etmek için yeniden başlatın.",

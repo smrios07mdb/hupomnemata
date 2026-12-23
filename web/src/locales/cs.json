@@ -3977,6 +3977,7 @@
   "Pause all routines": "Pozastavit všechny rutiny",
   "Pause reminders": "Pozastavit připomínky",
   "Paused": "Pozastaveno",
+  "Paused until {date}": "Pozastaveno do {date}",
   "Paused: edited by {who}. Turn it on again to run it as you.": "Pozastaveno: upravil to {who}. Znovu to zapni, aby to běželo jako ty.",
   "Paused: it ran too often": "Pozastaveno: běželo to příliš často",
   "Paused: the time entry was stopped on another device. Start again to go on.": "Pozastaveno: záznam času byl zastaven na jiném zařízení. Pro pokračování spusť znovu.",
