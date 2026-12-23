@@ -128,6 +128,8 @@ jobs:
         with:
           persist-credentials: false
       # The runner's own stable Rust. Its version is part of the cache key.
+      # hupo-menubar-cache.yml saves this cache on hupo; keep its paths and key in step.
+      # An exact hit saves nothing here, so only a changed Cargo.lock stores a copy.
       - id: rust
         run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
