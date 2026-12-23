@@ -62,6 +62,10 @@ jobs:
       # file lists and fake curl, gh and security commands. It calls nothing outside the runner.
       - run: shellcheck -S warning hupo/make-watch-key.sh
       - run: node --test scripts/hupo-watch.test.mjs
+      # The weekly menu bar audit (hupo-upstream.yml), against fake npm and cargo-audit.
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+        working-directory: scripts/hupo-audit
+      - run: node --test scripts/hupo-audit/audit.test.mjs
 
   go:
     name: Go tests
@@ -103,5 +107,37 @@ jobs:
         working-directory: menubar
       - run: npm run typecheck
         working-directory: menubar
-      - run: npm test
+      # The three time zones menubar/README.md names.
+      - run: |
+          for z in America/New_York UTC Asia/Tokyo; do
+            echo "TZ=$z"
+            TZ=$z npm test
+          done
         working-directory: menubar
+
+  # The Rust side uses macOS APIs, so it needs a Mac. cargo test only: no app bundle is
+  # built or signed, and the web view's files are not needed.
+  menubar-rust:
+    name: Menubar Rust tests
+    needs: changes
+    if: needs.changes.outputs.menubar == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's own stable Rust. Its version is part of the cache key.
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            menubar/src-tauri/target
+          key: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('menubar/src-tauri/Cargo.lock') }}
+          restore-keys: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - run: cargo test --locked
+        working-directory: menubar/src-tauri
