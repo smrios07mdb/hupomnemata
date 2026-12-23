@@ -50,6 +50,27 @@ Each Mac's certificate is its own, so compare two builds from the same Mac.
 Check a build with `codesign -dv --verbose=2 <app>` and
 `codesign --verify --deep --strict <app>`.
 
+## Install
+
+From the clone, on `hupo` and clean:
+
+```sh
+git switch hupo && git pull --ff-only
+PATH="/opt/homebrew/opt/node@24/bin:$HOME/.cargo/bin:$PATH" scripts/hupo-menubar-install.sh
+```
+
+It checks the tools, the signing identity and the clone, then builds the app
+and verifies its signature. Only then does it quit the running app, put the new
+one at the same path and start it. The path is the one in the open-at-login
+file, else `/Applications`. A quit stops a running focus, so install between
+sessions. It stops at the first surprise and says whether anything was
+replaced.
+
+- `--dry-run` does every check and the build, and replaces nothing.
+- `--back` puts the app from before the last install back. It is kept in
+  `~/hupo-menubar-previous/`, and only the newest one: if a new build
+  misbehaves, run `--back` before you install again.
+
 ## Sessions on the server
 
 Since P7 focus and breathing sessions reach the server as plain time entries
