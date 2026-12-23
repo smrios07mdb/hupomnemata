@@ -167,20 +167,13 @@ func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, 
 	var out []Write
 	if p.Until == "" {
 		patch["habit_graduated_at"] = json.RawMessage("null")
-		// Whatever moved the due date since (a day logged during the pause, a date
-		// set by hand), the paused days are skipped and it is due from today. A rule that
-		// ended during the pause leaves the habit where it stood.
-		if next := scheduleOf(id, row, tasks).nextFree(today); next != "" {
-			if next != due {
-				maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
-			}
-			out = measureOf(id, row, tasks, opts).skipDays(id, row, tasks, p.From, today, now)
-		}
-		return append(out, Write{ID: id, Patch: patch}), nil
+		ws := fill(id, row, tasks, p.From, today, now, opts)
+		maps.Copy(ws[len(ws)-1].Patch, patch)
+		return ws, nil
 	}
-	// A day with part of its amount logged was not skipped: it is due again too.
+	// A scheduled day with part of its amount logged was not skipped: it is due again too.
 	first := ""
-	if m := measureOf(id, row, tasks, opts); m.records[today] == Partial {
+	if m := measureOf(id, row, tasks, opts); m.records[today] == Partial && m.sched(today) {
 		first = today
 	}
 	for _, piece := range opsync.Lineage(id, row, tasks) {
@@ -198,6 +191,21 @@ func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, 
 		maps.Copy(patch, opsync.HupoMovedDates(row, due, first))
 	}
 	return append(out, Write{ID: id, Patch: patch}), nil
+}
+
+// fill are the writes of a pause without an end written out to the day before
+// back: its days skipped, and due from back on, whatever moved the due date
+// since (a day logged during the pause, a date set by hand). A rule with no day
+// left has its days skipped all the same and keeps its due date. The series' own
+// write is last.
+func fill(id string, row opsync.Entity, tasks []opsync.Entity, from, back string, now int64, opts Options) []Write {
+	patch := map[string]json.RawMessage{}
+	due := dueDate(row)
+	if next := scheduleOf(id, row, tasks).nextFree(back); next != "" && next != due {
+		maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
+	}
+	out := measureOf(id, row, tasks, opts).skipDays(id, row, tasks, from, back, now)
+	return append(out, Write{ID: id, Patch: patch})
 }
 
 // nextFree is the first scheduled day from from on without a record, or "".
@@ -297,13 +305,12 @@ func lay(id string, row opsync.Entity, tasks []opsync.Entity, ws []Write) (opsyn
 // without an end as if it were written out to tomorrow, so its days read as
 // skipped; any other habit as it is stored.
 func Shown(id string, row opsync.Entity, tasks []opsync.Entity, today string, opts Options) (opsync.Entity, []opsync.Entity) {
-	if p, ok := PauseOf(row, today); !ok || p.Until != "" {
+	p, ok := PauseOf(row, today)
+	if !ok || p.Until != "" || pausable(row, tasks) != nil {
 		return row, tasks
 	}
-	ws, err := PlanPause(id, row, tasks, AddDays(today, 1), 1, today, opts)
-	if err != nil {
-		return row, tasks
-	}
+	ws := fill(id, row, tasks, p.From, AddDays(today, 1), 1, opts)
+	ws[len(ws)-1].Patch["habit_graduated_at"] = json.RawMessage("null")
 	return lay(id, row, tasks, ws)
 }
 

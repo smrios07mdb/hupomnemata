@@ -25,7 +25,7 @@ export function useShownHabits(today: string): readonly Task[] | undefined {
 const pausedText = (pause: Pause) => (pause.until ? t('Paused until {date}', { date: formatDate(pause.until, 'compact') }) : t('Paused'))
 
 function ResumeButton({ task }: { task: Task }) {
-  return <Button size="sm" variant="secondary" onClick={() => act(resume(task.id).then((r) => { if (r?.entry) showUndoToast(r.label, r.entry.id) }))} data-resume>{t('Resume')}</Button>
+  return <Button size="sm" variant="secondary" className="touch-target" onClick={() => act(resume(task.id).then((r) => { if (r?.entry) showUndoToast(r.label, r.entry.id) }))} data-resume>{t('Resume')}</Button>
 }
 
 export function HabitPaused({ task, today }: { task: Task; today: string }) {
