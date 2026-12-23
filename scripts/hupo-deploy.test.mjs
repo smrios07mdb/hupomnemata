@@ -336,3 +336,36 @@ test('stops when signed out of Fly', () => {
   assert.equal(code, 1)
   assert.match(text, /fly auth login/)
 })
+
+// hupo/RECOVER.md has its own commands. These two tests run or read them as written.
+const fromRepo = (file) => readFileSync(path.join(here, '..', file), 'utf8')
+
+test('the recovery helpers that serve the real data have the public address', () => {
+  // Without it calendar sync rewrites the owner's events without their task link.
+  const address = fromRepo('hupo/fly.toml').match(/^\s*OPENTODO_BASE_URL = "([^"]+)"/m)[1]
+  const helpers = fromRepo('hupo/RECOVER.md')
+    .replace(/\\\n\s*/g, '')
+    .split('\n')
+    .filter((line) => line.startsWith('fly machine run') && !line.includes('OPENTODO_DATA_DIR='))
+  assert.equal(helpers.length, 2)
+  for (const helper of helpers) assert.ok(helper.includes(` -e OPENTODO_BASE_URL=${address} `), helper)
+})
+
+test('the recovery command that saves the backup secrets never sends an empty one', () => {
+  // An empty value clears the stored secret, and backups without a passphrase are not encrypted.
+  const block = [...fromRepo('hupo/RECOVER.md').matchAll(/```sh\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.includes('web -X PUT'))
+  const sent = (passphrase) => {
+    const fakes = [
+      `api() { echo '{"settings":{"destination":"s3"},"secrets":{}}'; }`,
+      `backup_key() { if [ "$1" = hupo-backup-passphrase ]; then printf %s '${passphrase}'; else printf %s made-up-key; fi; }`,
+      'web() { cat; }',
+      'JAR=$(mktemp)',
+    ]
+    return spawnSync('bash', ['-c', [...fakes, block].join('\n')], { encoding: 'utf8' }).stdout
+  }
+  assert.deepEqual(JSON.parse(sent('made-up')), {
+    settings: { destination: 's3' },
+    secrets: { s3SecretKey: 'made-up-key', passphrase: 'made-up' },
+  })
+  assert.equal(sent(''), '')
+})
