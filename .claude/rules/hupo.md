@@ -36,4 +36,5 @@ make deploy-check; node scripts/deploy/mirror.mjs --check && node scripts/deploy
 
 ## Guides
 - What the fork changes: `HUPOMNEMATA.md`. What runs where: `hupo/ARCHITECTURE.md`.
-- Deploy: `hupo/DEPLOY.md`. Recovery: its "Way back", and `docs/backups.md`, "Restore". Menu bar app: `menubar/README.md`.
+- Deploy: `scripts/hupo-deploy.sh` (`--dry-run` first), explained in `hupo/DEPLOY.md`.
+- Bad deploy: its "Way back". Lost server: `hupo/RECOVER.md`. Menu bar app: `menubar/README.md`.
