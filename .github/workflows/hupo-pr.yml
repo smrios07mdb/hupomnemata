@@ -58,6 +58,10 @@ jobs:
       # The deploy script, against fake fly, gh, curl and security commands. It deploys nothing.
       - run: shellcheck -S warning scripts/hupo-deploy.sh scripts/hupo-deploy-helpers.sh
       - run: node --test scripts/hupo-deploy.test.mjs
+      # The daily server and backup check (hupo-watch.yml) and its key setup, against saved
+      # file lists and fake curl, gh and security commands. It calls nothing outside the runner.
+      - run: shellcheck -S warning hupo/make-watch-key.sh
+      - run: node --test scripts/hupo-watch.test.mjs
 
   go:
     name: Go tests
