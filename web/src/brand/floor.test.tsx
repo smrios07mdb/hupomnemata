@@ -21,7 +21,7 @@ describe('the floor', () => {
   })
 
   it("holds another person's cursor name at the tag size", () => {
-    expect(sheet('floor.css')).toContain('.ProseMirror .remote-caret .remote-caret__name { font-size: 0.75rem; }')
+    expect(sheet('floor.css')).toContain('.ProseMirror .remote-caret .remote-caret__name { font-size: max(0.75rem, 12px); line-height: calc(4 / 3); }')
     // A rename upstream would leave the override matching nothing.
     expect(readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8')).toContain('.ProseMirror .remote-caret__name {')
   })
