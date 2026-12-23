@@ -86,7 +86,7 @@ The theme failures come from arm64 zlib writing different deflate bytes than the
 
 ## Upstream check
 
-Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes the next step, merge or deploy, in the run summary. **Live** is the newest `deployed-*` tag, which the deploy script pushes; before the first one, the merged release stands in for it. The run is red when:
+Every Monday `hupo-upstream.yml` runs `scripts/hupo-upstream-gap.mjs` and writes the next step, merge or deploy, in the run summary. **Live** is the newest `deployed-*` tag, which the deploy script pushes. A deploy by hand needs that tag too (`hupo/DEPLOY.md`, "By hand"), or the check reads the older one. Before the first tag, the merged release stands in for it. The run is red when:
 
 - a release with a Security section is newer than what is live;
 - the newest merged release has not been deployed for more than 7 days;

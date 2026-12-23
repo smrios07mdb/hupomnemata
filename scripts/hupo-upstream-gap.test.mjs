@@ -82,22 +82,32 @@ const deploy = (repo, day, ref = 'HEAD') => {
 const read = (upstream, repo) => check({ upstream, repo, now })
 const link = (v) => `[v${v}](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v${v})`
 
-test('nothing missing is green, and says there is no deploy tag yet', () => {
+test('with no deploy tag and nothing to merge, it is green but says what is live is unknown', () => {
   const upstream = upstreamWith([['1.0.0'], ['1.1.0', 1]])
   const { red, summary } = read(upstream, forkAt(upstream, '1.1.0'))
   assert.equal(red, false)
   assert.equal(
     summary,
-    '**Nothing to do.**\n\n' +
+    '**Next step: deploy, with `scripts/hupo-deploy.sh`.**\n\n' +
+      'What is live is unknown until the first deploy with the script.\n\n' +
       'No `deployed-*` tag exists yet, so the merged release v1.1.0 is taken as live. Merged is v1.1.0. Newest upstream is v1.1.0.\n',
   )
+})
+
+test('a deploy tag on the newest release leaves nothing to do', () => {
+  const upstream = upstreamWith([['1.0.0'], ['1.1.0', 1]])
+  const repo = forkAt(upstream, '1.1.0')
+  const tag = deploy(repo, '20260101')
+  const { red, summary } = read(upstream, repo)
+  assert.equal(red, false)
+  assert.equal(summary, `**Nothing to do.**\n\nLive is v1.1.0, from the tag \`${tag}\`. Merged is v1.1.0. Newest upstream is v1.1.0.\n`)
 })
 
 test('many new releases without security fixes are green', () => {
   const upstream = upstreamWith([['1.0.0'], ['1.1.0'], ['1.2.0'], ['1.3.0'], ['1.10.0']])
   const { red, summary } = read(upstream, forkAt(upstream, '1.0.0'))
   assert.equal(red, false)
-  assert.match(summary, /^\*\*Next step: merge the tag v1\.10\.0 into `hupo`, with a merge commit\.\*\*\n\nNothing is overdue\./)
+  assert.match(summary, /^\*\*Next step: merge the tag v1\.10\.0 into `hupo`, with a merge commit\.\*\*\n\nWhat is live is unknown/)
   assert.match(summary, /Newest upstream is v1\.10\.0\.\n$/)
 })
 
@@ -224,7 +234,7 @@ test('a release candidate does not count, as a tag or in the changelog', () => {
   git(upstream, 'tag', '-f', '-a', 'v1.0.0', '-m', '1.0.0')
   const { red, summary } = read(upstream, forkAt(upstream, '1.0.0'))
   assert.equal(red, false)
-  assert.match(summary, /^\*\*Nothing to do\.\*\*.*\n\n.*Newest upstream is v1\.0\.0\.\n$/)
+  assert.match(summary, /Newest upstream is v1\.0\.0\.\n$/)
 })
 
 test('a squashed merge still counts as not merged', () => {

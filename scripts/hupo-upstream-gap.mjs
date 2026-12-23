@@ -198,11 +198,15 @@ export function check({ repo = process.cwd(), upstream = UPSTREAM, ref = 'HEAD',
   // One step: deploy what is ready first, unless only a merge brings what is overdue.
   const mustMerge = stale || unsafe.some((r) => !isMerged(r))
   let step = ''
-  if (toDeploy && (unsafe.some(isMerged) || !mustMerge)) step = 'deploy, with `scripts/hupo-deploy.sh`'
+  const deployStep = 'deploy, with `scripts/hupo-deploy.sh`'
+  if (toDeploy && (unsafe.some(isMerged) || !mustMerge)) step = deployStep
   else if (unmerged.length) step = `merge the tag v${newest} into \`hupo\`, with a merge commit`
+  // With no tag, "nothing to do" would claim to know what is live.
+  else if (!tag) step = deployStep
 
   let summary = step ? `**Next step: ${step}.**\n\n` : '**Nothing to do.**\n\n'
   if (reasons.length) summary += `Red because:\n\n${reasons.map((r) => `- ${r}`).join('\n')}\n\n`
+  else if (!tag) summary += 'What is live is unknown until the first deploy with the script.\n\n'
   else if (step) summary += 'Nothing is overdue.\n\n'
   summary += tag
     ? `Live is v${live}, from the tag \`${tag.name}\`.`

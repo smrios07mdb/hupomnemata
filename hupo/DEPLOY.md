@@ -131,13 +131,19 @@ The new server upgrades the database when it starts. In the rehearsal no item wa
    ```
 
    `lost: 0` means Trash cleanup explains the drop, so stay. Anything else: take the way back.
-3. **Not rehearsed.** In the browser:
+3. Record what is live. The weekly upstream check reads the newest `deployed-*` tag.
+
+   ```sh
+   git push origin "$NEW:refs/tags/deployed-$(date +%Y%m%d)-${NEW:0:7}"
+   ```
+
+4. **Not rehearsed.** In the browser:
    - Today and one project look right.
    - Settings → Server → Backups → **Back up now** succeeds.
    - Calendar sync still shows as connected.
    - With the web app installed, `https://hupomnemata.fly.dev/hupo/blocked.html` shows the
      blocked page, not the app.
-4. When you accept the deploy, delete the older backup copies. This keeps the newest one.
+5. When you accept the deploy, delete the older backup copies. This keeps the newest one.
 
    ```sh
    (cd ~/hupo-predeploy && ls opentodo-* | sed '$d' | xargs rm -f --)
@@ -186,7 +192,7 @@ The order is: old image first, then restore in the app.
 
    If a number is lower, run `lost`. The old server cleans the Trash too, so `lost: 0` means the
    restore is good.
-5. Remove the tag of the deploy you took back, if the script pushed one:
+5. Remove the tag of the deploy you took back, if one was pushed:
    `git push origin :refs/tags/deployed-<date>-<commit>`.
 
 Keep in mind:
