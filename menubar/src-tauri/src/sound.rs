@@ -308,6 +308,8 @@ pub enum Op {
     /// It ends (D14): play again, only if this session paused it and it is
     /// still paused.
     MeditationEnd,
+    /// A stretching video opens (`stretch.rs`): pause, and leave it paused.
+    Stretch,
 }
 
 pub struct Job {
@@ -379,6 +381,7 @@ impl Worker {
             Op::Edge(action) => self.edge(action),
             Op::MeditationStart { after_focus_pause } => self.meditation_start(after_focus_pause),
             Op::MeditationEnd => self.meditation_end(),
+            Op::Stretch => self.stretch(),
         }
     }
 
@@ -417,6 +420,14 @@ impl Worker {
         } else {
             now
         }
+    }
+
+    /// One guarded pause: nothing to a paused Spotify, and a closed one is
+    /// not launched. A breathing session that paused the music forgets it, so
+    /// its end does not start it over the video.
+    fn stretch(&mut self) -> Spotify {
+        self.meditation_paused = false;
+        self.write(PAUSE_SCRIPT)
     }
 
     /// Whether a pomodoro edge does anything: "play on focus" is on and a
@@ -526,6 +537,11 @@ impl Sound {
 
     pub fn meditation_end(&self) {
         let _ = self.send(Op::MeditationEnd, None);
+    }
+
+    /// A stretching video opens: queued, never waited for.
+    pub fn stretch(&self) {
+        let _ = self.send(Op::Stretch, None);
     }
 }
 
@@ -1094,6 +1110,24 @@ mod tests {
         assert_eq!(*LOG.lock().unwrap(), [STATE_SCRIPT]);
     }
 
+    // ---- stretch ----
+
+    #[test]
+    fn a_stretch_video_pauses_spotify_once_and_nothing_plays_it_again() {
+        static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        fn runner(script: &str) -> Run {
+            LOG.lock().unwrap().push(script.to_string());
+            Run::Ok(format!("paused{SEP}Aria{SEP}Bach\n"))
+        }
+        // "Play on focus" on, and a breathing session that paused the music.
+        let mut w = worker(runner, true, Some(GOOD));
+        w.meditation_paused = true;
+        w.handle(Op::Stretch);
+        w.handle(Op::MeditationEnd);
+        // The pause and the state it answers; no play, no toggle.
+        assert_eq!(*LOG.lock().unwrap(), [PAUSE_SCRIPT, STATE_SCRIPT]);
+    }
+
     #[test]
     fn not_installed_runs_no_script() {
         static RUNS: Mutex<u32> = Mutex::new(0);
@@ -1114,6 +1148,7 @@ mod tests {
             Op::Edge(MusicAction::Pause),
             Op::MeditationStart { after_focus_pause: false },
             Op::MeditationEnd,
+            Op::Stretch,
         ] {
             assert_eq!(w.handle(op).status, Status::NotInstalled);
         }

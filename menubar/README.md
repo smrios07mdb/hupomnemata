@@ -1,7 +1,8 @@
 # Hupomnemata menu bar
 
 The macOS menu bar app: the Today list with check-off, a scratchpad that sends
-one task per line, a pomodoro, Spotify, meditation reminders and site blocking.
+one task per line, a pomodoro, Spotify, stretching videos, meditation reminders
+and site blocking.
 A Tauri 2 shell (`src-tauri/`) around a small React app (`src/`). It talks to an
 OpenTodo server over the REST API (`docs/api.md`) with a full-scope API token
 kept in the macOS Keychain. Requests leave from Rust through Tauri's HTTP
@@ -100,6 +101,8 @@ Since P7 focus and breathing sessions reach the server as plain time entries
   - `hup:mb:hosts`: the ids of "Focus (no task)" and "Breathe".
   - `hup:mb:ledger-owner`: the `/me` user id of the account that last drained.
   - `hup:mb:pomodoro`: only `{compact}`.
+  - `hup:mb:stretch`: the stretching videos (`[{id, name, minutes}]`); absent
+    until the list is first changed.
 - **Shell state:** `~/Library/Application Support/net.mdblabs.hupomnemata.menubar/`:
   - `sessions-ledger.tsv`: finished focus and breathing sessions, one per line
     (tab-separated: `seq`, kind, `startedAt`, `endedAt`, `plannedMs`,

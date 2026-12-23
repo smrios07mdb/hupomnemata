@@ -21,6 +21,7 @@ import { BLOCKER_KEY } from './blockerPrefs'
 import type { BlockerState } from './blocker'
 import SettingsView, { type BlockingBackend, type SettingsBackend } from './SettingsView'
 import { readSoundPrefs, SOUND_KEY } from './soundPrefs'
+import { readStretch, STARTING_VIDEOS } from './stretch'
 
 const ID = '37i9dQZF1DWZeKCadgRdKQ'
 const MINE = `spotify:playlist:${ID}`
@@ -860,5 +861,65 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
     setup()
     await settle()
     expect(screen.queryByRole('group', { name: 'Blocking' })).toBeNull()
+  })
+})
+
+describe('Settings — Stretch', () => {
+  beforeEach(() => localStorage.clear())
+  const section = () => screen.getByRole('group', { name: 'Stretch' })
+  const names = () => readStretch().map((v) => v.name)
+  const type = (label: string, value: string) =>
+    fireEvent.change(within(section()).getByLabelText(label), { target: { value } })
+  const press = (name: string) =>
+    fireEvent.click(within(section()).getByRole('button', { name }))
+
+  it('adds a video at the end', () => {
+    setup()
+    type('YouTube link', 'https://youtu.be/SbURodJWeMM?si=x')
+    type('Video name', '  Evening stretch  ')
+    type('Minutes (optional)', '7')
+    press('Add video')
+    expect(readStretch().at(-1)).toEqual({ id: 'SbURodJWeMM', name: 'Evening stretch', minutes: 7 })
+    expect(section()).toHaveTextContent('Evening stretch7 min')
+    expect(within(section()).getByLabelText('YouTube link')).toHaveValue('')
+  })
+
+  it('a refused entry says the fix and changes nothing', () => {
+    setup()
+    type('YouTube link', 'https://youtube.com.example.com/watch?v=SbURodJWeMM')
+    type('Minutes (optional)', '2.5')
+    press('Add video')
+    expect(section()).toHaveTextContent('Paste a video link from youtube.com or youtu.be')
+    expect(section()).toHaveTextContent('Type a name for the video')
+    expect(section()).toHaveTextContent('Use whole minutes')
+    expect(readStretch()).toEqual(STARTING_VIDEOS)
+
+    type('YouTube link', `https://youtu.be/${STARTING_VIDEOS[0].id}`)
+    type('Video name', 'Twice')
+    type('Minutes (optional)', '')
+    press('Add video')
+    expect(section()).toHaveTextContent('Already in the list')
+    expect(readStretch()).toEqual(STARTING_VIDEOS)
+  })
+
+  it('reorders', () => {
+    setup()
+    const [a, b] = STARTING_VIDEOS
+    expect(within(section()).getByRole('button', { name: `Move ${a.name} up` })).toBeDisabled()
+    press(`Move ${b.name} up`)
+    expect(names().slice(0, 2)).toEqual([b.name, a.name])
+    press(`Move ${b.name} down`)
+    expect(names().slice(0, 2)).toEqual([a.name, b.name])
+  })
+
+  it('removes, and Undo puts it back where it was', () => {
+    setup()
+    const gone = STARTING_VIDEOS[2]
+    press(`Remove ${gone.name}`)
+    expect(names()).not.toContain(gone.name)
+    expect(names()).toHaveLength(5)
+    expect(section()).toHaveTextContent(`Removed ${gone.name}`)
+    press('Undo')
+    expect(readStretch()).toEqual(STARTING_VIDEOS)
   })
 })
