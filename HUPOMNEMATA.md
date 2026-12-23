@@ -108,7 +108,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `docs/api.md`: two fields. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`, `internal/sync/testdata/schema_fixture.json`, `web/src/generated/opSchema.ts`.
   - `web/src/lib/habits.ts`: an import and four lines in `targetStats`.
   - `web/src/lib/habitActions.ts`: an import and two lines in `resume`. `web/src/lib/reminderWatcher.ts`: an import and one line in `dueReminders`.
-  - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it.
+  - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it. `HabitsScreen.tsx`, `HabitBoard.tsx` and `web/src/phone/screens/PhoneHabits.tsx`: `HabitPausedRow` for a paused habit, with imports; `shared.ts`: its export.
   - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.

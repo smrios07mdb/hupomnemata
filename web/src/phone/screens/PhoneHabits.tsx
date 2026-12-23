@@ -16,7 +16,8 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, DayMark, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, useHabitsModel, type ActionItem, type CheckState } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, DayMark, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, HabitPausedRow, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, useHabitsModel, type ActionItem, type CheckState } from '../../app/habits/shared'
+import { pauseOf } from '../../lib/hupo/pauseState'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 
@@ -121,7 +122,7 @@ export function PhoneHabits({ id }: { id?: string }) {
         <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mb-2">
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul>
-            {items.map((x) => (
+            {items.map((x) => day === today && pauseOf(x, today) ? <HabitPausedRow key={x.id} task={x} today={today} hue={model.hue(x)} /> : (
               <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} />
             ))}
           </ul>

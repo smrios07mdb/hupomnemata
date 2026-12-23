@@ -14,6 +14,8 @@ import { act } from '../actionError'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
 import { DayMark } from './DayMark'
+import { pauseOf } from '../../lib/hupo/pauseState'
+import { HabitPausedRow } from '../hupo/HabitPaused'
 import { openHabitForm } from './habitFormStore'
 import { checkInItems, checkStateOf, onCheck, openHabit, type CheckState } from './HabitRow'
 import { measureText, threadDayLabel } from './habitText'
@@ -133,7 +135,7 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts }: {
         <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mt-2">
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul className="space-y-0.5">
-            {items.map((x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} />)}
+            {items.map((x) => pauseOf(x, today) ? <HabitPausedRow key={x.id} task={x} today={today} hue={hue(x)} /> : <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} />)}
           </ul>
         </section>
       ))}

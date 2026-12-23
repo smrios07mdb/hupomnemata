@@ -2080,16 +2080,8 @@
         "additionalProperties": false,
         "properties": {
           "day_start": {
-            "description": "When a new day begins, on the hour from 00:00 (midnight) to 06:00.",
-            "enum": [
-              "00:00",
-              "01:00",
-              "02:00",
-              "03:00",
-              "04:00",
-              "05:00",
-              "06:00"
-            ],
+            "description": "When a new day begins, HH:MM from 00:00 (midnight) to 06:00; the app offers whole hours.",
+            "pattern": "^0[0-6]:[0-5][0-9]$",
             "type": "string"
           },
           "time_format": {

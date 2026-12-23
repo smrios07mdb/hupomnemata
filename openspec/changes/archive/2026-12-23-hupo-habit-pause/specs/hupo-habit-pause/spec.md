@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Pause a habit
-`pause_habit` SHALL pause one habit from the user's logical today, with a return date after today and at most 366 days away, or without an end. While it is paused the habit SHALL NOT be due, late or at risk, SHALL send no reminder on any channel or device, and its scheduled days SHALL count neither as missed nor as done, so its streak stays as it was. Days missed before today SHALL stay missed. Pausing a paused habit SHALL change its end. The writes SHALL be ordinary field operations labelled with the assistant's device, converging by last-writer-wins, and SHALL follow the write gate and limits of the other write tools; the call counts as one item. A date not after today or too far away, a rule with no day left on or after it, a task that is not an open habit and a graduated habit SHALL be refused with nothing written.
+`pause_habit` SHALL pause one habit from the user's logical today, with a return date after today and at most 366 days away, or without an end. While it is paused the habit SHALL NOT be due, late or at risk, SHALL send no reminder on any channel or device, and its scheduled days SHALL count neither as missed nor as done, so its streak stays as it was. Days missed before today SHALL stay missed. A day logged during the pause, or part of an amount logged that day, SHALL keep counting, and SHALL NOT make the paused days around it missed. Pausing a paused habit SHALL change its end. The writes SHALL be ordinary field operations labelled with the assistant's device, converging by last-writer-wins, and SHALL follow the write gate and limits of the other write tools; the call counts as one item. A date not after today or too far away, a rule with no day left on or after it, a task that is not an open habit and a graduated habit SHALL be refused with nothing written.
 
 #### Scenario: A week off
 - **WHEN** a daily habit with a streak of 2 is paused on 12 October until 19 October
@@ -31,7 +31,7 @@ On its return date a paused habit SHALL be due again by itself, on its first sch
 - **THEN** 12 to 14 October stay skipped, it is due on 15 October, and Undo pauses it until 19 October again
 
 ### Requirement: Shown as paused
-`list_habits`, `get_habit` and the habits route SHALL return `paused` and `paused_until`, the return date or null. The habit's page SHALL show "Paused until <date>", or "Paused" without an end, with a Resume button in place of today's check-in. A habit paused without an end SHALL be listed among the open habits, not under Graduated.
+`list_habits`, `get_habit` and the habits route SHALL return `paused` and `paused_until`, the return date or null. The habit's page SHALL show "Paused until <date>", or "Paused" without an end, with a Resume button in place of today's check-in. The Habits screen, its week board and the phone's list SHALL show a paused habit with the same words and Resume, and nothing to check in. A habit paused without an end SHALL be listed among the open habits, not under Graduated.
 
 #### Scenario: The habit's page
 - **WHEN** the user opens a habit paused until 20 November

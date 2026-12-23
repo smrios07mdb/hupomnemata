@@ -58,7 +58,7 @@ func TestRefusedSettings(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	for name, bad := range map[string][]any{"today_limit": {21, -1, 2.5, "5", nil}, "day_start": {"07:00", "03:30", "4am", ""}, "week_start": {"tue", ""}, "time_format": {"12", nil}} {
+	for name, bad := range map[string][]any{"today_limit": {21, -1, 2.5, "5", nil}, "day_start": {"07:00", "06:01", "4am", "4:00", ""}, "week_start": {"tue", ""}, "time_format": {"12", nil}} {
 		for _, v := range bad {
 			if _, err := f.call(agent("u1"), "update_settings", map[string]any{name: v}); toolCode(err) != "invalid_input" || !strings.Contains(err.Error(), name) {
 				t.Errorf("%s = %v: %v", name, v, err)
@@ -123,5 +123,20 @@ func TestEverySettingIsDecided(t *testing.T) {
 				t.Errorf("%s is no preference", n)
 			}
 		}
+	}
+}
+
+// Undo of a change from a value the app does not offer itself.
+func TestUndoAnUnusualDayStart(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "user_prefs", "me", map[string]any{"day_start": "03:30"})
+	out := f.mustCall(agent("u1"), "update_settings", map[string]any{"day_start": "05:00"})
+	previous := out["results"].([]map[string]any)[0]["previous"]
+	if previous != "03:30" || settings(f)["day_start"] != "05:00" {
+		t.Fatalf("out = %v", out)
+	}
+	f.mustCall(agent("u1"), "update_settings", map[string]any{"day_start": previous})
+	if s := settings(f); s["day_start"] != "03:30" {
+		t.Fatalf("undone = %v", s["day_start"])
 	}
 }

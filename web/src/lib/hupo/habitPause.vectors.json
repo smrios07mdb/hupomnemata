@@ -1,5 +1,5 @@
 {
-  "about": "Pausing a habit (fork change hupo-habit-pause), run by internal/habits/hupo_pause_test.go and web/src/lib/hupo/habitPause.test.ts. Each case is a series (rule, due) with its records by date, paused on `today` until `until` ('' for no end). `due`, `skipped` and `held` are what the pause leaves: the series' date, every skipped record and whether the graduated flag hides it. `on` lists later days with the streak, the best streak and whether the habit is still paused. `resume` ends the pause by hand on that day: the due date and the skipped records then. `error` is the refusal instead.",
+  "about": "Pausing a habit (fork change hupo-habit-pause), run by internal/habits/hupo_pause_test.go and web/src/lib/hupo/habitPause.test.ts. Each case is a series (rule, due) with its records by date, paused on `today` until `until` ('' for no end). `due`, `skipped` and `held` are what the pause leaves: the series' date, every skipped record and whether the graduated flag hides it. `on` lists later days with the streak, the best streak and whether the habit is still paused. `resume` ends the pause by hand on that day: the due date and the skipped records then. `logged` is a day done during the pause and the due date that left, laid over the paused rows before `on` and `resume`; `amount` and `tallies` make an amount habit. `error` is the refusal instead.",
   "cases": [
     {"name": "a week, back by itself", "rule": "every day", "due": "2026-10-12", "records": {"2026-10-10": "done", "2026-10-11": "done"}, "today": "2026-10-12", "until": "2026-10-19",
      "due_after": "2026-10-19", "skipped": ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18"], "held": false,
@@ -26,6 +26,16 @@
     {"name": "no end, resumed after a week", "rule": "every day", "due": "2026-10-12", "records": {"2026-10-10": "done", "2026-10-11": "done"}, "today": "2026-10-12", "until": "",
      "due_after": "2026-10-12", "skipped": [], "held": true, "on": [{"day": "2026-10-12", "streak": 2, "best": 2, "paused": true}, {"day": "2027-03-01", "streak": 2, "best": 2, "paused": true}],
      "resume": {"day": "2026-10-15", "due": "2026-10-15", "skipped": ["2026-10-12", "2026-10-13", "2026-10-14"], "streak": 2}},
+    {"name": "a day logged during a pause without an end", "rule": "every day", "due": "2026-10-12", "records": {"2026-10-10": "done", "2026-10-11": "done"}, "today": "2026-10-12", "until": "",
+     "logged": {"date": "2026-10-15", "due": "2026-10-16"},
+     "due_after": "2026-10-12", "skipped": [], "held": true, "on": [{"day": "2026-10-15", "streak": 3, "best": 3, "paused": true}, {"day": "2026-10-20", "streak": 3, "best": 3, "paused": true}],
+     "resume": {"day": "2026-10-15", "due": "2026-10-16", "skipped": ["2026-10-12", "2026-10-13", "2026-10-14"], "streak": 3}},
+    {"name": "part of today's amount is logged", "rule": "every day", "due": "2026-10-12", "amount": 8, "tallies": {"2026-10-12": 3}, "records": {"2026-10-11": "done"}, "today": "2026-10-12", "until": "2026-10-15",
+     "due_after": "2026-10-15", "skipped": ["2026-10-13", "2026-10-14"], "held": false, "on": [{"day": "2026-10-12", "streak": 2, "best": 2, "paused": true}, {"day": "2026-10-15", "streak": 2, "best": 2, "paused": false}],
+     "resume": {"day": "2026-10-12", "due": "2026-10-12", "skipped": [], "streak": 2}},
+    {"name": "part of today's amount is logged, no end", "rule": "every day", "due": "2026-10-12", "amount": 8, "tallies": {"2026-10-12": 3}, "records": {"2026-10-11": "done"}, "today": "2026-10-12", "until": "",
+     "due_after": "2026-10-12", "skipped": [], "held": true, "on": [{"day": "2026-10-12", "streak": 2, "best": 2, "paused": true}, {"day": "2026-10-14", "streak": 2, "best": 2, "paused": true}],
+     "resume": {"day": "2026-10-14", "due": "2026-10-14", "skipped": ["2026-10-13"], "streak": 2}},
     {"name": "a target habit's paused weeks are left out", "rule": "every day", "target": 3, "period": "week", "due": "2026-10-12", "records": {"2026-10-05": "done", "2026-10-06": "done", "2026-10-07": "done"}, "today": "2026-10-12", "until": "2026-10-26",
      "due_after": "2026-10-26", "skipped": ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25"], "held": false,
      "on": [{"day": "2026-10-12", "streak": 1, "best": 1, "paused": true}, {"day": "2026-10-20", "streak": 1, "best": 1, "paused": true}, {"day": "2026-10-26", "streak": 1, "best": 1, "paused": false}]},

@@ -22771,6 +22771,7 @@
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/HabitsSidebar.tsx",
     "web/src/app/habits/TodayStrip.tsx",
+    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",

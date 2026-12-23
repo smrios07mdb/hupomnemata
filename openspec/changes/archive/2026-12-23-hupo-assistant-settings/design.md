@@ -14,7 +14,7 @@ Goals: no secret or private text can be returned, now or after an upstream merge
 `get_settings` returns named fields only. It leaves out text the person wrote (priority names, saved queries, billing snippets, allowed app links), ids and orders, and the app's own marks. A test fails when `user_prefs` gains a field that is in neither list, so a merge has to decide.
 
 ### D2: the app's own limits
-The Today limit is a whole number from 0 to 20 (`internal/closedlist`), day start one of the seven hours Settings offers, week start and time format one of the values Settings offers. A stored value the app cannot use reads as the app reads it.
+The Today limit is a whole number from 0 to 20 (`internal/closedlist`), day start any time the app reads (00:00 to 06:00, so a stored 03:30 can be written back; Settings offers whole hours), week start and time format one of the values Settings offers. A stored value the app cannot use reads as the app reads it.
 
 ### D3: undo
 Preferences have no history page. The result gives each previous value, which can be written back; the write is an op with the assistant's device and an `agent.write` audit event, like Favourites.

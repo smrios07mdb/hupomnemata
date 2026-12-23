@@ -280,3 +280,79 @@ func TestOlderClientKeepsAPausedHabit(t *testing.T) {
 		t.Fatalf("the day it logged: %v", rec)
 	}
 }
+
+// A day logged during a pause without an end moves the due date on; the paused
+// days around it are still not missed, while paused and after resuming.
+func TestLogDuringAPauseWithoutAnEnd(t *testing.T) {
+	f := habitFixture(t)
+	f.mustCall(agent("u1"), "pause_habit", map[string]any{"id": "run"})
+	f.on("2026-10-15")
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "run", "date": "2026-10-15", "state": "done"})
+	check := func(when string) {
+		t.Helper()
+		out := f.mustCall(agent("u1"), "get_habit", map[string]any{"id": "run", "from": "2026-10-10"})
+		if h := out["habit"].(habits.Habit); h.Streak != 3 || h.AtRisk {
+			t.Fatalf("%s: %+v", when, h)
+		}
+		for _, d := range out["days"].([]habits.DayOut) {
+			if d.State == habits.Missed {
+				t.Fatalf("%s: %s is missed", when, d.Date)
+			}
+		}
+	}
+	check("the day it was logged")
+	f.on("2026-10-18")
+	check("still paused")
+	f.mustCall(agent("u1"), "resume_habit", map[string]any{"id": "run"})
+	check("resumed")
+	if h := f.habit("run"); h.Paused || *h.Current != "2026-10-18" {
+		t.Fatalf("resumed: %+v", h)
+	}
+}
+
+// Moving the due date by hand during such a pause loses no day either.
+func TestScheduleDuringAPauseWithoutAnEnd(t *testing.T) {
+	f := habitFixture(t)
+	f.mustCall(agent("u1"), "pause_habit", map[string]any{"id": "run"})
+	f.on("2026-10-15")
+	f.mustCall(agent("u1"), "schedule_tasks", map[string]any{"ids": []string{"run"}, "due": map[string]any{"date": "2026-10-17"}})
+	if h := f.habit("run"); !h.Paused || h.Streak != 2 {
+		t.Fatalf("paused: %+v", h)
+	}
+	f.mustCall(agent("u1"), "resume_habit", map[string]any{"id": "run"})
+	if h := f.habit("run"); h.Streak != 2 || *h.Current != "2026-10-15" {
+		t.Fatalf("resumed: %+v", h)
+	}
+}
+
+// Part of today's amount logged before the pause still counts.
+func TestPauseAnAmountHabitPartWay(t *testing.T) {
+	f := habitFixture(t)
+	f.put("u1", "task", "run", map[string]any{"habit_amount": 8})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "run", "amount": 3})
+	before := f.habit("run").Streak
+	f.mustCall(agent("u1"), "pause_habit", map[string]any{"id": "run", "until": "2026-10-19"})
+	if h := f.habit("run"); h.Streak != before || !h.Paused {
+		t.Fatalf("streak %d before, %+v", before, h)
+	}
+	f.mustCall(agent("u1"), "resume_habit", map[string]any{"id": "run"})
+	if h := f.habit("run"); h.Streak != before || *h.Current != "2026-10-12" {
+		t.Fatalf("resumed: %+v", h)
+	}
+}
+
+// A batch refused after an earlier one is stored says so.
+func TestPartlyAppliedSaysSo(t *testing.T) {
+	f := newFixture(t)
+	var ops []opsync.Op
+	for range opsync.MaxOpsPerRequest {
+		ops = append(ops, opsync.Op{ID: ids.New(), Entity: "task", EntityID: ids.New(), Field: "title", Value: raw("x"), TS: f.sync.ServerTS(), Device: "agent:x"})
+	}
+	bad := opsync.Op{ID: ids.New(), Entity: "task", EntityID: "bad", Field: "due", Value: raw(7), TS: f.sync.ServerTS(), Device: "agent:x"}
+	if _, err := f.reg.applyOps(t.Context(), "u1", append(ops, bad)); toolCode(err) != "partly_applied" {
+		t.Fatalf("after a stored batch: %v", err)
+	}
+	if _, err := f.reg.applyOps(t.Context(), "u1", []opsync.Op{bad}); err == nil || toolCode(err) == "partly_applied" {
+		t.Fatalf("alone: %v", err)
+	}
+}

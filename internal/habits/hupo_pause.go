@@ -111,7 +111,9 @@ func pausable(row opsync.Entity, tasks []opsync.Entity) error {
 
 // PlanPause plans pausing the habit id (stored row row) from today until the
 // day until, or without an end for "". A habit already paused gets the new end.
-func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string, now int64, today string) ([]Write, error) {
+// The series' own write is always the last: a long pause goes in batches, and a
+// habit must not read as paused before its days are skipped.
+func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string, now int64, today string, opts Options) ([]Write, error) {
 	if err := pausable(row, tasks); err != nil {
 		return nil, err
 	}
@@ -123,7 +125,7 @@ func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string
 	}
 	var out []Write
 	if Paused(row, today) {
-		back, err := PlanResume(id, row, tasks, now, today)
+		back, err := PlanResume(id, row, tasks, now, today, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -136,24 +138,23 @@ func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string
 	patch := map[string]json.RawMessage{"habit_paused": opsync.JSONOf(p.String())}
 	if until == "" {
 		patch["habit_graduated_at"] = opsync.JSONOf(now)
-		return mergeWrites(out, []Write{{ID: id, Patch: patch}}), nil
+		return seriesLast(id, mergeWrites(out, []Write{{ID: id, Patch: patch}})), nil
 	}
-	m := scheduleOf(id, row, tasks)
 	due := dueDate(row)
 	if due < until {
-		next := m.nextFree(until)
+		next := scheduleOf(id, row, tasks).nextFree(until)
 		if next == "" {
 			return nil, ErrPauseEnds
 		}
 		maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
 	}
-	out = mergeWrites(out, m.skipDays(id, row, tasks, today, until, now))
-	return mergeWrites(out, []Write{{ID: id, Patch: patch}}), nil
+	out = mergeWrites(out, measureOf(id, row, tasks, opts).skipDays(id, row, tasks, today, until, now))
+	return seriesLast(id, mergeWrites(out, []Write{{ID: id, Patch: patch}})), nil
 }
 
 // PlanResume plans ending the pause today: the days before today stay skipped,
 // and the habit is due on its first scheduled day from today on.
-func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, today string) ([]Write, error) {
+func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, today string, opts Options) ([]Write, error) {
 	if err := pausable(row, tasks); err != nil {
 		return nil, err
 	}
@@ -166,17 +167,22 @@ func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, 
 	var out []Write
 	if p.Until == "" {
 		patch["habit_graduated_at"] = json.RawMessage("null")
-		if due < today {
-			m := scheduleOf(id, row, tasks)
-			// A rule that ended during the pause leaves the habit where it stood.
-			if next := m.nextFree(today); next != "" {
+		// Whatever moved the due date since (a day logged during the pause, a date
+		// set by hand), the paused days are skipped and it is due from today. A rule that
+		// ended during the pause leaves the habit where it stood.
+		if next := scheduleOf(id, row, tasks).nextFree(today); next != "" {
+			if next != due {
 				maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
-				out = m.skipDays(id, row, tasks, p.From, today, now)
 			}
+			out = measureOf(id, row, tasks, opts).skipDays(id, row, tasks, p.From, today, now)
 		}
 		return append(out, Write{ID: id, Patch: patch}), nil
 	}
+	// A day with part of its amount logged was not skipped: it is due again too.
 	first := ""
+	if m := measureOf(id, row, tasks, opts); m.records[today] == Partial {
+		first = today
+	}
 	for _, piece := range opsync.Lineage(id, row, tasks) {
 		for _, r := range opsync.RecordsOf(piece.ID, tasks) {
 			if r.State != opsync.RecordSkipped || r.Date < today || r.Date >= p.Until || int64(r.Task.Number("completed_at")) != p.stamp {
@@ -206,7 +212,8 @@ func (m *measure) nextFree(from string) string {
 }
 
 // skipDays are the skipped records of the scheduled days from from to the day
-// before to that have no record, none before the habit's first day.
+// before to that have no record and no logged amount (measureOf), none before the
+// habit's first day.
 func (m *measure) skipDays(id string, row opsync.Entity, tasks []opsync.Entity, from, to string, now int64) []Write {
 	var out []Write
 	first := firstDay(dueDate(row), m.records)
@@ -247,6 +254,12 @@ func mergeWrites(a, b []Write) []Write {
 	return out
 }
 
+// seriesLast is ws with the series' own write at the end.
+func seriesLast(id string, ws []Write) []Write {
+	i := slices.IndexFunc(ws, func(w Write) bool { return w.ID == id })
+	return append(slices.Delete(slices.Clone(ws), i, i+1), ws[i])
+}
+
 // lay is the row and the tasks as they stand after the writes.
 func lay(id string, row opsync.Entity, tasks []opsync.Entity, ws []Write) (opsync.Entity, []opsync.Entity) {
 	by := map[string]Write{}
@@ -283,11 +296,11 @@ func lay(id string, row opsync.Entity, tasks []opsync.Entity, ws []Write) (opsyn
 // Shown is the row and the tasks a habit's numbers and days read today: a pause
 // without an end as if it were written out to tomorrow, so its days read as
 // skipped; any other habit as it is stored.
-func Shown(id string, row opsync.Entity, tasks []opsync.Entity, today string) (opsync.Entity, []opsync.Entity) {
+func Shown(id string, row opsync.Entity, tasks []opsync.Entity, today string, opts Options) (opsync.Entity, []opsync.Entity) {
 	if p, ok := PauseOf(row, today); !ok || p.Until != "" {
 		return row, tasks
 	}
-	ws, err := PlanPause(id, row, tasks, AddDays(today, 1), 1, today)
+	ws, err := PlanPause(id, row, tasks, AddDays(today, 1), 1, today, opts)
 	if err != nil {
 		return row, tasks
 	}
@@ -301,7 +314,7 @@ func pausedView(id string, row opsync.Entity, tasks []opsync.Entity, today strin
 	if !ok {
 		return Habit{}, false
 	}
-	shown, tasks := Shown(id, row, tasks, today)
+	shown, tasks := Shown(id, row, tasks, today, opts)
 	shown = maps.Clone(shown)
 	shown["habit_paused"], shown["habit_graduated_at"] = opsync.JSONOf(""), json.RawMessage("null")
 	h := View(id, shown, tasks, today, text, opts)

@@ -13,7 +13,7 @@ Which of the person's app settings an assistant can read, and the short list it 
 - **THEN** the Today limit is 0, the day starts at 00:00, and week start and time format are `system`
 
 ### Requirement: Change a short list of settings
-`update_settings` SHALL change only the Today limit (0 for off, or 1 to 20), day start (a whole hour from 00:00 to 06:00), week start (`system`, `mon`, `sun`, `sat`) and time format (`system`, `12h`, `24h`), with the same limits as the app's Settings. A call that names any other setting SHALL be refused naming it, and a value out of range SHALL be refused naming the setting; in both cases nothing is changed. The change SHALL be written through the op log with the assistant's device, reach every device on the next sync and converge by last-writer-wins, follow the write gate and limits of the other write tools, and return each previous value so it can be undone.
+`update_settings` SHALL change only the Today limit (0 for off, or 1 to 20), day start (a time from 00:00 to 06:00), week start (`system`, `mon`, `sun`, `sat`) and time format (`system`, `12h`, `24h`), within what the app reads. A call that names any other setting SHALL be refused naming it, and a value out of range SHALL be refused naming the setting; in both cases nothing is changed. The change SHALL be written through the op log with the assistant's device, reach every device on the next sync and converge by last-writer-wins, follow the write gate and limits of the other write tools, and return each previous value so it can be undone.
 
 #### Scenario: An allowed setting
 - **WHEN** an assistant sets the Today limit to 5

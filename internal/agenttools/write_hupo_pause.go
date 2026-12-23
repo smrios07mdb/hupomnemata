@@ -39,8 +39,8 @@ func (r *Registry) planPauseHabit(ctx context.Context, c Caller, a args, overlay
 	if err != nil {
 		return Plan{}, err
 	}
-	return r.planPause(ctx, c, a, overlay, "pause_habit", "paused", func(id string, t opsync.Entity, tasks []opsync.Entity, today string) ([]habits.Write, error) {
-		return habits.PlanPause(id, t, tasks, until, stamp(), today)
+	return r.planPause(ctx, c, a, overlay, "pause_habit", "paused", func(id string, t opsync.Entity, tasks []opsync.Entity, today string, opts habits.Options) ([]habits.Write, error) {
+		return habits.PlanPause(id, t, tasks, until, stamp(), today, opts)
 	})
 }
 
@@ -48,12 +48,12 @@ func (r *Registry) planResumeHabit(ctx context.Context, c Caller, a args, overla
 	if err := a.only("", "id", "timezone"); err != nil {
 		return Plan{}, err
 	}
-	return r.planPause(ctx, c, a, overlay, "resume_habit", "resumed", func(id string, t opsync.Entity, tasks []opsync.Entity, today string) ([]habits.Write, error) {
-		return habits.PlanResume(id, t, tasks, stamp(), today)
+	return r.planPause(ctx, c, a, overlay, "resume_habit", "resumed", func(id string, t opsync.Entity, tasks []opsync.Entity, today string, opts habits.Options) ([]habits.Write, error) {
+		return habits.PlanResume(id, t, tasks, stamp(), today, opts)
 	})
 }
 
-type pausePlanner func(id string, t opsync.Entity, tasks []opsync.Entity, today string) ([]habits.Write, error)
+type pausePlanner func(id string, t opsync.Entity, tasks []opsync.Entity, today string, opts habits.Options) ([]habits.Write, error)
 
 func (r *Registry) planPause(ctx context.Context, c Caller, a args, overlay ChangeSet, name, status string, plan pausePlanner) (Plan, error) {
 	id, err := a.str("id")
@@ -75,7 +75,11 @@ func (r *Registry) planPause(ctx context.Context, c Caller, a args, overlay Chan
 	if err := snap.checkTaskRoles([]opsync.Entity{t}, "due"); err != nil {
 		return Plan{}, err
 	}
-	writes, err := plan(id, t, snap.tasks, today)
+	opts, err := r.habitOptions(ctx, c.UserID)
+	if err != nil {
+		return Plan{}, err
+	}
+	writes, err := plan(id, t, snap.tasks, today, opts)
 	if err != nil {
 		return Plan{}, pauseError(err)
 	}

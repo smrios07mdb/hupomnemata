@@ -25,7 +25,7 @@ It cannot be written out. `habit_graduated_at` already takes a habit out of list
 A pause starts today. An overdue day before it is not excused, as an overdue check-in does not excuse one. The tool's description names `log_habit` for that.
 
 ### D5: a long pause is several batches
-A year of a daily habit passes `MaxOpsPerRequest`. As for away periods, the ops go in strict batches, the series last: a batch refused part-way sets no pause and the same call finishes it.
+A year of a daily habit passes `MaxOpsPerRequest`. As for away periods, the ops go in strict batches, the series last: a batch refused part-way sets no pause, the error says part was saved, and the same call finishes it. The days saved by the refused call keep its stamp, so resuming early leaves those skipped.
 
 ### D6: target habits
 Their streak counts weeks or months. An unmet past period with a skipped day is left out of the streak and of strength; the current one is never at risk.

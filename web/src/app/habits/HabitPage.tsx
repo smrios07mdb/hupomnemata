@@ -164,7 +164,7 @@ export function HabitPage({ id }: { id: string }) {
           {paused && <HabitPaused task={task} today={today} />}
           {!graduated && !paused && <LogToday task={task} state={state} />}
           <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} />
-          {graduated && (
+          {graduated && !paused && (
             <div className="flex items-center gap-2" data-habit-graduated>
               <p className="min-w-0 flex-1 text-meta text-muted">{t('Graduated')} · {t('{n, plural, one {Kept for # day} other {Kept for # days}}', { n: keptDays(task, rows) })}</p>
               <Button size="sm" variant="secondary" onClick={() => undo(resume(task.id))} data-resume>{t('Resume')}</Button>

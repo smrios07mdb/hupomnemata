@@ -40,7 +40,11 @@ var writableSettings = []settingWrite{
 			n, ok := v.(float64)
 			return ok && (n == 0 || closedlist.ReadLimit(n) > 0)
 		}},
-	choice("day_start", "00:00", "When a new day begins, on the hour from 00:00 (midnight) to 06:00.", "00:00", "01:00", "02:00", "03:00", "04:00", "05:00", "06:00"),
+	// The app offers whole hours and reads any minute (a newer client may store
+	// 03:30), so both are taken: what get_settings returns can be written back.
+	{name: "day_start", def: "00:00", want: "must be a time from 00:00 to 06:00 (HH:MM)",
+		prop:  map[string]any{"type": "string", "pattern": "^0[0-6]:[0-5][0-9]$", "description": "When a new day begins, HH:MM from 00:00 (midnight) to 06:00; the app offers whole hours."},
+		allow: func(v any) bool { t, ok := v.(string); return ok && (t == "00:00" || digest.DayStart(t) > 0) }},
 	choice("week_start", "system", "The first day of the week; system follows the device.", "system", "mon", "sun", "sat"),
 	choice("time_format", "system", "12-hour or 24-hour times; system follows the device.", "system", "12h", "24h"),
 }
@@ -73,13 +77,6 @@ func init() {
 func (s settingWrite) value(prefs opsync.Entity) any {
 	var v any
 	if json.Unmarshal(prefs[s.name], &v) != nil {
-		return s.def
-	}
-	if s.name == "day_start" {
-		// The app keeps a stored 03:30 from another client; it only offers whole hours.
-		if t, ok := v.(string); ok && digest.DayStart(t) > 0 {
-			return t
-		}
 		return s.def
 	}
 	if !s.allow(v) {

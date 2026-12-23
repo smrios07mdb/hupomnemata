@@ -356,7 +356,7 @@ export async function graduate(seriesId: string, now = Date.now(), today = logic
 export async function resume(seriesId: string, now = Date.now(), today = logicalToday()) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
-  const back = planHabitResume(series, await lineageRows(seriesId), now, today)
+  const back = planHabitResume(series, await lineageRows(seriesId), now, today, await db.habitTallies.toArray())
   if (back) return apply(back, t('Habit resumed'))
   const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
   const plan = planResume(series, await lineageRows(seriesId), now, today, reminders.filter((r) => !r.deleted_at))

@@ -195,7 +195,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 	if text == nil {
 		text = display
 	}
-	row, tasks = Shown(id, row, tasks, today)
+	row, tasks = Shown(id, row, tasks, today, opts)
 	notes := map[string]string{}
 	pieces := opsync.Lineage(id, row, tasks)
 	for _, t := range tasks {

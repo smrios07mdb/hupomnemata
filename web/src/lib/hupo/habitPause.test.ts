@@ -10,14 +10,14 @@ import { resetDeviceId } from '../ops'
 import { isRecordOf, recordDate } from '../recurring'
 import { dueReminders } from '../reminderWatcher'
 import type { Change } from '../ops'
-import type { Reminder, Task } from '../types'
+import type { HabitTally, Reminder, Task } from '../types'
 import { undoBatch } from '../undo'
 import { planHabitResume, shownHabits } from './habitPause'
 import { parsePause, pauseOf } from './pauseState'
 import vectors from './habitPause.vectors.json'
 
 type Case = (typeof vectors.cases)[number] & {
-  target?: number; period?: string; error?: string; due_after?: string; skipped?: string[]; held?: boolean
+  target?: number; period?: string; amount?: number; tallies?: Record<string, number>; logged?: { date: string; due: string }; error?: string; due_after?: string; skipped?: string[]; held?: boolean
   on?: { day: string; streak: number; best: number; paused: boolean }[]
   resume?: { day: string; due: string; skipped: string[]; streak: number }
 }
@@ -31,12 +31,14 @@ const task = (over: Partial<Task>): Task => ({
 const record = (date: string, over: Partial<Task>) =>
   task({ id: occurrenceId('h', date), series_id: 'h', occurrence_date: date, due: { date }, completed_at: 5, ...over })
 
+const talliesOf = (c: Case): HabitTally[] => Object.entries(c.tallies ?? {}).map(([date, count]) => ({ id: date, series_id: 'h', date, device: 'd', count, created_at: 1, deleted_at: null, _clock: {} }))
+
 /** The rows the server's pause leaves for a case. */
 function pausedRows(c: Case): Task[] {
   const own = Object.entries(c.records) as [string, string][]
   return [
     task({
-      habit: true, recurrence: c.rule, due: { date: c.due_after ?? c.due }, habit_target: c.target ?? 0, habit_period: c.period ?? '',
+      habit: true, recurrence: c.rule, due: { date: c.due_after ?? c.due }, habit_target: c.target ?? 0, habit_period: c.period ?? '', habit_amount: c.amount ?? 0,
       habit_paused: c.until ? `${c.today}..${c.until} ${STAMP}` : `${c.today}..`, habit_graduated_at: c.held ? STAMP : null,
     }),
     ...own.map(([d, state]) => record(d, { skipped: state === 'skipped' })),
@@ -54,21 +56,22 @@ const skippedDays = (rows: Task[]) => rows.filter((r) => !r.deleted_at && r.skip
 describe('the shared vectors', () => {
   for (const c of cases.filter((x) => !x.error)) {
     it(c.name, () => {
-      const rows = pausedRows(c)
+      const tallies = talliesOf(c)
+      const rows = c.logged ? lay(pausedRows(c), [{ entity: 'task', entityId: 'h', patch: { due: { date: c.logged.due } } }]).concat(record(c.logged.date, {})) : pausedRows(c)
       for (const on of c.on ?? []) {
-        const seen = shownHabits(rows, on.day)
+        const seen = shownHabits(rows, on.day, tallies)
         const s = seen.find((x) => x.id === 'h')!
         expect(!!pauseOf(s, on.day), on.day).toBe(on.paused)
         expect(isGraduated(s)).toBe(false)
-        expect(habitStats(s, seen, on.day), on.day).toMatchObject({ current: on.streak, best: on.best, ...(on.paused ? { overdue: false, atRisk: false } : {}) })
-        if (on.paused) for (const d of habitDays(s, seen, c.today, on.day, on.day)) expect(['missed', 'pending'], d.date).not.toContain(d.state)
+        expect(habitStats(s, seen, on.day, { tallies }), on.day).toMatchObject({ current: on.streak, best: on.best, ...(on.paused ? { overdue: false, atRisk: false } : {}) })
+        if (on.paused) for (const d of habitDays(s, seen, c.today, on.day, on.day, { tallies })) expect(['missed', 'pending'], d.date).not.toContain(d.state)
       }
       if (!c.resume) return
-      const changes = planHabitResume(rows[0], rows, 2000, c.resume.day)!
+      const changes = planHabitResume(rows[0], rows, 2000, c.resume.day, tallies)!
       const after = lay(rows, changes)
       expect(after[0].due?.date).toBe(c.resume.due)
       expect(skippedDays(after)).toEqual(c.resume.skipped)
-      expect(habitStats(after[0], after, c.resume.day)!.current).toBe(c.resume.streak)
+      expect(habitStats(after[0], after, c.resume.day, { tallies })!.current).toBe(c.resume.streak)
       expect(isGraduated(after[0])).toBe(false)
       expect(planHabitResume(after[0], after, 2000, c.resume.day)).toBeNull()
     })
@@ -85,12 +88,19 @@ it('leaves other habits as they are stored', () => {
   expect(shownHabits(rows, '2026-10-13')).toBe(rows)
 })
 
+it('a habit whose rule ended during a pause without an end still reads as paused, not graduated', () => {
+  const rows = [task({ habit: true, recurrence: 'every day until 2026-10-14', due: { date: '2026-10-12' }, habit_paused: '2026-10-12..', habit_graduated_at: STAMP })]
+  const [s] = shownHabits(rows, '2026-10-20')
+  expect(pauseOf(s, '2026-10-20')).not.toBeNull()
+  expect(isGraduated(s)).toBe(false)
+})
+
 describe('an older client, which knows every field but habit_paused', () => {
   it('reads a dated pause as skipped days and one without an end as graduated', () => {
     for (const c of cases.filter((x) => !x.error && x.on?.length)) {
       const rows = pausedRows(c).map(({ habit_paused: _gone, ...r }) => r as Task)
       if (c.held) expect(isGraduated(rows[0])).toBe(true)
-      else expect(habitStats(rows[0], rows, c.today)).toMatchObject({ current: c.on![0].streak, overdue: false })
+      else expect(habitStats(rows[0], rows, c.today, { tallies: talliesOf(c) })).toMatchObject({ current: c.on![0].streak, overdue: false })
     }
   })
   it('that brought the habit back or finished it leaves no pause behind', () => {
