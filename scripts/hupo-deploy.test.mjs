@@ -53,6 +53,8 @@ if (cmd === 'fly') {
   state.live = args[args.indexOf('--image') + 1].split(':')[1]
   state.deployed = true
   save()
+  // Ctrl-C while fly runs: the script gets the signal too.
+  if (state.interrupt === state.live) { process.kill(process.ppid, 'SIGINT'); process.exit(130) }
 } else if (cmd === 'gh') {
   if (args[0] === 'auth') process.exit(0)
   if (args.includes('--commit')) out(state.oldImage + '\\n')
@@ -298,6 +300,29 @@ test('--back puts the old image back and prints the restore steps', () => {
   assert.equal(deploys(w)[1], command(w.old))
   assert.match(text, new RegExp(`Restore from a backup[^]*${NEW_ARCHIVE.replaceAll('.', '\\.')}[^]*dev\\+${w.old.slice(0, 7)}[^]*Type RESTORE`))
   assert.match(text, new RegExp(`git push origin :refs/tags/${w.tags()[0]}`))
+})
+
+test('an interrupted deploy names the way back', () => {
+  const w = world(({ next }) => ({ interrupt: next }))
+  const { code, text } = w.run(GO)
+  assert.equal(code, 1)
+  assert.match(text, /interrupted[^]*The new image may be live[^]*--back/)
+  assert.doesNotMatch(text, /Nothing was deployed/)
+  assert.deepEqual(w.tags(), [])
+})
+
+test('an interrupted --back says the old image may be live and to restore', () => {
+  const w = world(({ old }) => ({ interrupt: old }))
+  assert.equal(w.run(GO).code, 0)
+  const { code, text } = w.run('BACK\n', '--back')
+  assert.equal(code, 1)
+  assert.match(text, /interrupted[^]*The old image may be live[^]*--back again, then restore the backup/)
+  assert.doesNotMatch(text, /Nothing was deployed/)
+})
+
+test('any answer goes on when the menu bar app is closed', () => {
+  const { code, text } = world().run('ok\nDEPLOY\n')
+  assert.equal(code, 0, text)
 })
 
 test('--back stops when no deploy is saved', () => {

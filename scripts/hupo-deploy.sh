@@ -15,22 +15,31 @@ usage() { sed -n '5,7s/^# *//p' "$0"; }
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
 
-deploying='' # set once Fly may have a new image
+deploying='' # new or old: the image that Fly may have started
 stop() {
   printf '\nSTOPPED: %s\n' "$*" >&2
-  if [ -n "$deploying" ]; then
-    say "The new image may be live. To go back: scripts/hupo-deploy.sh --back" >&2
-  else
-    say "Nothing was deployed." >&2
-  fi
+  case $deploying in
+    new) say "The new image may be live. To go back: scripts/hupo-deploy.sh --back" >&2 ;;
+    old)
+      say "The old image may be live, on the upgraded data. Do not leave it like that:" >&2
+      say "run scripts/hupo-deploy.sh --back again, then restore the backup as it says." >&2
+      say 'By hand: "Way back" in hupo/DEPLOY.md.' >&2
+      ;;
+    *) say "Nothing was deployed." >&2 ;;
+  esac
   exit 1
+}
+
+# ask <question>: waits for a line, and sets answer.
+ask() {
+  printf '\n%s ' "$1"
+  IFS= read -r answer || stop "there was no answer."
 }
 
 # confirm <word> <question>: anything but the word stops.
 confirm() {
   local answer=''
-  printf '\n%s ' "$2"
-  IFS= read -r answer || stop "there was no answer."
+  ask "$2"
   [ "$answer" = "$1" ] || stop "you did not type $1."
 }
 
@@ -241,7 +250,7 @@ deploy() {
     step "Menu bar app"
     say "Quit it now, and add nothing to the app until this is done."
     say "What you add after the backup is lost if you go back."
-    confirm '' "Press Return when it is closed."
+    ask "Press Return when it is closed."
     take_backup
   fi
   download_backup
@@ -255,7 +264,7 @@ deploy() {
 
   keep_files
   step "Deploy"
-  deploying=1
+  deploying=new
   put_image "$NEW" || stop "fly deploy failed."
   check_version
   check_counts
@@ -279,10 +288,8 @@ back() {
   say "Backup:    $archive"
   say "Everything added after that backup is lost when you restore it."
   confirm BACK "Type BACK to put the old image back:"
-  put_image "$OLD" || {
-    printf '\nSTOPPED: fly deploy failed. Run this again, or see "Way back" in hupo/DEPLOY.md.\n' >&2
-    exit 1
-  }
+  deploying=old
+  put_image "$OLD" || stop "fly deploy failed."
 
   step "Do not stop here: restore the backup"
   cat << END
