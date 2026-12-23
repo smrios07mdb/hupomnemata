@@ -2,12 +2,15 @@
 # releases the hupo branch is behind and which of them fix security problems, in the run
 # summary. The run is red on a security fix, on 3 or more releases, or when upstream cannot
 # be read: GitHub emails a red scheduled run, so there is no issue and no message service.
+# A second job audits the menu bar app's dependencies every Monday (scripts/hupo-audit) and
+# is red on a high or critical finding. Run by hand, both jobs run.
 # It reads no secret; the token is the run's own.
 name: Hupomnemata upstream check
 
 on:
   schedule:
-    - cron: '17 13 1 * *'
+    - cron: '17 13 1 * *' # monthly: releases behind upstream
+    - cron: '41 13 * * 1' # Mondays: the menu bar audit
   workflow_dispatch:
 
 permissions:
@@ -21,6 +24,7 @@ concurrency:
 jobs:
   gap:
     name: Releases behind upstream
+    if: github.event_name != 'schedule' || github.event.schedule == '17 13 1 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,6 +38,42 @@ jobs:
       - run: node scripts/hupo-upstream-gap.mjs
       # GitHub stops the schedule of a public repository after 60 days without activity.
       # Enabling it again each run restarts that count. A red check must not skip this.
+      - name: Keep the schedule on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow enable hupo-upstream.yml --repo "$REPO"
+
+  menubar-audit:
+    name: Menu bar dependencies
+    if: github.event_name != 'schedule' || github.event.schedule == '41 13 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # A scheduled run checks out hupo, the default branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # RustSec's own release binary, held to its checksum.
+      - name: Get cargo-audit
+        env:
+          VERSION: 0.23.0
+          SHA256: b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-gnu-v$VERSION"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$name.tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$VERSION/$name.tgz"
+          echo "$SHA256  $RUNNER_TEMP/$name.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$name.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+        working-directory: scripts/hupo-audit
+      - run: node scripts/hupo-audit/audit.mjs
+      # As in the job above: either job restarts GitHub's 60-day count.
       - name: Keep the schedule on
         if: always()
         env:

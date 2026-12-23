@@ -54,9 +54,10 @@ page says where each part runs. How the app works inside is in upstream's
 
 | Workflow | When | What it does |
 | --- | --- | --- |
-| [`hupo-pr.yml`](../.github/workflows/hupo-pr.yml) | A pull request into `hupo` | Tests the web app and server, and the menu bar app if it changed |
+| [`hupo-pr.yml`](../.github/workflows/hupo-pr.yml) | A pull request into `hupo` | Tests the web app and server, and the menu bar app if it changed (its Rust tests on a Mac) |
+| [`hupo-menubar-cache.yml`](../.github/workflows/hupo-menubar-cache.yml) | A push to `hupo` that changes the menu bar's `Cargo.lock`, or by hand | Saves the cargo cache that pull requests restore |
 | [`hupo-image.yml`](../.github/workflows/hupo-image.yml) | A push to `hupo`, or by hand | Tests, builds the server image, pushes it to Fly's registry. Never deploys |
-| [`hupo-upstream.yml`](../.github/workflows/hupo-upstream.yml) | Monthly, or by hand | Counts the OpenTodo releases the fork lacks. Fails on a security fix or 3 or more |
+| [`hupo-upstream.yml`](../.github/workflows/hupo-upstream.yml) | Monthly and Mondays, or by hand | Monthly: counts the OpenTodo releases the fork lacks; fails on a security fix or 3 or more. Mondays: audits the menu bar app's dependencies; fails on a high or critical finding |
 | [`hupo-watch.yml`](../.github/workflows/hupo-watch.yml) | Daily after the backup, or by hand | Checks the server answers and the newest backup arrived. See [the watch](#the-watch) |
 
 A push that changes only documents or the menu bar app builds no image. Upstream's workflows are

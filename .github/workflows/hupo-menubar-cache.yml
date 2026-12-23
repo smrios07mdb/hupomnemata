@@ -1,0 +1,45 @@
+# Hupomnemata fork only (not upstream). Saves the menu bar's cargo cache on the hupo branch.
+# GitHub lets a pull request restore only its own caches and those of its base branch, so
+# without this every new pull request would compile all of Tauri again (hupo-pr.yml).
+# GitHub drops a cache nothing has read for 7 days; after that, run this by hand or let the
+# next pull request compile from the start. It reads no secret and builds no app bundle.
+name: Hupomnemata menu bar cache
+
+on:
+  push:
+    branches: [hupo]
+    paths:
+      - menubar/src-tauri/Cargo.lock
+      - .github/workflows/hupo-menubar-cache.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  save:
+    name: Cargo cache
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The same paths and key as the menubar-rust job in hupo-pr.yml, or it finds nothing.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            menubar/src-tauri/target
+          key: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('menubar/src-tauri/Cargo.lock') }}
+          restore-keys: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - run: cargo test --locked --no-run
+        working-directory: menubar/src-tauri
