@@ -1,0 +1,1 @@
+- **A paused habit no longer reminds you on the phone.** The phone app and the reminder list the server gives an iPhone now leave out paused and graduated habits. A habit paused until a date reminds you again from that date.
