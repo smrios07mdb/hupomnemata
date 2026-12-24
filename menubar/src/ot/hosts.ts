@@ -3,9 +3,9 @@
  * focus goes to "Focus (no task)" (Someday, so out of Today and the Inbox),
  * a breathing session to the daily habit "Breathe". Found by exact title
  * among open tasks (a paused "Breathe" is still open), else created with a
- * fixed Idempotency-Key. Their ids are
- * kept in `localStorage['hup:mb:hosts']` and checked on each use, so a
- * deleted or completed host is found or made again.
+ * fixed Idempotency-Key. Their ids are kept in
+ * `localStorage['hup:mb:hosts']` and checked on each use, so a deleted or
+ * completed host is found or made again.
  */
 import { ApiError, type Client } from './client'
 
