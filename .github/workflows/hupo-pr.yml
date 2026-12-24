@@ -58,6 +58,9 @@ jobs:
       # The deploy script, against fake fly, gh, curl and security commands. It deploys nothing.
       - run: shellcheck -S warning scripts/hupo-deploy.sh scripts/hupo-deploy-helpers.sh
       - run: node --test scripts/hupo-deploy.test.mjs
+      # The Mac's monthly restore test, against fake go, curl, security and launchctl commands.
+      - run: shellcheck -S warning scripts/hupo-restore-test.sh
+      - run: node --test scripts/hupo-restore-test.test.mjs
       # The daily server and backup check (hupo-watch.yml) and its key setup, against saved
       # file lists and fake curl, gh and security commands. It calls nothing outside the runner.
       - run: shellcheck -S warning hupo/make-watch-key.sh

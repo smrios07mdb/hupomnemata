@@ -1,5 +1,6 @@
 # Hupomnemata fork only (not upstream). Once a day, checks that the live server answers
-# and that the daily backup (08:00 UTC) reached the backup store. The run is red on any
+# and that the daily backup (08:00 UTC) reached the backup store, and that the Mac's monthly
+# restore test passed in the last 40 days (its restore-ok-<date> tags). The run is red on any
 # failure: GitHub emails a red scheduled run, so there is no issue and no message service.
 # Its storage key can only list file names (hupo/make-watch-key.sh makes it); it downloads
 # no backup and holds no token that can read notes.

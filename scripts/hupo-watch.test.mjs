@@ -9,7 +9,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirS
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkHealth, judgeBackups, listFiles, liveAddress, parseListing, sign, watch } from './hupo-watch.mjs'
+import { checkHealth, judgeBackups, judgeRestores, listFiles, liveAddress, parseListing, sign, watch } from './hupo-watch.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const saved = (name) => readFileSync(path.join(here, 'testdata/hupo-watch', `${name}.xml`), 'utf8')
@@ -32,7 +32,7 @@ const world = (listing, health = healthy) => {
   }
   return { calls, fetch }
 }
-const run = (listing, more = {}) => watch({ env, flyToml, now: NOW, wait: async () => {}, ...world(listing), ...more })
+const run = (listing, more = {}) => watch({ env, flyToml, now: NOW, wait: async () => {}, restoreTags: async () => '', ...world(listing), ...more })
 const judged = (name, now = NOW) => judgeBackups(parseListing(saved(name)).files, now)
 
 test('a fresh backup and a server that answers are green', async () => {
@@ -93,6 +93,38 @@ test('a server that is down still has its backups checked', async () => {
   const { red, summary } = await run('', { fetch: w.fetch })
   assert.equal(red, true)
   assert.match(summary, /the server is down after 3 tries: HTTP 502/)
+  assert.match(summary, /Newest backup/)
+})
+
+const restored = (...days) => days.map((day) => `${'a'.repeat(40)}\trefs/tags/restore-ok-${day}\n`).join('')
+
+test('green until the first restore test, and while the newest is at most 40 days old', async () => {
+  const none = await run(saved('fresh'))
+  assert.equal(none.red, false)
+  assert.match(none.summary, /No restore test has passed yet\./)
+  // 40 days before NOW is 2026-01-29. The order of the list does not matter.
+  const { red, summary } = await run(saved('fresh'), { restoreTags: async () => restored('20260129', '20251201') })
+  assert.equal(red, false, summary)
+  assert.match(summary, /The last good restore test: 40 days ago\./)
+})
+
+test('a restore test over 40 days old is red and says what to run', async () => {
+  const { red, summary } = await run(saved('fresh'), { restoreTags: async () => restored('20251201', '20260128') })
+  assert.equal(red, true)
+  assert.match(summary, /FAILED: the last good restore test was 41 days ago; the limit is 40\. On the Mac, run scripts\/hupo-restore-test\.sh/)
+})
+
+test('a tag with an impossible or later date does not count as a restore test', () => {
+  assert.equal(judgeRestores(restored('20260128', '20261399', '20990101', '20260301-x'), NOW).failures.length, 1)
+})
+
+test('tags that cannot be listed are red, not "none yet"', async () => {
+  const restoreTags = async () => {
+    throw new Error('GitHub did not list the tags')
+  }
+  const { red, summary } = await run(saved('fresh'), { restoreTags })
+  assert.equal(red, true)
+  assert.match(summary, /FAILED: the restore test could not be checked: GitHub did not list the tags\./)
   assert.match(summary, /Newest backup/)
 })
 
