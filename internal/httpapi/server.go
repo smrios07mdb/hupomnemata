@@ -321,6 +321,9 @@ func newServer(set *services.Set, web http.Handler) *Server {
 	if set.Push != nil {
 		set.Push.SetUserZone(s.tzLocation)
 	}
+	if set.Apple != nil {
+		set.Apple.SetUserZone(s.tzLocation)
+	}
 	if set.Digest != nil {
 		set.Digest.SetUserZone(s.reportedZone)
 	}

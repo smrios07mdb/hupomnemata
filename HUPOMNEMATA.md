@@ -125,6 +125,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/habits/view.go`: `Paused` and `PausedUntil` in `Habit`, the `pausedView` call at the top of `View`, `!Paused(t, today)` in `List`, the `Shown` call in `DaysView`.
   - `internal/habits/targets.go`: the `metOrPaused` line and `pausedIn` in `AtRisk`, both in `targetStats`.
   - `internal/push/service.go`: the `habitPaused` check in `eligible`.
+  - `internal/push/apple.go`: the `zone` field in `Apple`, the `habitQuiet` check in `Due` and its comment. `internal/httpapi/server.go`: the `set.Apple.SetUserZone` block. `web/src/lib/shellPublish.ts`: an import, `logicalDay` in another, and the graduated and paused skip in `shellReminders`. `web/src/lib/geofences.ts`: two imports, the `today` parameter of `isArmed` and its graduated and paused skip.
   - `habits.Held` in the task loops of `internal/agenttools/read.go` (two), `internal/agenttools/read_freetime.go`, `internal/digest/service.go` and `internal/httpapi/davroutes/feed.go`, with its import where it was missing.
   - `internal/agenttools/apply.go`: `r.applyOps` in place of `r.sync.ApplyStrict`.
   - `internal/agenttools/read_habits.go`: one phrase of the `list_habits` description.

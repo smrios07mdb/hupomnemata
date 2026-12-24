@@ -1,0 +1,1 @@
+- **A paused habit no longer reminds you on the phone.** Timed and location reminders of paused and graduated habits no longer reach the phone app, nor the reminder list the server gives an iPhone. A habit paused until a date reminds you again from that date. Its location reminders come back once the app has run on or after that date.
