@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-// The reminders a phone schedules leave out paused and graduated habits (hupo-habit-pause).
-import { describe, expect, it } from 'vitest'
+// The timed and location reminders a phone gets leave out paused and graduated habits (hupo-habit-pause).
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { shellGeofences } from '../geofences'
 import { shellReminders } from '../shellPublish'
 import type { Reminder, Task } from '../types'
 
@@ -35,5 +36,38 @@ describe('a phone’s reminders of a habit', () => {
 
   it('keeps them after a client that does not know the pause moved the habit back into it', () => {
     expect(handed(habit({ habit_paused: '2026-12-01..2026-12-08 5' }))).toHaveLength(4)
+  })
+})
+
+const PLACE = { name: 'Park', lat: 45.4642, lon: 9.19 }
+const CROSSINGS = (['arrive', 'leave'] as const).map((kind) => ({ id: kind, task_id: 'h', kind, offset_minutes: null, fire_at: null, radius_m: 150, delivered_at: null, dismissed_at: null, deleted_at: null }) as unknown as Reminder)
+
+const armed = (extra: Partial<Task>, date = '2026-12-05') => {
+  vi.useFakeTimers({ toFake: ['Date'], now: at(date) })
+  return shellGeofences(CROSSINGS, [habit({ location: PLACE, ...extra })], [], { titles: true, encrypted: false }).regions.map((r) => r.on)
+}
+
+describe('a phone’s location reminders of a habit', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('keeps an active habit’s', () => {
+    expect(armed({})).toEqual(['arrive', 'leave'])
+  })
+
+  it('has none while paused without an end', () => {
+    expect(armed({ habit_paused: '2026-12-01..', habit_graduated_at: 1 })).toEqual([])
+  })
+
+  it('has none of a graduated habit', () => {
+    expect(armed({ habit_graduated_at: 1 })).toEqual([])
+  })
+
+  it('has none during a pause with a return date, and them again on that date', () => {
+    const paused = { habit_paused: '2026-12-01..2026-12-08 5', due: { date: '2026-12-08' } }
+    expect(armed(paused)).toEqual([])
+    expect(armed(paused, '2026-12-07')).toEqual([])
+    expect(armed(paused, '2026-12-08')).toEqual(['arrive', 'leave'])
   })
 })
