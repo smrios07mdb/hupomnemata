@@ -270,7 +270,7 @@ counts
 - The version and the counts are the ones from step 5. Counts can go up as phones and browsers
   send back what they hold. After a lost machine only, there are no earlier counts to compare.
 - The menu bar token works again. In the rehearsal it was the token from before the loss.
-- **Not rehearsed**: the checks in the browser, listed in [Check](DEPLOY.md#check), step 3.
+- **Not rehearsed**: the checks in the browser, listed in [Check](DEPLOY.md#check), step 4.
 
 ## 8. Type in again
 

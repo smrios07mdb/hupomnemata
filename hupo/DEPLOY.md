@@ -2,6 +2,10 @@
 
 Run this on the Mac, from a clone of this repo.
 
+**On the day, restore this morning's backup on the Mac with the Keychain passphrase, start the
+commit you will deploy on it, and go on only when `lost` prints `lost: 0`.** The script does not do
+this: see [Before](#before), step 1. Then:
+
 ```sh
 git switch hupo && git pull
 scripts/hupo-deploy.sh --dry-run
@@ -11,9 +15,16 @@ scripts/hupo-deploy.sh
 1. `--dry-run` does every check up to the deploy and changes nothing. It takes no backup: it
    downloads the newest one to a temporary folder, to prove the backup store answers, then
    deletes it.
-2. The second command asks you to quit the menu bar app, takes and downloads a backup, and shows
-   a summary. It deploys only after you type `DEPLOY`.
-3. It then checks the version and the counts, pushes the tag `deployed-<date>-<commit>` and lists
+2. The second command first checks the Keychain: the menu bar app token, the backup passphrase,
+   the owner password and the four backup store items. It names what is missing and how to add it.
+   `--dry-run` checks this too.
+3. It asks you to quit the menu bar app. **Close the app on the phone and every browser tab too,
+   and open none until Check passes** (the script's `Version` and `Counts`). It then takes and
+   downloads a backup, and shows a summary.
+4. Take a Fly snapshot of the volume with `fly volumes snapshots create` and wait until it is
+   listed; it is the second way back and holds the stored passwords. The script shows the commands.
+   It deploys only after you type `SNAPSHOT`, then `DEPLOY`.
+5. It then checks the version and the counts, pushes the tag `deployed-<date>-<commit>` and lists
    what is left to check in the browser.
 
 It stops at the first surprise and says whether anything was deployed. To go back:
@@ -23,7 +34,8 @@ scripts/hupo-deploy.sh --back
 ```
 
 That puts the old image back and prints the restore steps. **Do the restore too**:
-[Way back](#way-back) says why.
+[Way back](#way-back) says why. If the old server does not start, you cannot sign in, or the
+restore screen fails, step 1 there says what to do.
 
 `git ls-remote --tags origin 'deployed-*'` lists what was deployed.
 
@@ -39,8 +51,18 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
 ### Before
 
-1. Check you are signed in: `fly auth whoami` and `gh auth status`.
-2. Set up the window. The [helpers](../scripts/hupo-deploy-helpers.sh) are the ones the script uses.
+1. **On the day, restore this morning's backup on the Mac with the Keychain passphrase, start the
+   commit you will deploy on it, and go on only when `lost` prints `lost: 0`.** That commit is
+   `NEW` from step 4. Do it as in the rehearsal above:
+   - Block all outgoing connections. A restored copy holds real reminders and calendars.
+   - Load the helpers (step 3), then point `B` at the server on the Mac. They point it at the
+     live one.
+   - `lost` compares with a saved list of ids. Save it first, with the live commit running on the
+     same copy: `items > ~/hupo-predeploy/items-before.json`.
+
+   `scripts/hupo-restore-test.sh` also opens the newest backup, but it does not run `lost`.
+2. Check you are signed in: `fly auth whoami` and `gh auth status`.
+3. Set up the window. The [helpers](../scripts/hupo-deploy-helpers.sh) are the ones the script uses.
 
    ```sh
    git switch hupo && git pull
@@ -48,7 +70,7 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
    . scripts/hupo-deploy-helpers.sh
    ```
 
-3. Name the two images. `OLD` runs now. `NEW` is the newest commit with a green image.
+4. Name the two images. `OLD` runs now. `NEW` is the newest commit with a green image.
 
    ```sh
    OLD=$(git rev-parse "$(live_version | cut -d+ -f2)")
@@ -59,8 +81,9 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
    The third command must print `success`. Stop if `OLD` and `NEW` are the same. A commit that
    only changes documents builds no image, so `NEW` can be older than the tip of `hupo`.
-4. **From here until Check passes, add nothing to the app.** Quit the menu bar app too: it writes
-   focus and breathing sessions. Then take a backup.
+5. **From here until Check passes, add nothing to the app.** Quit the menu bar app too: it writes
+   focus and breathing sessions. **Close the app on the phone and every browser tab too, and open
+   none until Check passes**, which here means its steps 1 and 2. Then take a backup.
 
    ```sh
    api -X POST $B/api/v1/backups/run; echo
@@ -70,14 +93,27 @@ blocked. **Not rehearsed** marks what needs Fly, the live server or a screen.
 
    Wait for `manual` and `succeeded`. While `running` is not `null`, repeat the last line. Stop
    on `failed`. **Not rehearsed** against the real backup store.
-5. Keep a copy on the Mac. The server keeps 7 backups, so this one is deleted after about a week.
+6. Keep a copy on the Mac. The server keeps 7 backups, so this one is deleted after about a week.
 
    ```sh
    FILE=$(newest_backup) && get_backup "$FILE" && ls -l ~/hupo-predeploy/"$FILE"
    ```
 
    The date and time in the file name (UTC) must be the backup you just took.
-6. Save the counts and the list of ids.
+7. Take a Fly snapshot of the volume with `fly volumes snapshots create` and wait until it is
+   listed; it is the second way back and holds the stored passwords. **Not rehearsed** on the live
+   volume.
+
+   ```sh
+   fly volumes list -a hupomnemata
+   fly volumes snapshots create <volume id> -a hupomnemata
+   fly volumes snapshots list <volume id> -a hupomnemata
+   ```
+
+   The list holds the daily snapshots too: yours is the newest. Repeat the last line until it is
+   there. Fly keeps it 5 days. [RECOVER.md](RECOVER.md#3-make-the-volume), step 3, makes a volume
+   from it.
+8. Save the counts and the list of ids.
 
    ```sh
    counts > ~/hupo-predeploy/counts-before.txt
@@ -169,9 +205,27 @@ The order is: old image first, then restore in the app.
 
    The old server starts on the upgraded data. Do not stop here: OpenTodo
    [does not support downgrades](../docs/stability.md#upgrades).
+
+   **If the old server does not start, you cannot sign in, or the restore screen fails, destroy the
+   machine but never the volume, then do [RECOVER.md](RECOVER.md#restore) step 4 Restore and steps
+   5 to 7.** They take the place of steps 2 and 3 here; then do steps 4 and 5 here. These lines
+   destroy the machine and set the names that RECOVER.md uses. **Not rehearsed** on an upgraded
+   database.
+
+   ```sh
+   . scripts/hupo-deploy-helpers.sh
+   . ~/hupo-predeploy/images.sh
+   fly machine list -a hupomnemata
+   fly machine destroy <machine id> -a hupomnemata --force
+   fly volumes list -a hupomnemata
+   VOL=<volume id>
+   IMAGE=registry.fly.io/hupomnemata:$OLD
+   FILE=$(cd ~/hupo-predeploy && ls opentodo-* | tail -1)
+   ```
+
 2. Sign in as the owner. Open Settings → Server → Backups → **Restore from a backup** →
    **Upload a file**. In `~/hupo-predeploy`, choose the newest `opentodo-` file: the one from
-   Before step 5. The names sort by date. If it asks for a passphrase, copy it with:
+   Before step 6. The names sort by date. If it asks for a passphrase, copy it with:
 
    ```sh
    security find-generic-password -a hupomnemata -s hupo-backup-passphrase -w | tr -d '\n' | pbcopy
@@ -198,7 +252,8 @@ The order is: old image first, then restore in the app.
 Keep in mind:
 
 - Restore only onto the same Fly volume. Passwords for calendar sync, backups and email are in
-  `/data/secrets`, which backups leave out. A new volume would lose them.
+  `/data/secrets`, which backups leave out. A new empty volume would lose them; only one made from
+  a snapshot has them.
 - The restore keeps the replaced database on the server, listed under **Safety copies**. Delete
   it only when you need nothing from it.
 - The old server cannot restore a backup that the new server made. Use the one from Before.
