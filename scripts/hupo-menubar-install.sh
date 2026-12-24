@@ -19,21 +19,23 @@ APPS=${HUPO_APPLICATIONS_DIR:-/Applications} # the tests set it
 LOGIN=$HOME/Library/LaunchAgents/net.mdblabs.hupomnemata.menubar.plist
 KEEP=$HOME/hupo-menubar-previous
 PREVIOUS=$KEEP/Hupomnemata.previous # no .app, so that macOS does not list a second app
-ASIDE=$KEEP/aside                   # the installed app, while another one takes its place
+ASIDE=$KEEP/aside                   # during an install, the app that was in use
+DISCARD=$KEEP/discard               # during --back, the app that is being dropped
 INCOMING=$KEEP/incoming             # the new build, copied before anything is touched
 
 app=''     # the path of the installed app
 done_to='' # aside: the app is moved away. new or back: another app is in its place.
+away=''    # where the app is while done_to is aside
 quit=''    # set once the running app was told to quit
 
 stop() {
   trap '' INT
   printf '\nSTOPPED: %s\n' "$*" >&2
   if [ "$done_to" = aside ] && [ ! -e "$app" ]; then
-    if mv "$ASIDE" "$app"; then
+    if mv "$away" "$app"; then
       done_to=''
     else
-      say "The app is not at $app. It is at $ASIDE: move it back by hand." >&2
+      say "The app is not at $app. It is at $away: move it back by hand." >&2
       exit 1
     fi
   fi
@@ -70,8 +72,12 @@ check_identity() {
   step "Signing identity"
   local found
   found=$(security find-identity -v -p codesigning) || stop "the keychain could not be read. Unlock the login keychain."
-  [[ $found == *"\"$IDENTITY\""* ]] ||
-    stop "the keychain has no valid '$IDENTITY' identity. Run: bash menubar/scripts/make-signing-cert.sh"
+  if [[ $found != *"\"$IDENTITY\""* ]]; then
+    # The certificate script does nothing when the certificate is there, trusted or not.
+    ! security find-certificate -c "$IDENTITY" > /dev/null 2>&1 ||
+      stop "the certificate '$IDENTITY' is in the keychain but cannot sign. In Keychain Access, open it and, under Trust, set Code Signing to Always Trust. If it still cannot sign, delete it there and run: bash menubar/scripts/make-signing-cert.sh"
+    stop "the keychain has no '$IDENTITY' identity. Run: bash menubar/scripts/make-signing-cert.sh"
+  fi
   say "$IDENTITY"
 }
 
@@ -106,8 +112,10 @@ find_app() {
   if [ -e "$app" ]; then
     [ -f "$app/Contents/MacOS/$EXE" ] || stop "$app is not the menu bar app."
     say "$app"
+  elif [ -e "$ASIDE" ]; then
+    stop "an install was cut off, and the app is at $ASIDE. Run: scripts/hupo-menubar-install.sh --back"
   elif [ -f "$LOGIN" ]; then
-    stop "open at login names $app, which is not there. If an install was cut off, run with --back."
+    stop "open at login names $app, which is not there. To put the kept app there, run with --back."
   else
     say "$app (nothing is there yet)"
   fi
@@ -140,7 +148,8 @@ build() {
   BUILT=$built
 }
 
-# Quits the app if it runs, waits, and makes sure it is gone.
+# Quits the app if it runs, waits, and makes sure it is gone. The app's own Quit ends a focus
+# or breathing session properly and a signal does not, so the person gets to use it first.
 quit_app() {
   step "Quit"
   local pid
@@ -149,7 +158,12 @@ quit_app() {
     say "it is not running"
     return
   fi
+  say "A focus or breathing session that is running now would be cut off."
+  say "To keep it, choose Quit in the app's menu and wait until its icon is gone."
+  printf '\nThen press Return to go on (Ctrl-C stops here): '
+  IFS= read -r _ || stop "there was no answer."
   quit=1
+  running_pids
   for pid in $pids; do
     env kill "$pid" || stop "the app could not be told to quit."
   done
@@ -186,15 +200,19 @@ install_app() {
     return
   fi
 
-  { mkdir -p "$KEEP" "$(dirname "$app")" && rm -rf "$INCOMING" "$ASIDE" && cp -Rp "$BUILT" "$INCOMING"; } ||
-    stop "the new app could not be copied."
+  mkdir -p "$KEEP" "$(dirname "$app")" || stop "$KEEP could not be made."
+  [ ! -e "$ASIDE" ] || keep_aside
+  { rm -rf "$INCOMING" && cp -Rp "$BUILT" "$INCOMING"; } || stop "the new app could not be copied."
   quit_app
 
   step "Replace"
   local had=''
-  trap '' INT # two renames: an interrupt between them would leave the outcome unclear
+  trap '' INT HUP TERM # an interrupt between the two renames would leave the app missing
   if [ -e "$app" ]; then
     had=1
+    # Before the rename, so that --back finds the way even if this run ends right after it.
+    printf '%s\n' "$app" > "$KEEP/path" || stop "$KEEP/path could not be written."
+    away=$ASIDE
     done_to=aside
     mv "$app" "$ASIDE" || stop "the installed app could not be moved aside."
   fi
@@ -202,38 +220,54 @@ install_app() {
   done_to=new
   if [ -n "$had" ]; then
     # Only now, with the new app in place, does the older way back go.
-    { rm -rf "$PREVIOUS" && mv "$ASIDE" "$PREVIOUS" && printf '%s\n' "$app" > "$KEEP/path"; } ||
-      stop "the old app could not be kept. It may be at $ASIDE."
+    keep_aside
     say "$app (the old one is kept in $KEEP)"
   else
     say "$app (there was no app before)"
   fi
+  trap - HUP TERM
   trap 'stop "interrupted."' INT
   start_app
   printf '\nInstalled. If the new app misbehaves: scripts/hupo-menubar-install.sh --back\n'
 }
 
+# A run that ended between its two renames left the app that was in use at ASIDE. It is the
+# way back, so it takes the place of any older one.
+keep_aside() {
+  { rm -rf "$PREVIOUS" && mv "$ASIDE" "$PREVIOUS"; } || stop "the app at $ASIDE could not be kept."
+}
+
 # Needs no build tools and no clean clone: it has to work when something is wrong.
 back() {
   step "Way back"
-  [ -d "$PREVIOUS" ] || stop "no earlier app is kept in $KEEP."
+  [ -d "$PREVIOUS" ] || [ -d "$ASIDE" ] || stop "no earlier app is kept in $KEEP."
   app=$(cat "$KEEP/path" 2> /dev/null) || stop "$KEEP/path is missing."
   [[ $app == /*.app ]] || stop "$KEEP/path is not as expected."
-  codesign --verify --deep --strict "$PREVIOUS" || stop "the kept app's signature is not good."
+  local from=$PREVIOUS
+  if [ -d "$ASIDE" ]; then
+    if [ -e "$app" ]; then
+      keep_aside # the cut-off install had already put the new app in place
+    else
+      from=$ASIDE # it had not: the app that was in use goes back
+    fi
+  fi
+  codesign --verify --deep --strict "$from" || stop "the signature of the app at $from is not good."
   say "$app"
   quit_app
 
   step "Replace"
-  trap '' INT
-  rm -rf "$ASIDE" || stop "$ASIDE could not be removed."
+  trap '' INT HUP TERM
+  rm -rf "$DISCARD" || stop "$DISCARD could not be removed."
   if [ -e "$app" ]; then
+    away=$DISCARD
     done_to=aside
-    mv "$app" "$ASIDE" || stop "the installed app could not be moved aside."
+    mv "$app" "$DISCARD" || stop "the installed app could not be moved aside."
   fi
-  mv "$PREVIOUS" "$app" || stop "the kept app could not be put back."
+  mv "$from" "$app" || stop "the kept app could not be put back."
   done_to=back
-  rm -rf "$ASIDE" || stop "$ASIDE could not be removed."
+  rm -rf "$DISCARD" || stop "$DISCARD could not be removed."
   say "the app from before the last install"
+  trap - HUP TERM
   trap 'stop "interrupted."' INT
   start_app
 }

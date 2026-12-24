@@ -38,7 +38,10 @@ appendFileSync(dir + '/log', [cmd, ...args].join(' ') + '\\n')
 const fail = (message) => { process.stderr.write(message + '\\n'); process.exit(1) }
 
 if (cmd === 'node') console.log(state.nodeVersion)
-else if (cmd === 'security') console.log(state.identity ? '  1) ABC "Hupomnemata Local Signing"\\n     1 valid identities found' : '     0 valid identities found')
+else if (cmd === 'security') {
+  if (args[0] === 'find-certificate') process.exit(state.identity || state.untrusted ? 0 : 44)
+  console.log(state.identity ? '  1) ABC "Hupomnemata Local Signing"\\n     1 valid identities found' : '     0 valid identities found')
+}
 else if (cmd === 'npm') {
   if (args[0] === 'ci') process.exit(0)
   if (state.buildFails) fail('cargo error')
@@ -110,8 +113,14 @@ function world(change = {}) {
   for (const cmd of ['node', 'npm', 'cargo', 'security', 'codesign', 'ps', 'kill', 'open', 'sleep']) {
     shim(cmd, `exec "${process.execPath}" "${path.join(dir, 'fake.mjs')}" ${cmd} "$@"`)
   }
-  // mv is real, except for the one move a test makes fail.
-  shim('mv', `[ -e "${dir}/mv-fails" ] && case $1 in */incoming) exit 1 ;; esac\nexec /bin/mv "$@"`)
+  // mv is real, except for what a test sets up: the move of the new app fails, or the script
+  // gets a signal right after a move from or to the path in the file.
+  shim('mv', `[ -e "${dir}/mv-fails" ] && case $1 in */incoming) exit 1 ;; esac
+/bin/mv "$@" || exit
+if [ -e "${dir}/signal-after" ]; then
+  read -r signal end < "${dir}/signal-after"
+  case "$1 $2" in $end) kill -s "$signal" $PPID ;; esac
+fi`)
 
   const app = path.join(home, 'Applications/Hupomnemata.app')
   bundle(app, 'old')
@@ -133,10 +142,20 @@ function world(change = {}) {
       writeFileSync(path.join(dir, 'state.json'), JSON.stringify({ ...this.state(), ...more }))
     },
     log: () => readFileSync(path.join(dir, 'log'), 'utf8'),
+    // Ends a run with a signal right after the move whose "from to" matches.
+    cutOff(end, signal = 'KILL') {
+      writeFileSync(path.join(dir, 'signal-after'), `${signal} ${end}\n`)
+      const r = this.run()
+      rmSync(path.join(dir, 'signal-after'))
+      return r
+    },
     run(...args) {
+      return this.answer('\n', ...args)
+    },
+    answer(input, ...args) {
       // Only the system folders after the fakes, so that no real node or cargo is found.
       const env = { ...gitEnv, HOME: home, FAKE_DIR: dir, HUPO_APPLICATIONS_DIR: apps, PATH: `${bin}:/usr/bin:/bin` }
-      const r = spawnSync(path.join(clone, 'scripts/hupo-menubar-install.sh'), args, { cwd: dir, encoding: 'utf8', env })
+      const r = spawnSync(path.join(clone, 'scripts/hupo-menubar-install.sh'), args, { cwd: dir, input, encoding: 'utf8', env })
       return { code: r.status, text: r.stdout + r.stderr }
     },
   }
@@ -232,7 +251,8 @@ test('each failed check says the fix and builds nothing', () => {
   const cases = [
     [(w) => w.set({ nodeVersion: 'v26.1.0' }), /not Node 24.*export PATH=/],
     [(w) => rmSync(path.join(w.bin, 'cargo')), /cargo is not on PATH.*export PATH=/],
-    [(w) => w.set({ identity: false }), /no valid 'Hupomnemata Local Signing'.*make-signing-cert\.sh/],
+    [(w) => w.set({ identity: false }), /has no 'Hupomnemata Local Signing'.*make-signing-cert\.sh/],
+    [(w) => w.set({ identity: false, untrusted: true }), /cannot sign.*Keychain Access.*Always Trust.*delete it/],
     [(w) => git(w.clone, 'switch', '--quiet', '-c', 'other'), /on other, not hupo.*git switch hupo/],
     [(w) => writeFileSync(path.join(w.clone, 'stray'), 'x'), /not clean[^]*stray/],
     [(w) => writeFileSync(w.login, 'nothing'), /does not name one app.*Settings/],
@@ -300,4 +320,89 @@ test('an interrupted run says that nothing was replaced', () => {
   assert.equal(code, 1)
   assert.match(text, /interrupted[^]*Nothing was replaced/)
   assert.equal(content(w.app), 'old')
+})
+
+test('asks before it ends the app, and takes the Quit from its menu', () => {
+  const unanswered = world()
+  const r = unanswered.answer('')
+  assert.equal(r.code, 1)
+  assert.match(r.text, /focus or breathing session.*cut off[^]*choose Quit[^]*no answer[^]*Nothing was replaced/)
+  untouched(unanswered)
+
+  // The person quits the app from its menu while the script waits: nothing is left to end.
+  const w = world()
+  // Looks three and four come after the answer: the app is gone then.
+  writeFileSync(path.join(w.dir, 'running'), `100 ${path.join(w.app, EXE)}\n`)
+  writeFileSync(path.join(w.bin, 'ps'), `#!/bin/sh
+echo >> "${w.dir}/looks"
+case $(wc -l < "${w.dir}/looks" | tr -d ' ') in 3|4) ;; *) cat "${w.dir}/running" ;; esac
+`)
+  const { code, text } = w.run()
+  assert.equal(code, 0, text)
+  assert.equal(content(w.app), 'new')
+  assert.doesNotMatch(w.log(), /^kill /m)
+})
+
+test('--back restores the app after a first install is cut off between the renames', () => {
+  const w = world()
+  assert.equal(w.cutOff('*/aside').code, null)
+  assert.equal(existsSync(w.app), false)
+  w.set({ running: [] })
+  for (const args of [[], ['--dry-run']]) {
+    const r = w.run(...args)
+    assert.equal(r.code, 1, r.text)
+    assert.match(r.text, /cut off.*aside[^]*--back/)
+  }
+  const { code, text } = w.run('--back')
+  assert.equal(code, 0, text)
+  assert.equal(content(w.app), 'old')
+  assert.deepEqual(w.state().running, [path.join(w.app, EXE)])
+})
+
+test('--back after a later cut-off install restores the app that was in use, not an older one', () => {
+  const w = world()
+  assert.equal(w.run().code, 0)
+  w.set({ build: 'newer' })
+  assert.equal(w.cutOff('*/aside').code, null)
+  w.set({ running: [] })
+  const { code, text } = w.run('--back')
+  assert.equal(code, 0, text)
+  assert.equal(content(w.app), 'new')
+  assert.equal(content(w.previous), 'old')
+})
+
+test('refuses to drop the only copy when open at login is off', () => {
+  const w = world({ running: [] })
+  rmSync(w.login)
+  rmSync(w.app, { recursive: true })
+  const target = path.join(w.apps, 'Hupomnemata.app')
+  bundle(target, 'old')
+  assert.equal(w.cutOff('*/aside').code, null)
+  const r = w.run()
+  assert.equal(r.code, 1, r.text)
+  assert.equal(content(path.join(w.keep, 'aside')), 'old')
+  assert.equal(w.run('--back').code, 0)
+  assert.equal(content(target), 'old')
+})
+
+test('keeps the right app when an install is cut off after the new one is in', () => {
+  for (const next of ['--back', 'install']) {
+    const w = world()
+    assert.equal(w.run().code, 0)
+    w.set({ build: 'newer' })
+    assert.equal(w.cutOff('*/incoming*').code, null)
+    w.set({ build: 'newest' })
+    const { code, text } = next === '--back' ? w.run('--back') : w.run()
+    assert.equal(code, 0, text)
+    assert.equal(content(w.app), next === '--back' ? 'new' : 'newest')
+    if (next === 'install') assert.equal(content(w.previous), 'newer')
+  }
+})
+
+test('a closed terminal does not stop the script between the renames', () => {
+  const w = world()
+  const { code, text } = w.cutOff('*/aside', 'HUP')
+  assert.equal(code, 0, text)
+  assert.equal(content(w.app), 'new')
+  assert.equal(content(w.previous), 'old')
 })
