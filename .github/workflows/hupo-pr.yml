@@ -53,7 +53,7 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
-      # The monthly upstream check (hupo-upstream.yml). No other job runs its tests.
+      # The weekly upstream check (hupo-upstream.yml). No other job runs its tests.
       - run: node --test scripts/hupo-upstream-gap.test.mjs
       # The deploy script, against fake fly, gh, curl and security commands. It deploys nothing.
       - run: shellcheck -S warning scripts/hupo-deploy.sh scripts/hupo-deploy-helpers.sh
@@ -61,6 +61,10 @@ jobs:
       # The Mac's monthly restore test, against fake go, curl, security and launchctl commands.
       - run: shellcheck -S warning scripts/hupo-restore-test.sh
       - run: node --test scripts/hupo-restore-test.test.mjs
+      # The menu bar app's install script, against fake build, signing and process commands.
+      # It builds, signs and replaces nothing.
+      - run: shellcheck -S warning scripts/hupo-menubar-install.sh
+      - run: node --test scripts/hupo-menubar-install.test.mjs
       # The daily server and backup check (hupo-watch.yml) and its key setup, against saved
       # file lists and fake curl, gh and security commands. It calls nothing outside the runner.
       - run: shellcheck -S warning hupo/make-watch-key.sh
