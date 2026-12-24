@@ -2,7 +2,8 @@
  * The two standing tasks sessions are logged on (Hupomnemata P7, D10): a bare
  * focus goes to "Focus (no task)" (Someday, so out of Today and the Inbox),
  * a breathing session to the daily habit "Breathe". Found by exact title
- * among open tasks, else created with a fixed Idempotency-Key. Their ids are
+ * among open tasks (a paused "Breathe" is still open), else created with a
+ * fixed Idempotency-Key. Their ids are
  * kept in `localStorage['hup:mb:hosts']` and checked on each use, so a
  * deleted or completed host is found or made again.
  */
@@ -29,6 +30,7 @@ type HostTask = {
   deleted_at?: number | string | null
   habit?: boolean
   habit_graduated_at?: number | string | null
+  habit_paused?: string
   created_at?: number | string | null
 }
 
@@ -55,10 +57,18 @@ function store(kind: HostKind, id: string | null): void {
   }
 }
 
-/** Open, not deleted, the exact title; "Breathe" also a live habit. */
+/**
+ * A pause without an end hides the habit with `habit_graduated_at`;
+ * `habit_paused` (`FROM..`) is what tells it from a graduated one.
+ */
+function pausedWithoutEnd(t: HostTask): boolean {
+  return /^\d{4}-\d{2}-\d{2}\.\.$/.test(t.habit_paused ?? '')
+}
+
+/** Open, not deleted, the exact title; "Breathe" also a habit, not graduated (paused is fine). */
 export function fits(kind: HostKind, t: HostTask | null | undefined): t is HostTask {
   if (!t || t.title !== HOST_TITLE[kind] || t.completed_at || t.deleted_at) return false
-  return kind === 'focus' || (t.habit === true && !t.habit_graduated_at)
+  return kind === 'focus' || (t.habit === true && (!t.habit_graduated_at || pausedWithoutEnd(t)))
 }
 
 export function hostBody(kind: HostKind, today: string): Record<string, unknown> {
@@ -81,7 +91,7 @@ export type Hosts = {
 
 export function createHosts(deps: {
   client: Pick<Client, 'get' | 'create'>
-  /** The Mac's local date, `YYYY-MM-DD` ("Breathe" is due from today). */
+  /** The logical today, `YYYY-MM-DD` ("Breathe" is due from today). */
   today: () => string
   now?: () => number
 }): Hosts {

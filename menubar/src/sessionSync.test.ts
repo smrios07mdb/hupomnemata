@@ -5,6 +5,7 @@ import { createClient } from './ot/client'
 import { OWNER_KEY } from './ot/drain'
 import { fakeOpenTodo } from './ot/fakeOpenTodo'
 import type { LiveSnapshot } from './ot/live'
+import { PREFS_KEY } from './ot/prefs'
 import { createSessionSync, SETTLE_MS } from './sessionSync'
 
 const S = 1_800_000_000_000
@@ -114,6 +115,20 @@ describe('session sync (Hupomnemata P7)', () => {
     vi.advanceTimersByTime(5 * 60 * 1000)
     await settle()
     expect(ledger.pending).toHaveBeenCalledTimes(4)
+  })
+
+  it('the first session after midnight: Breathe is made due on the logical day, so the day counts', async () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ fetchedAt: 1, dayStart: 180 }))
+    clock = new Date(2026, 11, 9, 0, 40).getTime()
+    const startedAt = new Date(2026, 11, 9, 0, 30).getTime()
+    const { fake, sync, ledger } = setup([
+      { seq: 1, kind: 'meditation', startedAt, endedAt: startedAt + 300_000, plannedMs: 300_000, activeMs: 300_000, outcome: 'completed', taskId: null, taskTitle: null },
+    ])
+    await sync.drain()
+    const made = fake.calls.find((c) => c.method === 'POST' && c.path === '/api/v1/tasks')!
+    expect(made.body).toMatchObject({ title: 'Breathe', due: { date: '2026-12-08' } })
+    expect(fake.calls.find((c) => c.path.endsWith('/log'))!.body).toMatchObject({ date: '2026-12-08' })
+    expect(ledger.ack).toHaveBeenCalledWith([1])
   })
 
   it('settle waits for the live steps and a drain, at most the limit', async () => {

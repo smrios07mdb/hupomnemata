@@ -92,7 +92,8 @@ Since P7 focus and breathing sessions reach the server as plain time entries
   first. A focus with live segments writes no entry; any other row is one
   closed entry (`startedAt + activeMs`) with
   `Idempotency-Key: hupo-te-<kind>-<startedAt>`. Breathing also logs the habit
-  "Breathe" done for the row's local date. A row is acknowledged
+  "Breathe" done for the day the session started in, by the account's day
+  start. A row is acknowledged
   (`sessions_ack`) only after every write for it answered 2xx, so a quit or a
   kill mid-drain loses nothing and the keys stop a retry from doubling it.
 - **Hosts.** A bare focus goes to "Focus (no task)" (`start: "someday"`), a

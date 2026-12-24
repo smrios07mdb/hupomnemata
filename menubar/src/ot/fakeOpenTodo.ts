@@ -17,6 +17,7 @@ export type FakeTask = {
   deleted_at: number | null
   habit?: boolean
   habit_graduated_at?: number | null
+  habit_paused?: string
   start?: string | null
   due?: { date: string } | null
   recurrence?: string | null

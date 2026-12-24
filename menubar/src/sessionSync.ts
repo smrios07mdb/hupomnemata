@@ -10,9 +10,11 @@
  * ledger, so another account's focus or rows are never written.
  */
 import type { Client } from './ot/client'
-import { createDrain, localDate, type Ledger } from './ot/drain'
+import { createDrain, type Ledger } from './ot/drain'
 import { createHosts } from './ot/hosts'
 import { createLive, type LiveSnapshot } from './ot/live'
+import { readAccountPrefs } from './ot/prefs'
+import { logicalDay } from './ot/today'
 
 export const DRAIN_EVERY_MS = 5 * 60 * 1000
 /** Sign-out and Quit wait this long for the last writes. */
@@ -36,7 +38,7 @@ export function createSessionSync(deps: {
 }) {
   const { client, pomodoro } = deps
   const now = deps.now ?? (() => Date.now())
-  const hosts = createHosts({ client, today: () => localDate(now()), now })
+  const hosts = createHosts({ client, today: () => logicalDay(now(), readAccountPrefs().dayStart), now })
   const live = createLive({ client, hosts, notify: deps.notify, now })
   const drain = createDrain({ client, ledger: deps.ledger, live, hosts })
   let unsubscribe: (() => void) | null = null
