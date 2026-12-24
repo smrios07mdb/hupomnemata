@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hupomnemata fork only (not upstream). The monthly restore test. Do not load this file:
+     the install option of scripts/hupo-restore-test.sh fills in the paths and loads the copy.
+     A Mac that is asleep at that time runs it when it wakes. One that is off misses it, and
+     the daily watch goes red. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>net.mdblabs.hupomnemata.restore-test</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-i</string>
+    <string>__CLONE__/scripts/hupo-restore-test.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Day</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/hupo-restore-test.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/hupo-restore-test.log</string>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

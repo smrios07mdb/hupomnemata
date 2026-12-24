@@ -1,20 +1,25 @@
-// Hupomnemata fork only (not upstream). Says whether the live server answers and whether
-// the daily backup reached the backup store. Run daily by .github/workflows/hupo-watch.yml;
+// Hupomnemata fork only (not upstream). Says whether the live server answers, whether the
+// daily backup reached the backup store and whether the Mac's monthly restore test still
+// passes (scripts/hupo-restore-test.sh pushes a restore-ok-<date> tag). Run daily by .github/workflows/hupo-watch.yml;
 // it exits 1 (a red run, which GitHub emails) on any failure.
 //
 // The store's key can only list file names: nothing here downloads a file. The log is
 // public, so it prints ages, sizes and status codes only, never an address, a bucket name,
 // a file name or a raw error message.
+import { execFile } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 // The folder the server writes its backups to (HUPOMNEMATA.md, "Deploy").
 const PREFIX = 'hupomnemata/'
 const MAX_AGE_HOURS = 26
 const MIN_SIZE_RATIO = 0.5
+// A month, and 9 days for a Mac that was off.
+const MAX_RESTORE_DAYS = 40
 const TRIES = 3
 const RETRY_MS = 30_000
 const TIMEOUT_MS = 20_000
@@ -167,8 +172,31 @@ export function judgeBackups(files, now = new Date()) {
   return { lines, failures }
 }
 
-// Both checks run, so a server that is down does not hide a missed backup.
-export async function watch({ env = process.env, fetch = globalThis.fetch, wait = sleep, now = new Date(), flyToml } = {}) {
+// The restore-ok tags on GitHub, as `git ls-remote` prints them. Its error can hold a path.
+async function listRestoreTags() {
+  const cwd = path.dirname(fileURLToPath(import.meta.url))
+  const args = ['ls-remote', '--tags', 'origin', 'refs/tags/restore-ok-*']
+  try {
+    return (await promisify(execFile)('git', args, { cwd, timeout: TIMEOUT_MS })).stdout
+  } catch {
+    throw new Error('GitHub did not list the tags')
+  }
+}
+
+// Judges the newest restore test. Green until the first one: the job may not be installed yet.
+export function judgeRestores(listing, now = new Date()) {
+  const days = [...listing.matchAll(/\trefs\/tags\/restore-ok-(\d{4})(\d{2})(\d{2})$/gm)]
+    .map(([, y, m, d]) => Date.parse(`${y}-${m}-${d}T00:00:00Z`))
+    .filter((day) => day <= now) // also drops a date that does not exist
+  if (!days.length) return { lines: ['No restore test has passed yet.'], failures: [] }
+  const age = Math.floor((now - Math.max(...days)) / 86_400_000)
+  if (age <= MAX_RESTORE_DAYS) return { lines: [`The last good restore test: ${age} days ago.`], failures: [] }
+  const problem = `the last good restore test was ${age} days ago; the limit is ${MAX_RESTORE_DAYS}`
+  return { lines: [], failures: [`${problem}. On the Mac, run scripts/hupo-restore-test.sh to see why`] }
+}
+
+// Every check runs, so a server that is down does not hide a missed backup.
+export async function watch({ env = process.env, fetch = globalThis.fetch, wait = sleep, now = new Date(), flyToml, restoreTags = listRestoreTags } = {}) {
   const lines = []
   const failures = []
   try {
@@ -185,6 +213,13 @@ export async function watch({ env = process.env, fetch = globalThis.fetch, wait 
     failures.push(...found.failures)
   } catch (err) {
     failures.push(`the backups could not be checked: ${err.message}`)
+  }
+  try {
+    const found = judgeRestores(await restoreTags(), now)
+    lines.push(...found.lines)
+    failures.push(...found.failures)
+  } catch (err) {
+    failures.push(`the restore test could not be checked: ${err.message}`)
   }
   const summary = [...lines, ...failures.map((f) => `FAILED: ${f}.`)].join('\n\n') + '\n'
   return { red: failures.length > 0, summary }
