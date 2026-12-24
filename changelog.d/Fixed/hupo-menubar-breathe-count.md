@@ -1,0 +1,1 @@
+- **The menu bar counts breathing sessions while "Breathe" is paused, and after midnight.** A session during a pause with no end date no longer makes a second "Breathe" habit. A session after midnight counts for the day before when your day starts later. Build the menu bar app again to get this.

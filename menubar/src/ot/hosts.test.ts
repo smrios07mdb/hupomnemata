@@ -32,6 +32,20 @@ describe('host tasks (Hupomnemata P7)', () => {
     expect(fake.calls.filter((c) => c.method === 'POST')).toEqual([])
   })
 
+  it('a Breathe paused with no end is still the host, with or without a stored id', async () => {
+    const { fake, hosts } = setup()
+    const paused = fake.addTask({ title: 'Breathe', habit: true, habit_paused: '2027-01-10..', habit_graduated_at: 5 })
+    expect(await hosts.get('breathe')).toBe(paused.id)
+    expect(await hosts.get('breathe')).toBe(paused.id)
+    expect(fake.calls.filter((c) => c.method === 'POST')).toEqual([])
+  })
+
+  it('a graduated Breathe is not the host, whatever an old pause left behind', async () => {
+    const { fake, hosts } = setup()
+    const done = fake.addTask({ title: 'Breathe', habit: true, habit_paused: '2027-01-01..2027-01-05 7', habit_graduated_at: 5 })
+    expect(await hosts.get('breathe')).not.toBe(done.id)
+  })
+
   it('creates them with their keys; "Focus (no task)" is Someday', async () => {
     const { fake, hosts } = setup()
     const focus = await hosts.get('focus')

@@ -13,8 +13,9 @@
  *   task or "Focus (no task)"; a 404 on the task moves it to the host with
  *   `· was: <title>`.
  * - A meditation row is one closed entry on "Breathe", then the habit log
- *   for the row's local date. A 400 about the date (a day before the habit
- *   existed) is logged and the row still acknowledged.
+ *   for the day the session started in, by the account's day start. A 400
+ *   about the date (a day before the habit existed) is logged and the row
+ *   still acknowledged.
  *
  * Keys derive from the row: `hupo-te-<kind>-<startedAt>`. Ledger rows carry
  * no uuid and `seq` restarts once the file empties, but only one focus and
@@ -29,7 +30,8 @@ import type { LedgerRow } from '../native'
 import { ApiError, type Client, type Me } from './client'
 import type { Hosts } from './hosts'
 import type { Live } from './live'
-import { deviceZone } from './today'
+import { readAccountPrefs } from './prefs'
+import { deviceZone, logicalDay } from './today'
 
 export const OWNER_KEY = 'hup:mb:ledger-owner'
 
@@ -45,13 +47,6 @@ export function entryKey(row: Pick<LedgerRow, 'kind' | 'startedAt'>): string {
 
 export function entryNote(row: Pick<LedgerRow, 'kind' | 'outcome'>): string {
   return `${row.kind === 'focus' ? 'pomodoro' : 'breathe'} · ${row.outcome}`
-}
-
-/** The Mac's local calendar date of `ms`, `YYYY-MM-DD`. */
-export function localDate(ms: number): string {
-  const d = new Date(ms)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
 
 function readOwner(): string | null {
@@ -139,15 +134,16 @@ export function createDrain(deps: {
     }
     const breathe = await hosts.get('breathe')
     await closedEntry({ taskId: breathe, startedAt, endedAt, note }, key)
+    const date = logicalDay(row.startedAt, readAccountPrefs().dayStart)
     try {
       await client.post(`/api/v1/habits/${encodeURIComponent(breathe)}/log`, {
         state: 'done',
-        date: localDate(row.startedAt),
+        date,
         timezone: zone(),
       })
     } catch (e) {
       if (!(isApi(e, 400, 'invalid_input') && /date/i.test((e as Error).message))) throw e
-      console.warn('menubar: breathing day not logged', localDate(row.startedAt), (e as Error).message)
+      console.warn('menubar: breathing day not logged', date, (e as Error).message)
     }
   }
 

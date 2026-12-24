@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LedgerRow } from '../native'
 import { createClient, onUnauthorized } from './client'
-import { createDrain, entryKey, localDate, OWNER_KEY } from './drain'
+import { createDrain, entryKey, OWNER_KEY } from './drain'
 import { fakeOpenTodo } from './fakeOpenTodo'
 import { createHosts } from './hosts'
 import { createLive, type LiveSnapshot } from './live'
+import { PREFS_KEY } from './prefs'
+import { todayISO } from './today'
 
 const MIN = 60_000
 let clock = 0
@@ -78,7 +80,7 @@ function server() {
 /** A fresh set of modules (as after a relaunch) on the same storage. */
 function modules(fake: ReturnType<typeof fakeOpenTodo>, ledger: ReturnType<typeof ledgerOf>) {
   const client = createClient('https://hupomnemata.fly.dev', 'tok', fake.fetchImpl)
-  const hosts = createHosts({ client, today: () => localDate(now()), now })
+  const hosts = createHosts({ client, today: () => todayISO(new Date(now())), now })
   const live = createLive({ client, hosts, notify: vi.fn(), now })
   const drain = createDrain({ client, ledger, live, hosts, zone: () => 'America/New_York' })
   return { client, hosts, live, drain }
@@ -162,6 +164,25 @@ describe('ledger drain (Hupomnemata P7)', () => {
     expect(ledger.held).toEqual([])
   })
 
+  it.each([
+    ['no end date', { habit_paused: '2026-12-08..', habit_graduated_at: 5 }],
+    ['a return date', { habit_paused: '2026-12-08..2026-12-20 7' }],
+  ])('pause with %s, session, resume: one Breathe habit, and the pause goes on', async (_, pause) => {
+    const fake = server()
+    const m = modules(fake, ledgerOf([medRow(1, at(9))]))
+    await m.drain.drain()
+    const breathe = hostId(fake, 'Breathe')
+    Object.assign(fake.tasks.get(breathe)!, pause)
+
+    await modules(fake, ledgerOf([medRow(2, at(13))])).drain.drain()
+    expect(fake.tasks.get(breathe)).toMatchObject(pause)
+
+    Object.assign(fake.tasks.get(breathe)!, { habit_paused: '', habit_graduated_at: null })
+    await modules(fake, ledgerOf([medRow(3, at(15))])).drain.drain()
+    expect([...fake.tasks.values()].filter((t) => t.title === 'Breathe')).toHaveLength(1)
+    expect(fake.onTask(breathe)).toHaveLength(3)
+  })
+
   it('a second breathing session the same day: two entries, one done day', async () => {
     const fake = server()
     const ledger = ledgerOf([medRow(1, at(13)), medRow(2, at(15))])
@@ -180,6 +201,23 @@ describe('ledger drain (Hupomnemata P7)', () => {
     expect(warn).toHaveBeenCalledWith('menubar: breathing day not logged', '2026-12-09', expect.stringContaining('date'))
     expect(ledger.held).toEqual([])
     warn.mockRestore()
+  })
+
+  const dayStartsAt = (dayStart: number) => localStorage.setItem(PREFS_KEY, JSON.stringify({ fetchedAt: 1, dayStart }))
+  const loggedDates = (fake: ReturnType<typeof fakeOpenTodo>) =>
+    fake.calls.filter((c) => c.path.endsWith('/log')).map((c) => (c.body as { date: string }).date)
+
+  it.each([
+    ['a 03:00 day start', 180, '2026-12-08'],
+    ['a midnight day start', 0, '2026-12-09'],
+  ])('a session at 00:30 with %s (%i minutes) counts for %s', async (_, dayStart, date) => {
+    const fake = server()
+    dayStartsAt(dayStart)
+    fake.addTask({ title: 'Breathe', habit: true, recurrence: 'every day' })
+    const ledger = ledgerOf([medRow(1, at(0, 30))])
+    await modules(fake, ledger).drain.drain()
+    expect(loggedDates(fake)).toEqual([date])
+    expect(ledger.held).toEqual([])
   })
 
   it('ack only after 2xx: a 500 keeps the row and stops the drain', async () => {
