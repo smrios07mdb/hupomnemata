@@ -23,6 +23,7 @@ stop() {
     old)
       say "The old image may be live, on the upgraded data. Do not leave it like that:" >&2
       say "run scripts/hupo-deploy.sh --back again, then restore the backup as it says." >&2
+      say 'If the old server does not start: "Way back", step 1, in hupo/DEPLOY.md.' >&2
       say 'By hand: "Way back" in hupo/DEPLOY.md.' >&2
       ;;
     *) say "Nothing was deployed." >&2 ;;
@@ -56,12 +57,39 @@ check_sign_in() {
   say "ok"
 }
 
+# Names every missing item, each with how to add it. The values are only tested, never printed.
+# The deploy needs no passphrase or owner password itself: the way back does.
 check_keychain() {
-  local item
-  [ -n "$(api_token 2> /dev/null)" ] || stop "the Keychain has no menu bar app token. Sign in to the menu bar app."
-  for item in hupo-b2-endpoint hupo-b2-bucket hupo-b2-key-id hupo-b2-app-key; do
-    [ -n "$(backup_key "$item" 2> /dev/null)" ] || stop "the Keychain item $item is missing or empty."
+  step "Keychain"
+  local item missing=''
+  if [ -z "$(api_token 2> /dev/null)" ]; then
+    say "Missing: the menu bar app token. Sign in to the menu bar app."
+    missing=1
+  fi
+  for item in hupo-backup-passphrase hupo-owner-password hupo-b2-endpoint hupo-b2-bucket hupo-b2-key-id hupo-b2-app-key; do
+    [ -z "$(backup_key "$item" 2> /dev/null)" ] || continue
+    # With -w last, security asks for the value, so it stays out of the shell history.
+    say "Missing or empty: $item. Add it: security add-generic-password -U -a hupomnemata -s $item -w"
+    missing=1
   done
+  [ -z "$missing" ] || stop "the Keychain lacks what is listed above."
+  say "ok"
+}
+
+CLOSE_APPS="Close the app on the phone and every browser tab too, and open none until Check passes."
+
+# The snapshot is the second way back: it holds the stored passwords, which backups leave out.
+ask_snapshot() {
+  step "Snapshot"
+  cat << END
+Take a Fly snapshot of the volume. It is the second way back and holds the stored passwords.
+In another window:
+  fly volumes list -a hupomnemata
+  fly volumes snapshots create <volume id> -a hupomnemata
+  fly volumes snapshots list <volume id> -a hupomnemata
+Wait until the new one is listed. The daily snapshots are listed too.
+END
+  confirm SNAPSHOT "Type SNAPSHOT when it is listed:"
 }
 
 # The clone must be the hupo branch on GitHub: hupo/fly.toml comes from it.
@@ -162,6 +190,7 @@ summary() {
   say "Items:     $(awk '{ n += $2 } END { print n + 0 }' "$PREDEPLOY/counts-before.txt") in total;" \
     "$(count_of tasks) tasks, $(count_of projects) projects, $(count_of notes) notes, with Trash"
   say "The new server upgrades the database when it starts."
+  say "$CLOSE_APPS"
 }
 
 # The set of files the way back needs changes all at once, just before the deploy. A run that
@@ -236,8 +265,8 @@ push_tag() {
 
 deploy() {
   local tagged=0
-  check_sign_in all
   check_keychain
+  check_sign_in all
   check_clone
   PREDEPLOY=$(mktemp -d "${TMPDIR:-/tmp}/hupo-deploy.XXXXXX")
   # shellcheck disable=SC2064 # this folder, not what PREDEPLOY names later
@@ -250,7 +279,8 @@ deploy() {
     step "Menu bar app"
     say "Quit it now, and add nothing to the app until this is done."
     say "What you add after the backup is lost if you go back."
-    ask "Press Return when it is closed."
+    say "$CLOSE_APPS"
+    ask "Press Return when they are closed."
     take_backup
   fi
   download_backup
@@ -260,6 +290,7 @@ deploy() {
     printf '\nDry run: everything up to the deploy is fine. Nothing was changed.\n'
     return
   fi
+  ask_snapshot
   confirm DEPLOY "Type DEPLOY to go on:"
 
   keep_files
@@ -308,6 +339,9 @@ The old server now runs on the upgraded data, which OpenTodo does not support.
      counts | diff ~/hupo-predeploy/counts-before.txt -
    If a number is lower, run: lost
    "lost: 0" means the restore is good.
+
+If the old server does not start, you cannot sign in, or the restore screen fails:
+"Way back", step 1, in hupo/DEPLOY.md.
 END
   tag=$(git ls-remote origin "refs/tags/deployed-*-${NEW:0:7}" 2> /dev/null | cut -f2 | tail -1) || tag=''
   if [ -n "$tag" ]; then

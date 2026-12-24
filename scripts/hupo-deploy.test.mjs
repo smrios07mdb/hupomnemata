@@ -27,6 +27,8 @@ const git = (cwd, ...args) =>
 
 const SECRETS = {
   'api-token': 'SECRET-token',
+  'hupo-backup-passphrase': 'SECRET-passphrase',
+  'hupo-owner-password': 'SECRET-password',
   'hupo-b2-endpoint': 'https://s3.SECRET-region.example.invalid/',
   'hupo-b2-bucket': 'SECRET-bucket',
   'hupo-b2-key-id': 'SECRET-key-id',
@@ -62,8 +64,8 @@ if (cmd === 'fly') {
 } else if (cmd === 'security') {
   const secrets = ${JSON.stringify(SECRETS)}
   const name = args.includes('api-token') ? 'api-token' : args[args.indexOf('-s') + 1]
-  if (!secrets[name]) fail('no such item')
-  out(secrets[name] + '\\n')
+  if (!secrets[name] || state.missing?.includes(name)) fail('no such item')
+  out((state.empty?.includes(name) ? '' : secrets[name]) + '\\n')
 } else if (cmd === 'curl') {
   const input = readFileSync(0, 'utf8')
   const url = args.find((a) => a.startsWith('https://')) ?? input.match(/^url = "(.*)"$/m)?.[1]
@@ -140,6 +142,10 @@ function world(change = {}) {
   const saved = path.join(home, 'hupo-predeploy')
   return {
     clone, old, next, saved,
+    set(more) {
+      const file = path.join(dir, 'state.json')
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...more }))
+    },
     files: () => (existsSync(saved) ? readdirSync(saved).sort() : []),
     tags: () => git(origin, 'tag').split('\n').filter(Boolean),
     log: () => readFileSync(path.join(dir, 'log'), 'utf8'),
@@ -159,7 +165,9 @@ function world(change = {}) {
 
 const deploys = (w) => w.log().split('\n').filter((l) => l.startsWith('fly deploy'))
 const command = (sha) => `fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:${sha} --ha=false`
-const GO = '\nDEPLOY\n'
+// Return once the apps are closed, then the two words.
+const GO = '\nSNAPSHOT\nDEPLOY\n'
+const CLOSE_APPS = 'Close the app on the phone and every browser tab too, and open none until Check passes.'
 
 test('deploys the newest green image, checks it and pushes the tag', () => {
   const w = world({ after: { ...BEFORE, goals: [] } })
@@ -236,7 +244,7 @@ test('refuses an image older than the live commit', () => {
 })
 
 test('deploys only after DEPLOY is typed, and keeps the earlier way back until then', () => {
-  for (const input of ['\nyes\n', '\ndeploy\n', '\n', '']) {
+  for (const input of ['\nSNAPSHOT\nyes\n', '\nSNAPSHOT\ndeploy\n', '\nSNAPSHOT\n', '\n', '']) {
     const w = world()
     mkdirSync(w.saved)
     writeFileSync(path.join(w.saved, 'images.sh'), 'earlier')
@@ -249,11 +257,71 @@ test('deploys only after DEPLOY is typed, and keeps the earlier way back until t
   }
 })
 
+test('does not accept DEPLOY before the snapshot is confirmed', () => {
+  for (const input of ['\nDEPLOY\n', '\n\nDEPLOY\n', '\nsnapshot\nDEPLOY\n']) {
+    const w = world()
+    const { code, text } = w.run(input)
+    assert.equal(code, 1)
+    assert.match(text, /you did not type SNAPSHOT\.\nNothing was deployed/)
+    assert.doesNotMatch(text, /Type DEPLOY/)
+    assert.deepEqual(deploys(w), [])
+    assert.deepEqual(w.files(), [])
+  }
+})
+
+test('says to close the phone app and the tabs before the backup and in the summary', () => {
+  const { code, text } = world().run(GO)
+  assert.equal(code, 0, text)
+  const [beforeBackup, afterBackup] = text.split('== Backup')
+  assert.ok(beforeBackup.includes(CLOSE_APPS))
+  assert.ok(afterBackup.split('== Summary')[1].split('== Snapshot')[0].includes(CLOSE_APPS))
+  assert.match(afterBackup, /fly volumes snapshots create <volume id> -a hupomnemata[^]*Type SNAPSHOT[^]*Type DEPLOY/)
+})
+
+const ADD = (item) => `Add it: security add-generic-password -U -a hupomnemata -s ${item} -w`
+
+test('names every missing Keychain item and how to add it, before anything else', () => {
+  const items = Object.keys(SECRETS).filter((name) => name !== 'api-token')
+  for (const args of [[], ['--dry-run']]) {
+    const w = world({ missing: ['api-token', ...items] })
+    const { code, text } = w.run(GO, ...args)
+    assert.equal(code, 1)
+    assert.match(text, /Missing: the menu bar app token\. Sign in to the menu bar app\./)
+    for (const item of items) assert.ok(text.includes(`Missing or empty: ${item}. ${ADD(item)}\n`), item)
+    assert.match(text, /Nothing was deployed/)
+    assert.deepEqual(w.log().split('\n').filter((l) => l && !l.startsWith('security ')), [])
+  }
+})
+
+test('stops for one missing or empty backup passphrase or owner password', () => {
+  for (const item of ['hupo-backup-passphrase', 'hupo-owner-password']) {
+    for (const change of [{ missing: [item] }, { empty: [item] }]) {
+      const w = world(change)
+      const { code, text } = w.run(GO)
+      assert.equal(code, 1)
+      assert.equal(text.match(/^Missing/gm).length, 1)
+      assert.ok(text.includes(ADD(item)))
+      assert.doesNotMatch(w.log(), /^(fly|gh|curl) /m)
+    }
+  }
+})
+
+test('--back does not wait for the passphrase or the owner password', () => {
+  const w = world()
+  assert.equal(w.run(GO).code, 0)
+  w.set({ missing: ['hupo-backup-passphrase', 'hupo-owner-password'] })
+  const { code, text } = w.run('BACK\n', '--back')
+  assert.equal(code, 0, text)
+  assert.match(text, /If the old server does not start[^]*"Way back", step 1, in hupo\/DEPLOY\.md/)
+})
+
 test('--dry-run checks everything up to the deploy and changes nothing', () => {
   const w = world()
   const { code, text } = w.run('', '--dry-run')
   assert.equal(code, 0, text)
   assert.match(text, /== Summary/)
+  assert.ok(text.includes(CLOSE_APPS))
+  assert.doesNotMatch(text, /Type SNAPSHOT/)
   assert.match(text, new RegExp(OLD_ARCHIVE.replaceAll('.', '\\.')))
   assert.match(text, /Nothing was changed/)
   assert.doesNotMatch(w.log(), /POST|fly deploy/)
@@ -321,7 +389,7 @@ test('an interrupted --back says the old image may be live and to restore', () =
 })
 
 test('any answer goes on when the menu bar app is closed', () => {
-  const { code, text } = world().run('ok\nDEPLOY\n')
+  const { code, text } = world().run('ok\nSNAPSHOT\nDEPLOY\n')
   assert.equal(code, 0, text)
 })
 
