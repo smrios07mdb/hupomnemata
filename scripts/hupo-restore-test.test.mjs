@@ -1,5 +1,5 @@
 // Hupomnemata fork only (not upstream). Runs scripts/hupo-restore-test.sh against fake go,
-// security, sandbox-exec, sleep and launchctl commands and a made-up backup store, in a
+// security, sandbox-exec, sqlite3, sleep and launchctl commands and a made-up backup store, in a
 // temporary clone with a temporary home folder. The fake go "builds" a small server that
 // stands in for OpenTodo. curl is fake for every address but 127.0.0.1.
 // Run: node --test scripts/hupo-restore-test.test.mjs   (needs bash, curl and jq)
@@ -42,6 +42,7 @@ const FAKE = `
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
 const [dir, cmd, ...args] = process.argv.slice(2)
 const state = JSON.parse(readFileSync(dir + '/state.json', 'utf8'))
 appendFileSync(dir + '/log', [cmd, ...args].join(' ') + '\\n')
@@ -79,6 +80,8 @@ if (cmd === 'security') {
     if (!url.startsWith('http://127.0.0.1:')) fail('unexpected address', 22)
     process.exit(spawnSync(${JSON.stringify(realCurl)}, args, { stdio: 'inherit' }).status)
   }
+} else if (cmd === 'sqlite3') {
+  new DatabaseSync(args[0]).exec(args[1])
 } else if (cmd === 'opentodo') {
   const [version, command, ...rest] = args
   const data = process.env.OPENTODO_DATA_DIR
@@ -87,9 +90,12 @@ if (cmd === 'security') {
     if (state.interrupt) { process.kill(process.ppid, 'SIGTERM'); process.exit(1) }
     if (readFileSync(rest[1], 'utf8') !== 'SECRET-passphrase') fail('opentodo restore: ' + rest[2] + ': wrong passphrase')
     if (state.broken) fail('opentodo restore: ' + rest[2] + ': checksum mismatch')
-    writeFileSync(data + '/db', readFileSync(rest[2]))
+    if (!readFileSync(rest[2], 'utf8').startsWith('made-up backup')) fail('opentodo restore: not a backup')
+    const db = new DatabaseSync(data + '/opentodo.db')
+    db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)')
+    db.prepare('INSERT INTO settings VALUES (?, ?), (?, ?)').run(state.policyKey, 'all', 'other', 'kept')
   } else if (command === 'reset-owner-password') {
-    if (!existsSync(data + '/db')) fail('opentodo reset-owner-password: no database')
+    if (!existsSync(data + '/opentodo.db')) fail('opentodo reset-owner-password: no database')
     out('password reset link for the owner SECRET@example.invalid (valid until x):\\n\\n  http://localhost:1/reset/SECRET-link\\n\\nit works once; keep the /reset/... part\\n')
   } else if (command === 'mfa-reset') {
     if (rest[0] !== 'SECRET@example.invalid') fail('no account')
@@ -98,6 +104,9 @@ if (cmd === 'security') {
   else {
     if (state.serverFails) fail('opentodo: ' + data + ': migration failed')
     writeFileSync(dir + '/pid', String(process.pid))
+    const settings = new DatabaseSync(data + '/opentodo.db').prepare('SELECT key FROM settings').all().map((row) => row.key)
+    if (!settings.includes('other')) fail('opentodo: too much was deleted')
+    const restricted = settings.length > 1
     let password
     const server = http.createServer((req, res) => {
       let body = ''
@@ -109,7 +118,8 @@ if (cmd === 'security') {
         else if (req.url === '/api/v1/auth/login') {
           const good = JSON.parse(body).password === password && password.length >= 10 && existsSync(data + '/no-mfa')
           json(good ? 200 : 401, {}, good ? { 'Set-Cookie': 'session=ok; Path=/' } : {})
-        } else if (req.url === '/api/v1/export' && signedIn && !state.exportFails) json(200, { format: 'opentodo-export', ...state.export })
+        } else if (req.url === '/api/v1/export' && signedIn && restricted) json(403, { error: { code: 'mfa_enrolment_required' } })
+        else if (req.url === '/api/v1/export' && signedIn && !state.exportFails) json(200, { format: 'opentodo-export', ...state.export })
         else json(401, {})
       })
     })
@@ -146,14 +156,14 @@ function world(change = {}) {
   const tip = git(pusher, 'rev-parse', 'HEAD')
 
   writeFileSync(path.join(dir, 'fake.mjs'), FAKE)
-  for (const cmd of ['go', 'curl', 'security', 'sandbox-exec', 'launchctl']) {
+  for (const cmd of ['go', 'curl', 'security', 'sandbox-exec', 'sqlite3', 'launchctl']) {
     writeFileSync(path.join(bin, cmd), `#!/bin/sh\nexec "${process.execPath}" "${dir}/fake.mjs" "${dir}" ${cmd} "$@"\n`)
     chmodSync(path.join(bin, cmd), 0o755)
   }
   writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexec /bin/sleep 0.05\n')
   chmodSync(path.join(bin, 'sleep'), 0o755)
   writeFileSync(path.join(dir, 'log'), '')
-  const state = { secrets: SECRETS, archives: [OLD_ARCHIVE, NEW_ARCHIVE], export: EXPORT, ...change }
+  const state = { secrets: SECRETS, archives: [OLD_ARCHIVE, NEW_ARCHIVE], export: EXPORT, policyKey: 'mfa.required', ...change }
   writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state))
   return {
     dir, clone, origin, home, temp, tip,
@@ -183,17 +193,17 @@ function fails(change, message) {
   const w = world(change)
   const { code, text } = w.run()
   assert.equal(code, 1, text)
-  assert.match(text, /FAILED after \d+ seconds: /)
+  assert.match(text, /^\d{4}-\d\d-\d\d \d\d:\d\d FAILED after \d+ seconds: /m)
   assert.match(text, message)
   assert.deepEqual(w.tags(), [])
   return w
 }
 
-test('restores the newest backup, checks it and pushes the tag', () => {
+test('restores the newest backup, checks it and pushes the tag, also when the server requires a second step', () => {
   const w = world()
   const { code, text } = w.run()
   assert.equal(code, 0, text)
-  assert.match(text, /^PASSED in \d+ seconds: the newest backup opens\.\n$/)
+  assert.match(text, /^\d{4}-\d\d-\d\d \d\d:\d\d PASSED in \d+ seconds: the newest backup opens\.\n$/)
   assert.deepEqual(w.tags(), [`restore-ok-${today()}`])
   assert.equal(git(w.origin, 'rev-parse', `restore-ok-${today()}`), w.tip)
   assert.match(w.log(), new RegExp(`restore .*${NEW_ARCHIVE.replaceAll('.', '\\.')}`))
@@ -234,6 +244,11 @@ test('an export that does not answer or has no tasks fails', () => {
   fails({ exportFails: true }, /the export did not answer/)
   fails({ export: { tasks: [], workspaces: [{ id: 'w1' }] } }, /holds no tasks/)
   fails({ export: { workspaces: [{ id: 'w1' }] } }, /holds no tasks/)
+})
+
+// The made-up backup above always holds the rule that asks the owner for a second step.
+test('a rule for a second step that is still there gets its own message', () => {
+  fails({ policyKey: 'mfa.renamed' }, /the server asks its owner for a second step/)
 })
 
 test('nothing is downloaded when connections cannot be blocked', () => {

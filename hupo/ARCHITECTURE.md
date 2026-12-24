@@ -115,8 +115,8 @@ scripts/hupo-restore-test.sh --dry-run  # check the setup; downloads and changes
 scripts/hupo-restore-test.sh --install  # once, from the clone that stays: the monthly job
 ```
 
-The result of each monthly run is in `~/Library/Logs/hupo-restore-test.log`: pass or fail, and the
-time it took.
+The result of each monthly run is in `~/Library/Logs/hupo-restore-test.log`: the date, pass or
+fail, and the time it took.
 
 ## The Mac
 

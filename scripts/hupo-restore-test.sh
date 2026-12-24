@@ -7,8 +7,8 @@
 #
 # It never calls the live server, and it only lists and reads the backup store. When it passes
 # it pushes restore-ok-<date>; the daily watch is red when the newest is too old
-# (hupo/ARCHITECTURE.md, "The restore test"). It says pass or fail and the time, nothing about
-# the data. macOS's own bash 3.2 runs it. Tests: node --test scripts/hupo-restore-test.test.mjs
+# (hupo/ARCHITECTURE.md, "The restore test"). It says when, pass or fail and how long, nothing
+# about the data. macOS's own bash 3.2 runs it. Tests: node --test scripts/hupo-restore-test.test.mjs
 set +x # a trace would print the secrets
 set -euo pipefail
 umask 077
@@ -19,11 +19,12 @@ PROBE='exec 3<>/dev/udp/127.0.0.1/9' # opens a socket and sends nothing
 
 usage() { sed -n '4,6s/^# *//p' "$0"; }
 say() { printf '%s\n' "$*"; }
+now() { date '+%Y-%m-%d %H:%M'; } # every monthly run goes to one log
 
 WORK=''
 server=''
 stop() {
-  say "FAILED after $SECONDS seconds: $*" >&2
+  say "$(now) FAILED after $SECONDS seconds: $*" >&2
   exit 1
 }
 
@@ -40,7 +41,7 @@ why() { grep '^opentodo' "$1" | tail -1 | sed "s#$WORK/*##g"; }
 
 check_tools() {
   local tool item
-  for tool in git go jq curl security sandbox-exec tar; do
+  for tool in git go jq curl security sandbox-exec sqlite3 tar; do
     command -v "$tool" > /dev/null || stop "$tool is not installed."
   done
   for item in hupo-b2-endpoint hupo-b2-bucket hupo-b2-key-id hupo-b2-app-key hupo-backup-passphrase; do
@@ -109,7 +110,8 @@ restore_backup() {
   [ "$result" = 0 ] || stop "the backup did not restore. $(why "$WORK/restore.log")"
 }
 
-# Makes a way in on the restored copy: a one-time link for its owner, without the second step.
+# Makes a way in on the restored copy: a one-time link for its owner, without the second step and
+# without the server's rule that asks for one (KeyMFARequired in internal/auth/mfa.go).
 # So the test needs no password or token of the live server.
 make_link() {
   (opentodo_here reset-owner-password) > "$WORK/link" 2> "$WORK/link.log" ||
@@ -118,6 +120,8 @@ make_link() {
   LINK=$(sed -n 's#^ *http.*/reset/\([^/ ]*\)$#\1#p' "$WORK/link")
   [ -n "$OWNER" ] && [ -n "$LINK" ] || stop "the one-time link could not be read."
   (opentodo_here mfa-reset "$OWNER") > /dev/null 2>&1 || stop "the owner's second step could not be removed."
+  sqlite3 "$WORK/data/opentodo.db" "DELETE FROM settings WHERE key = 'mfa.required'" > /dev/null 2>&1 ||
+    stop "the rule for a second step could not be removed."
 }
 
 # post <path>: sends standard input as JSON. The address holds the link, so it goes in a file.
@@ -162,7 +166,12 @@ check_export() {
   local tasks
   [ "$(live_version 2> /dev/null)" = "dev+${TIP:0:7}" ] ||
     stop "the restored server did not say it is the one just built."
-  counts > "$WORK/counts" 2> /dev/null || stop "the export did not answer."
+  if ! counts > "$WORK/counts" 2> /dev/null; then
+    if curl -s --max-time 60 -b "$WORK/cookies" "$B/api/v1/export" | grep -q mfa_enrolment_required; then
+      stop "the backup restored, but the server asks its owner for a second step. Fix make_link in this script."
+    fi
+    stop "the export did not answer."
+  fi
   tasks=$(awk '$1 == "tasks" { print $2 }' "$WORK/counts")
   [ "${tasks:-0}" -gt 0 ] || stop "the export holds no tasks."
 }
@@ -203,7 +212,7 @@ restore_test() {
   sign_in
   check_export
   push_tag
-  say "PASSED in $SECONDS seconds: the newest backup opens."
+  say "$(now) PASSED in $SECONDS seconds: the newest backup opens."
 }
 
 install_job() {
