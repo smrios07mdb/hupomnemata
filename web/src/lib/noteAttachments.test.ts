@@ -1,7 +1,7 @@
 // Note attachments (OpenSpec change note-attachments, tasks 2.1 and 2.3): a
 // note's files, and files that move with the note in one batch, one Undo.
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, setMeta, useDatabase } from './db'
 import { noteParent, parentOf, queueLink } from './attachments'
 import { applyOps, createProject, deleteProject, mutate, resetDeviceId } from './ops'
@@ -102,7 +102,7 @@ describe('note attachments', () => {
     expect(copy.description).toBe(`See ![plan](attachment:${files[0].id})`)
   })
 
-  it('restoring a note from the Trash brings back the files removed with it, after a deleted project and a bulk move', async () => {
+  it('restoring a note from the Trash brings back the files removed with it, after a deleted project and a move', async () => {
     const shared = await createProject({ name: 'Renovation' })
     const other = await createProject({ name: 'Garden' })
     await db.memberships.put({ projectId: shared, role: 'owner', members: [] } as never)
@@ -114,6 +114,16 @@ describe('note attachments', () => {
     await moveNotes([moved], shared, 'Renovation')
     await restoreNote(moved)
     expect(await liveFiles(moved)).toEqual(['b1'])
+
+    // Moved alone, with a clock that advances at every reading: one time for the note and its files.
+    const alone = await createNote({ title: 'Hall' })
+    await file('h1', alone)
+    let tick = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => ++tick)
+    await setNoteProject(alone, shared)
+    clock.mockRestore()
+    await restoreNote(alone)
+    expect(await liveFiles(alone)).toEqual(['h1'])
 
     const note = await createNote({ title: 'Kitchen', project_id: other })
     await file('k1', note)
