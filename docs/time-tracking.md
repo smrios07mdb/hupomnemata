@@ -34,7 +34,7 @@ Choose **Time entries** in a task's **⋯** menu, or select the time tracked on 
 - Or choose **Enter a start and an end** and type both times.
 - Add a note if you like.
 
-An end before the start is refused. In an entry that crosses midnight, a new start goes to its last such time before the end, a new end to its first such time after the start, and two new times stay on the day the entry began unless both are after midnight. A running entry takes a new start from the past, never the future. When you type both times on a timer left running overnight, they go on the day it started unless both are after midnight and that start has passed. The **⋯** menu of each of your own entries edits its start, end and note, or deletes it. Other members' entries can be read, not changed. The start, the end and the note are separate fields, so edits made on two devices at once are both kept.
+An end before the start is refused. In an entry that crosses midnight, a new start goes to its last such time before the end, a new end to its first such time after the start (refused if that is still to come), and two new times stay on the day the entry began unless both are after midnight. A running entry takes a new start from the past, never the future. When you type both times on a timer left running overnight, they go on the day it started unless both are after midnight and that start has passed. The **⋯** menu of each of your own entries edits its start, end and note, or deletes it. Other members' entries can be read, not changed. The start, the end and the note are separate fields, so edits made on two devices at once are both kept.
 
 ## Tracked against estimated
 

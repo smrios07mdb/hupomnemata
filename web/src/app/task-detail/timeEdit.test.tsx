@@ -151,3 +151,28 @@ it('past midnight: an end moved on by less than 12 hours stays on its morning', 
 it('past midnight: an end just before the start is almost a day later', async () => {
   expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '21:59' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 21, 59) })
 })
+
+it('past midnight: an end just before the start is refused while that time is still to come', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 10, 0))
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '21:50' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 0, 30) })
+})
+
+it('past midnight: the morning after, an end that has passed is saved', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 10, 0))
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '09:30' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 9, 30) })
+})
+
+it('past midnight: an end up to five minutes ahead is now, rounded up', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '00:45' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 0, 45) })
+})
+
+it('past midnight: an end six minutes ahead is refused', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '00:46' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 0, 30) })
+})
+
+it('past midnight: an entry logged ahead can still move its end', async () => {
+  vi.setSystemTime(new Date(2026, 9, 14, 21, 0))
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '01:15' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 1, 15) })
+})
