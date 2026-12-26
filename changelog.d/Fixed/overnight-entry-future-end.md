@@ -1,0 +1,1 @@
+- **An overnight time entry's end no longer lands in the future.** An end typed just before the start was saved as the coming evening, adding almost a day.
