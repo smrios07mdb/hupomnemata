@@ -15,6 +15,7 @@
 import { api } from './api'
 import { isEnvelope } from './crypto'
 import { db, getMeta, setMeta, tableOf, type EntityRow } from './db'
+import { BLOCK_GROUPS, blockGroupRows } from './hupo/blockGroupImport'
 import { uuid } from './ids'
 import { membershipMap } from './sharing'
 import { contentToString, isContentField } from './e2eeEnvelope'
@@ -180,6 +181,8 @@ export function splitOwnExport(doc: Record<string, unknown>): SplitExport {
     }
     structure[key] = rows
   }
+  const groups = blockGroupRows(doc[BLOCK_GROUPS], titles) // Hupomnemata
+  if (groups) structure[BLOCK_GROUPS] = groups
   return { structure, values, left, titles }
 }
 

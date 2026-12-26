@@ -45,4 +45,4 @@ A group is `{id, name, domains, enabled, blockInFocus, blockOnSchedule, dailyLim
 
 Each field converges on its own, last writer wins: two devices that change different fields of one group both keep their change.
 
-`GET /api/v1/export` carries the groups as `block-groups`, deleted ones as tombstones, and importing your own export restores them with their ids. There is no MCP tool for block groups yet; one comes with the Krisp plan after P10.
+`GET /api/v1/export` carries the groups as `block-groups`, deleted ones as tombstones, and importing your own export restores them with their ids, also into an encrypted account. The import holds them to the same limits: it reports a group with a value out of range as an error, and skips new groups past the 50th. There is no MCP tool for block groups yet; one comes with the Krisp plan after P10.

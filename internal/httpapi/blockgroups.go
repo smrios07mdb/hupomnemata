@@ -19,7 +19,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/OpenTodoApp/opentodo/internal/frames"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
@@ -27,10 +26,7 @@ import (
 )
 
 const (
-	maxBlockGroups        = 50
-	maxBlockGroupName     = 80
-	maxBlockGroupDomains  = 200
-	maxBlockGroupMinutes  = 1440
+	maxBlockGroups        = opsync.MaxBlockGroups
 	blockGroupsCollection = opsync.BlockGroupPlural
 )
 
@@ -66,8 +62,8 @@ type blockGroupField struct {
 }
 
 var blockGroupFields = []blockGroupField{
-	{"name", "name", func(b blockGroupBody) json.RawMessage { return b.Name }, checkBlockGroupName},
-	{"domains", "domains", func(b blockGroupBody) json.RawMessage { return b.Domains }, checkBlockGroupDomains},
+	{"name", "name", func(b blockGroupBody) json.RawMessage { return b.Name }, opsync.CheckBlockGroupName},
+	{"domains", "domains", func(b blockGroupBody) json.RawMessage { return b.Domains }, opsync.CheckBlockGroupDomains},
 	{"enabled", "enabled", func(b blockGroupBody) json.RawMessage { return b.Enabled }, checkBlockGroupBool("enabled")},
 	{"blockInFocus", "block_in_focus", func(b blockGroupBody) json.RawMessage { return b.BlockInFocus }, checkBlockGroupBool("blockInFocus")},
 	{"blockOnSchedule", "block_on_schedule", func(b blockGroupBody) json.RawMessage { return b.BlockOnSchedule }, checkBlockGroupBool("blockOnSchedule")},
@@ -75,7 +71,7 @@ var blockGroupFields = []blockGroupField{
 	{"scheduleDays", "schedule_days", func(b blockGroupBody) json.RawMessage { return b.ScheduleDays }, checkBlockGroupDays},
 	{"scheduleFrom", "schedule_from", func(b blockGroupBody) json.RawMessage { return b.ScheduleFrom }, checkBlockGroupClock("scheduleFrom")},
 	{"scheduleTo", "schedule_to", func(b blockGroupBody) json.RawMessage { return b.ScheduleTo }, checkBlockGroupClock("scheduleTo")},
-	{"dailyLimitMinutes", "daily_limit_minutes", func(b blockGroupBody) json.RawMessage { return b.DailyLimitMinutes }, checkBlockGroupMinutes},
+	{"dailyLimitMinutes", "daily_limit_minutes", func(b blockGroupBody) json.RawMessage { return b.DailyLimitMinutes }, opsync.CheckBlockGroupMinutes},
 	{"position", "position", func(b blockGroupBody) json.RawMessage { return b.Position }, checkBlockGroupPosition},
 }
 
@@ -95,60 +91,6 @@ func blockGroupOps(b blockGroupBody) (map[string]json.RawMessage, string, string
 		out[f.op] = v
 	}
 	return out, "", ""
-}
-
-func checkBlockGroupName(raw json.RawMessage) (json.RawMessage, string) {
-	var v string
-	if json.Unmarshal(raw, &v) != nil {
-		return nil, "name must be a string"
-	}
-	v = strings.TrimSpace(v)
-	if v == "" || utf8.RuneCountInString(v) > maxBlockGroupName {
-		return nil, fmt.Sprintf("name must be 1 to %d characters", maxBlockGroupName)
-	}
-	return json.RawMessage(opsync.QuoteJSON(v)), ""
-}
-
-// validDomain is the menu bar shell's valid_domain (menubar/src-tauri/src/blocker.rs):
-// 1 to 253 of a-z, 0-9, '.', '-', at least one dot, no "..", not starting or
-// ending with '.' or '-'.
-func validDomain(d string) bool {
-	if len(d) < 1 || len(d) > 253 || !strings.Contains(d, ".") || strings.Contains(d, "..") {
-		return false
-	}
-	for i := 0; i < len(d); i++ {
-		c := d[i]
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '.' && c != '-' {
-			return false
-		}
-	}
-	first, last := d[0], d[len(d)-1]
-	return first != '.' && first != '-' && last != '.' && last != '-'
-}
-
-// checkBlockGroupDomains lowercases and trims each domain, keeps a leading
-// "www." as typed, drops duplicates and refuses anything the shell would not
-// match.
-func checkBlockGroupDomains(raw json.RawMessage) (json.RawMessage, string) {
-	var list []string
-	if json.Unmarshal(raw, &list) != nil || list == nil {
-		return nil, "domains must be a list of domains such as \"example.com\""
-	}
-	out := []string{}
-	for _, d := range list {
-		d = strings.ToLower(strings.TrimSpace(d))
-		if !validDomain(d) {
-			return nil, fmt.Sprintf("%q is not a site address: give a domain such as example.com, without https:// or a path", d)
-		}
-		if !slices.Contains(out, d) {
-			out = append(out, d)
-		}
-	}
-	if len(out) > maxBlockGroupDomains {
-		return nil, fmt.Sprintf("domains holds at most %d sites", maxBlockGroupDomains)
-	}
-	b, _ := json.Marshal(out)
-	return b, ""
 }
 
 func checkBlockGroupBool(name string) func(json.RawMessage) (json.RawMessage, string) {
@@ -189,14 +131,6 @@ func checkBlockGroupClock(name string) func(json.RawMessage) (json.RawMessage, s
 		}
 		return json.RawMessage(opsync.QuoteJSON(v)), ""
 	}
-}
-
-func checkBlockGroupMinutes(raw json.RawMessage) (json.RawMessage, string) {
-	var n int
-	if json.Unmarshal(raw, &n) != nil || n < 1 || n > maxBlockGroupMinutes {
-		return nil, fmt.Sprintf("dailyLimitMinutes must be a whole number from 1 to %d", maxBlockGroupMinutes)
-	}
-	return json.RawMessage(strconv.Itoa(n)), ""
 }
 
 func checkBlockGroupPosition(raw json.RawMessage) (json.RawMessage, string) {
@@ -382,7 +316,7 @@ func checkBlockGroupWindow(w http.ResponseWriter, body map[string]json.RawMessag
 		if _, has := body["schedule_to"]; !has {
 			field = "scheduleFrom"
 		}
-		blockGroupInvalid(w, field, "scheduleFrom and scheduleTo must differ (a start after the end runs past midnight)")
+		blockGroupInvalid(w, field, opsync.BlockGroupWindowEmpty)
 		return false
 	}
 	return true

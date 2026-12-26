@@ -14,10 +14,13 @@ const TASKS = [
   { id: 'e', title: 'Late', due: { date: '2026-12-08' }, priority: 4, position: 3, project_id: 'p' },
 ]
 
-function source(down = { v: false }): { src: TodaySource; calls: { path: string }[] } {
+function source(down = { v: false }, account = { keep: false, me: 200 }): { src: TodaySource; calls: { path: string }[] } {
   const { calls, fetchImpl } = fakeServer((c) => {
     if (down.v) return { status: 503, body: { error: { code: 'unavailable', message: 'down' } } }
-    if (c.path === '/api/v1/me') return { body: { user: { id: 'u' }, auth: { scope: 'full' }, keep_open_subtasks: false } }
+    if (c.path === '/api/v1/me') {
+      if (account.me !== 200) return { status: account.me, body: { error: { code: 'unavailable', message: 'down' } } }
+      return { body: { user: { id: 'u' }, auth: { scope: 'full' }, keep_open_subtasks: account.keep } }
+    }
     if (c.path === '/api/v1/export') return { body: { user_prefs: [{ day_start: '00:00' }] } }
     if (c.path === '/api/v1/tasks') return { body: { tasks: TASKS } }
     if (c.path === '/api/v1/projects') return { body: { projects: [{ id: 'p', name: 'Home', color: '#f00' }] } }
@@ -47,12 +50,24 @@ describe('loadToday (Hupomnemata P6)', () => {
     expect(r.me).toEqual({ id: 'u', keepOpenSubtasks: false })
   })
 
-  it('reads /me once per session and the export at most once a day', async () => {
+  it('reads the export at most once a day', async () => {
     const { src, calls } = source()
     await loadToday(src)
     await loadToday(src)
-    expect(calls.filter((c) => c.path === '/api/v1/me')).toHaveLength(1)
     expect(calls.filter((c) => c.path === '/api/v1/export')).toHaveLength(1)
+  })
+
+  it('a change of "keep open subtasks" elsewhere is read with the next list', async () => {
+    const account = { keep: false, me: 200 }
+    const { src } = source({ v: false }, account)
+    expect((await loadToday(src)).me.keepOpenSubtasks).toBe(false)
+    account.keep = true
+    expect((await loadToday(src)).me.keepOpenSubtasks).toBe(true)
+    // Only /me fails: the list is still fresh, with the last setting read.
+    account.me = 503
+    const r = await loadToday(src)
+    expect(r.offline).toBe(false)
+    expect(r.me).toEqual({ id: 'u', keepOpenSubtasks: true })
   })
 
   it('offline: the last good list, marked offline', async () => {

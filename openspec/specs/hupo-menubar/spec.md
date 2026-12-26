@@ -56,7 +56,7 @@ The menu bar SHALL read `GET /api/v1/tasks` and `GET /api/v1/projects` and SHALL
 - **THEN** it is not a row, and it is a row at a read from 15:00
 
 ### Requirement: Check-off with undo
-Ticking a row SHALL send `PATCH /api/v1/tasks/{id}` with `completed_at` set to now and offer Undo for 5 s; Undo SHALL send `completed_at: null`. When the account does not keep open subtasks (`/me.keep_open_subtasks` false), the task's open subtasks SHALL be completed with it and reopened by Undo. A recurring task SHALL complete the same way with no Undo. A failed write SHALL put the row back and show an error toast. Nothing is queued offline; the server's state wins at the next read.
+Ticking a row SHALL send `PATCH /api/v1/tasks/{id}` with `completed_at` set to now and offer Undo for 5 s; Undo SHALL send `completed_at: null`. When the account does not keep open subtasks (`/me.keep_open_subtasks` false), the task's open subtasks SHALL be completed with it and reopened by Undo; that setting SHALL be read with each list, and a failure to read it alone SHALL keep the last one read. A recurring task SHALL complete the same way with no Undo. A failed write SHALL put the row back and show an error toast. Nothing is queued offline; the server's state wins at the next read.
 
 #### Scenario: Plain task
 - **WHEN** the user ticks a task and presses Undo within 5 s
@@ -73,6 +73,10 @@ Ticking a row SHALL send `PATCH /api/v1/tasks/{id}` with `completed_at` set to n
 #### Scenario: Write fails
 - **WHEN** the PATCH fails
 - **THEN** the row shows open again and an error toast appears
+
+#### Scenario: The setting changes on another device
+- **WHEN** the user turns on keeping open subtasks in the web app while the menu bar runs, opens the popover and ticks a parent with an open subtask
+- **THEN** only the parent is completed
 
 ### Requirement: Scratchpad sends one task per line
 Each non-empty scratchpad line SHALL be read with `POST /api/v1/quick-add/parse` (with the logical today and the wall time) and created with `POST /api/v1/tasks` carrying the parsed fields. A line without a project SHALL go to the Inbox. Labels SHALL become `label_ids` (missing labels created first), reminders, links and spent time SHALL be created after the task. Every create SHALL carry an `Idempotency-Key`; each line's key SHALL be made when Send is pressed and saved with the draft. A line SHALL leave the draft only after its create answered 200 or 201. The draft and its keys survive a quit; offline, the lines stay and a later Send retries them with the same keys.
@@ -194,7 +198,7 @@ The pomodoro's focus, short break, long break and long-break-after numbers SHALL
 - **THEN** the four numbers have no steppers
 
 ### Requirement: Block groups from the server
-The menu bar SHALL read the account's block groups from `GET /api/v1/block-groups` after sign-in, at launch when signed in, when the popover is shown, every 5 minutes and after each of its own writes, one read at a time, and SHALL send their rules to the shell's blocker. It SHALL cache each successful read with its account in `hup:mb:block-groups`, SHALL keep the blocker on the cached list when a read fails for any reason but a 401, and SHALL clear the cache on sign-out and on a sign-in as another account.
+The menu bar SHALL read the account's block groups from `GET /api/v1/block-groups` after sign-in, at launch when signed in, when the popover is shown, every 5 minutes and after each of its own writes, one read at a time, and SHALL send their rules to the shell's blocker. The blocker SHALL take every set the server's block group routes and its import accept: 50 groups, 200 sites a group, names of 80 characters. It SHALL cache each successful read with its account in `hup:mb:block-groups`, SHALL keep the blocker on the cached list when a read fails for any reason but a 401, and SHALL clear the cache on sign-out and on a sign-in as another account.
 
 #### Scenario: Sign-in
 - **WHEN** a member with one group signs in
@@ -212,8 +216,12 @@ The menu bar SHALL read the account's block groups from `GET /api/v1/block-group
 - **WHEN** the member signs out
 - **THEN** the cached list is removed and the blocker gets the disabled configuration
 
+#### Scenario: A large or long-named group
+- **WHEN** a group has 51 sites, or a name of 41 characters, or the account has 21 groups
+- **THEN** the blocker takes the rules, and every later change of any group reaches it
+
 ### Requirement: Block groups edited in Settings
-Settings › Blocking SHALL list each group with its rule summary, an enabled switch and an Edit button, and SHALL let the member add, edit and delete a group inline. A new group SHALL be created with one `Idempotency-Key` per form, reused when Save is pressed again. An edit SHALL send only the fields it changed. Delete SHALL ask inline, never with a browser dialog. A field the server refuses SHALL show the server's message by that field and save nothing. Every control SHALL have an accessible name, and no two fixed controls in Settings SHALL share one: the blocking form's day buttons and hours are Block on <day>, Block from and Block until, apart from the meditation section's <day>, From and To. A group's row SHALL count its sites as 0 sites, 1 site or N sites.
+Settings › Blocking SHALL list each group with its rule summary, an enabled switch and an Edit button, and SHALL let the member add, edit and delete a group inline. A new group SHALL be created with one `Idempotency-Key` per form, reused when Save is pressed again. An edit SHALL send only the fields it changed, and Save with nothing changed SHALL close the form and send nothing. Delete SHALL ask inline, never with a browser dialog. A field the server refuses SHALL show the server's message by that field and save nothing. Every control SHALL have an accessible name, and no two fixed controls in Settings SHALL share one: the blocking form's day buttons and hours are Block on <day>, Block from and Block until, apart from the meditation section's <day>, From and To. A group's row SHALL count its sites as 0 sites, 1 site or N sites.
 
 #### Scenario: Add a group
 - **WHEN** the member fills the form and presses Save, the first answer is lost and they press Save again
@@ -234,6 +242,10 @@ Settings › Blocking SHALL list each group with its rule summary, an enabled sw
 #### Scenario: One site
 - **WHEN** a group has one site
 - **THEN** its row reads 1 site
+
+#### Scenario: Save without a change
+- **WHEN** the member opens a group with Edit and presses Save at once
+- **THEN** the form closes, no request is sent and no error shows
 
 ### Requirement: Blocked tabs land on the server
 The shell SHALL send a blocked tab to `https://hupomnemata.fly.dev/hupo/blocked.html` with the reason as its hash, and SHALL never block a page under `https://hupomnemata.fly.dev/`. The old dashboard's pages SHALL no longer be exempt. The shell SHALL read and block in every running process of a supported browser that has windows, each on its own: a second process with the same bundle id (a headless instance or a second profile) SHALL NOT stop blocking in the user's windows, a write SHALL go to the process its window was read from, and a process that ends between read and write SHALL be skipped without launching anything.
