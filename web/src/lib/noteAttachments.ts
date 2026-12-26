@@ -8,8 +8,9 @@ import { fileKeyOf, noteParent, parentFields, parentOf, type AttachParent } from
 
 export { noteParent }
 import { db } from './db'
+import { loadRichText } from './docfields'
 import { uuid } from './ids'
-import { copyNoteChange, type Change } from './ops'
+import { copyNoteChange, reconcileNote, type Change } from './ops'
 import { currentUserId } from './sharing'
 import type { Attachment, Note } from './types'
 
@@ -81,7 +82,8 @@ export function renameEmbeds(markdown: string, renamed: Map<string, string>): st
 
 /**
  * The changes that copy a note into another sharing scope with its files (D3): the
- * copy, then the files moved to it, the embeds renamed. The caller moves the original
+ * copy, then the files moved to it, the embeds renamed in its text and its document
+ * (which may hold more than the text, over the value cap). The caller moves the original
  * to the Trash in the same batch. `shared` says the copy goes to a shared project,
  * where encrypted files cannot be read and stay with the original.
  */
@@ -90,7 +92,12 @@ export async function planNoteCopy(note: Note, projectId: string | null, workspa
   const files = await planAttachmentMove(noteParent(note.id), noteParent(copy.entityId), { plainOnly: opts.shared, now: opts.now })
   if (files.renamed.size > 0) {
     copy.patch.description = renameEmbeds(note.description ?? '', files.renamed)
-    delete copy.patch.notes_doc
+    if (note.notes_doc) {
+      // A newer plain-text write not yet in the document is folded in first.
+      const rt = await loadRichText()
+      const { renameAttachments } = await import('./hupo/docAttachments')
+      copy.patch.notes_doc = renameAttachments(reconcileNote(rt, note)?.notes_doc ?? note.notes_doc, files.renamed)
+    }
   }
   return { copy, files: files.changes }
 }

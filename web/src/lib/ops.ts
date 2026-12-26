@@ -638,7 +638,10 @@ async function withNotePairs(rt: RichText, changes: Change[], ts: number, device
     // (note-followups D3), goes as its document alone; only an edit that grows
     // the note past the cap is refused.
     if (typeof patch.description === 'string' && patch.notes_doc !== undefined && !fits(patch.description)) {
+      const given = c.patch.description
       if (docAlone || !grows(rt, stored, patch.description)) delete patch.description
+      // A copy of a note already over the cap keeps the text that fitted, as its original does.
+      else if (c.entity === 'note' && !row && typeof given === 'string' && fits(given)) patch.description = given
       else if (!fitsTextValue(patch.description)) throw new DocTooLargeError(textValueBytes(patch.description), MAX_TEXT_VALUE)
       // Otherwise it is over the plaintext cap only: checkEncryptedSize refuses it.
     }

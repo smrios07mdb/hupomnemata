@@ -198,6 +198,9 @@ export function NoteForm({ note, readOnly, outline = 'auto' }: { note: Note; rea
   const labels = useLabels()
   const project = projects.find((p) => p.id === note.project_id)
   const [focus] = useState(() => takeFocusOnOpen(note.id))
+  // The title's opening focus is for the note it was asked for, not one this form shows next.
+  const [titleFocus, setTitleFocus] = useState(() => focus === 'title')
+  useResetOnChange([note.id], () => setTitleFocus(false))
   const [initialInput] = useState(() => takePendingInput(note.id))
   const [copied, setCopied] = useState(false)
   const form = useRef<HTMLDivElement>(null)
@@ -212,7 +215,7 @@ export function NoteForm({ note, readOnly, outline = 'auto' }: { note: Note; rea
     <div ref={form} className="space-y-4" data-note-form={note.id}>
       <div className="space-y-2">
         {/* One field per note: what was typed is saved to the note it was typed in, whichever opens next. */}
-        <TitleInput key={note.id} note={note} readOnly={readOnly} autoFocus={focus === 'title'} />
+        <TitleInput key={note.id} note={note} readOnly={readOnly} autoFocus={titleFocus} />
         {/* Project and labels as chips under the title (notes-foglio D2), then when it changed. */}
         <div className="flex flex-wrap items-center gap-1.5 px-1" data-note-meta>
           {readOnly

@@ -150,6 +150,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/noteAttachments.ts`: `planNoteCopy`, used in `setNoteProject` (`noteOps.ts`), `moveNotes` (`noteBulk.ts`) and `planDeleteProjects` (`ops.ts`), all in `web/src/lib/`.
   - `web/src/app/palette/notesSection.tsx`: `tasks` in `PaletteNotes`. `CommandPalette.tsx` beside it: `noteTasks`. `web/src/ui/Combobox/useCombobox.ts`: the suffix skips listed keys.
   - Tests: `eventEdits.test.ts`, `palette.test.tsx`, `noteAttachments.test.ts`.
+- Files of restored and copied notes (`openspec/changes/archive/2026-12-26-restored-note-files/`), new code in `web/src/lib/hupo/`, with a changed requirement in `openspec/specs/attachments/`:
+  - `web/src/app/TrashView.tsx`: a note is restored with `restoreNote`.
+  - `web/src/lib/noteAttachments.ts`: the document part of `planNoteCopy`, with two imports.
+  - `web/src/lib/noteOps.ts`: one shared time in the cross-scope part of `setNoteProject`.
+  - `web/src/lib/ops.ts`: the copy case in `withNotePairs` for a note over the value cap (three lines).
+  - `web/src/app/notes/NoteEditor.tsx`: `titleFocus` in `NoteForm`.
+  - Tests: `noteAttachments.test.ts`, `noteTitle.test.tsx`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

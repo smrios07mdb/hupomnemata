@@ -1,13 +1,15 @@
 // Note attachments (OpenSpec change note-attachments, tasks 2.1 and 2.3): a
 // note's files, and files that move with the note in one batch, one Undo.
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, setMeta, useDatabase } from './db'
 import { noteParent, parentOf, queueLink } from './attachments'
-import { applyOps, createProject, deleteProject, resetDeviceId } from './ops'
+import { applyOps, createProject, deleteProject, mutate, resetDeviceId } from './ops'
+import { restoreNote } from './hupo/noteRestore'
 import { createNote, noteToTask, setNoteProject } from './noteOps'
 import { renameEmbeds } from './noteAttachments'
 import { moveNotes } from './noteBulk'
+import { activeBody, encodeDoc, newDoc, parseMarkdown, projectDoc, updateBody } from './richtext'
 import { undoBatch } from './undo'
 import type { Op } from './types'
 
@@ -98,6 +100,78 @@ describe('note attachments', () => {
     const files = (await db.attachments.toArray()).filter((a) => a.note_id === copy.id && !a.deleted_at)
     expect(files.map((a) => a.file_id)).toEqual(['k1'])
     expect(copy.description).toBe(`See ![plan](attachment:${files[0].id})`)
+  })
+
+  it('restoring a note from the Trash brings back the files removed with it, after a deleted project and a move', async () => {
+    const shared = await createProject({ name: 'Renovation' })
+    const other = await createProject({ name: 'Garden' })
+    await db.memberships.put({ projectId: shared, role: 'owner', members: [] } as never)
+    await db.memberships.put({ projectId: other, role: 'owner', members: [] } as never)
+    const liveFiles = async (note: string) => (await db.attachments.toArray()).filter((a) => a.note_id === note && !a.deleted_at).map((a) => a.id)
+
+    const moved = await createNote({ title: 'Bath' })
+    await file('b1', moved)
+    await moveNotes([moved], shared, 'Renovation')
+    await restoreNote(moved)
+    expect(await liveFiles(moved)).toEqual(['b1'])
+
+    // Moved alone, with a clock that advances at every reading: one time for the note and its files.
+    const alone = await createNote({ title: 'Hall' })
+    await file('h1', alone)
+    let tick = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => ++tick)
+    await setNoteProject(alone, shared)
+    clock.mockRestore()
+    await restoreNote(alone)
+    expect(await liveFiles(alone)).toEqual(['h1'])
+
+    const note = await createNote({ title: 'Kitchen', project_id: other })
+    await file('k1', note)
+    await file('old', note)
+    // Removed by hand earlier: the note's deletion did not take it, so it stays removed.
+    await mutate('attachment', 'old', { deleted_at: 1 })
+    await deleteProject(other)
+    expect(await liveFiles(note)).toEqual([])
+    await restoreNote(note)
+    expect((await db.notes.get(note))!.deleted_at).toBeNull()
+    expect(await liveFiles(note)).toEqual(['k1'])
+  })
+
+  it('a note whose document is longer than its description keeps all its text and its pictures in the copy', async () => {
+    const shared = await createProject({ name: 'Renovation' })
+    await db.memberships.put({ projectId: shared, role: 'owner', members: [] } as never)
+    // Two devices' edits merged to more than 64 KB: only the document holds the later text.
+    const shortWith = (f: string) => `![plan](attachment:${f})\n\nSee ![tap](attachment:${f}) here\n\n${'я'.repeat(30_000)}`
+    const more = 'ж'.repeat(5_000)
+    const tooLong = async (f: string, project: string | null) => {
+      const id = await createNote({ title: 'Kitchen', description: shortWith(f), project_id: project })
+      const doc = newDoc()
+      doc.transact(() => updateBody(activeBody(doc), parseMarkdown(`${shortWith(f)}\n\n${more}`)))
+      await applyOps([{ id: `${id}-doc`, entity: 'note', entityId: id, field: 'notes_doc', value: encodeDoc(doc), ts: Date.now() + 100_000, device: 'other' }])
+      await file(f, id)
+      return id
+    }
+    const check = async (f: string, from: string, to: string | null) => {
+      const copy = (await db.notes.toArray()).find((n) => !n.deleted_at && n.id !== from && (n.project_id ?? null) === to)!
+      const [plan] = (await db.attachments.toArray()).filter((a) => a.note_id === copy.id && !a.deleted_at)
+      const text = projectDoc(copy.notes_doc ?? '')
+      expect(text).toContain(more)
+      expect(text).toContain(`![plan](attachment:${plan.id})`)
+      expect(text).not.toContain(`attachment:${f})`)
+      expect(copy.description).toBe(shortWith(plan.id))
+      await mutate('note', copy.id, { deleted_at: 1 })
+    }
+
+    const own = await tooLong('k1', null)
+    await moveNotes([own], shared, 'Renovation')
+    await check('k1', own, shared)
+
+    const single = await tooLong('k2', null)
+    await check('k2', single, (await db.notes.get(await setNoteProject(single, shared)))!.project_id!)
+
+    const theirs = await tooLong('k3', shared)
+    await deleteProject(shared)
+    await check('k3', theirs, null)
   })
 
   it('renames only the embeds it moved', () => {

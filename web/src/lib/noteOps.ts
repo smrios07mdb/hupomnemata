@@ -209,8 +209,10 @@ export async function setNoteProject(noteId: string, projectId: string | null): 
     // The copy takes the files along without uploading them again (note-attachments D3); encrypted
     // ones stay with the original when the members of a shared project could not read them.
     const { planNoteCopy } = await import('./noteAttachments')
-    const { copy, files } = await planNoteCopy(current, projectId, workspace.workspace_id ?? null, { shared: !!projectId && memberships.has(projectId) })
-    await mutateMany([copy, ...files, { entity: 'note', entityId: noteId, patch: { deleted_at: Date.now() } }])
+    // One time for the note and its files, so a restore from the Trash finds them.
+    const now = Date.now()
+    const { copy, files } = await planNoteCopy(current, projectId, workspace.workspace_id ?? null, { shared: !!projectId && memberships.has(projectId), now })
+    await mutateMany([copy, ...files, { entity: 'note', entityId: noteId, patch: { deleted_at: now } }])
     return copy.entityId
   }
   await mutate('note', noteId, { project_id: projectId, ...workspace })
