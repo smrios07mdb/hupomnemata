@@ -11,6 +11,7 @@
 
 - The blocker's limits are the server's: 50 groups, 200 sites, 80 characters.
 - The device uploads site groups with the structure of an own export.
+- An import holds site groups to the same limits as the routes: a group outside them is an error row, one past the 50th is skipped.
 - The menu bar reads the setting with each list.
 - Save with nothing changed closes the form.
 

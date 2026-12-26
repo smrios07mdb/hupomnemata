@@ -24,7 +24,7 @@ Ticking a row SHALL send `PATCH /api/v1/tasks/{id}` with `completed_at` set to n
 - **THEN** only the parent is completed
 
 ### Requirement: Block groups from the server
-The menu bar SHALL read the account's block groups from `GET /api/v1/block-groups` after sign-in, at launch when signed in, when the popover is shown, every 5 minutes and after each of its own writes, one read at a time, and SHALL send their rules to the shell's blocker. The blocker SHALL take every set the server can store: 50 groups, 200 sites a group, names of 80 characters. It SHALL cache each successful read with its account in `hup:mb:block-groups`, SHALL keep the blocker on the cached list when a read fails for any reason but a 401, and SHALL clear the cache on sign-out and on a sign-in as another account.
+The menu bar SHALL read the account's block groups from `GET /api/v1/block-groups` after sign-in, at launch when signed in, when the popover is shown, every 5 minutes and after each of its own writes, one read at a time, and SHALL send their rules to the shell's blocker. The blocker SHALL take every set the server's block group routes and its import accept: 50 groups, 200 sites a group, names of 80 characters. It SHALL cache each successful read with its account in `hup:mb:block-groups`, SHALL keep the blocker on the cached list when a read fails for any reason but a 401, and SHALL clear the cache on sign-out and on a sign-in as another account.
 
 #### Scenario: Sign-in
 - **WHEN** a member with one group signs in

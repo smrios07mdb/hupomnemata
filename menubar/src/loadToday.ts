@@ -2,8 +2,9 @@
  * One Today read for the popover (Hupomnemata P6): `GET /api/v1/tasks` and
  * `GET /api/v1/projects`, filtered on the Mac with the web app's rule
  * (`ot/today.ts`). `/me` is read with each list, so a change of the
- * open-subtasks preference on another device reaches the next check-off. The account preferences (`day_start`) come from
- * the export at most once a day (`ot/prefs.ts`).
+ * open-subtasks preference on another device reaches the next check-off. The
+ * account preferences (`day_start`) come from the export at most once a day
+ * (`ot/prefs.ts`).
  *
  * A good read is cached; when the server cannot be reached the cache is
  * shown and `offline` says so. A 401 is not offline: it throws, and the

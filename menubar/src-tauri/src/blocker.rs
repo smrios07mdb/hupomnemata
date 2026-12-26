@@ -76,8 +76,9 @@ pub const NOT_RUNNING_MS: u64 = 10_000;
 pub const IDLE_CAP: Duration = Duration::from_secs(30);
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-/// What the server stores (`internal/httpapi/blockgroups.go`): one group over a
-/// limit here would refuse the whole set.
+/// The limits the server's block group routes and its importer hold a group to
+/// (`internal/sync/hupo_blockgroup_limits.go`): one group over a limit here
+/// would refuse the whole set.
 pub const MAX_GROUPS: usize = 50;
 pub const MAX_DOMAINS: usize = 200;
 pub const MAX_NAME: usize = 80;

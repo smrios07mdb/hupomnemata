@@ -4,6 +4,7 @@
 - [x] 1.2 Site groups survive an import into an encrypted account (`blockGroupImport.test.ts`)
 - [x] 1.3 "Keep open subtasks" is read with each list (`loadToday.test.ts`)
 - [x] 1.4 Save with nothing changed sends nothing (`SettingsView.test.tsx`)
+- [x] 1.5 An import holds site groups to the limits of the routes (`hupo_blockgroup_test.go`)
 
 ## 2. Records and checks
 

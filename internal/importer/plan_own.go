@@ -23,6 +23,7 @@ func (pl *planner) planOwn(rows []Row) []change {
 		}
 	}
 	capped := pl.planOwnComments(rows, fileTasks)
+	ownBlockGroup := pl.blockGroupCheck() // Hupomnemata
 	for i, row := range rows {
 		res := &pl.results[i]
 		if row.Err != "" {
@@ -116,6 +117,11 @@ func (pl *planner) planOwn(rows []Row) []change {
 		if err := validateFields(row.Kind, row.SourceID, fields); err != nil {
 			res.Outcome, res.Reason = OutcomeError, err.Error()
 			continue
+		}
+		if row.Kind == KindBlockGroup { // Hupomnemata
+			if fields = ownBlockGroup(row, fields, res); fields == nil {
+				continue
+			}
 		}
 		existing := pl.byKind[row.Kind][row.SourceID]
 		switch {

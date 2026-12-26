@@ -1,4 +1,4 @@
 - **Site blocking works with large groups.** A group with more than 50 sites or a name over 40 characters, or a 21st group, silently stopped every change to your groups from reaching the Mac.
-- **Importing your export into an encrypted account brings your site groups back.** They were left out without a word.
+- **Importing your export into an encrypted account brings your site groups back.** They were left out without a word. An import also no longer takes a group the Mac would refuse: it names the group and says why.
 - **The menu bar follows "keep open subtasks" when you change it elsewhere.** It used the setting from its last start, so ticking a task could still complete its subtasks.
 - **Saving a site group without a change closes the form.** It said the server could not be reached. Build the menu bar app again to get the menu bar fixes.
