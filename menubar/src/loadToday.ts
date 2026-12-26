@@ -1,8 +1,8 @@
 /*
  * One Today read for the popover (Hupomnemata P6): `GET /api/v1/tasks` and
  * `GET /api/v1/projects`, filtered on the Mac with the web app's rule
- * (`ot/today.ts`). `/me` is read once per session for the user id and the
- * open-subtasks preference. The account preferences (`day_start`) come from
+ * (`ot/today.ts`). `/me` is read with each list, so a change of the
+ * open-subtasks preference on another device reaches the next check-off. The account preferences (`day_start`) come from
  * the export at most once a day (`ot/prefs.ts`).
  *
  * A good read is cached; when the server cannot be reached the cache is
@@ -33,7 +33,7 @@ export type TodayLoad = {
 
 export type TodaySource = {
   client: Pick<Client, 'get' | 'server'>
-  /** Cached for the session after the first read. */
+  /** The last one read, kept when only `/me` fails. */
   me: { id: string; keepOpenSubtasks: boolean } | null
   now?: () => number
   zone?: () => string
@@ -67,10 +67,13 @@ export async function loadToday(
   let fresh: CachedToday
   try {
     let me = src.me
-    if (!me) {
+    try {
       const m = await client.get<Me>('/api/v1/me')
       me = { id: m.user.id, keepOpenSubtasks: !!m.keep_open_subtasks }
       src.me = me
+    } catch (e) {
+      if (!me || !unreachable(e)) throw e
+      console.error('menubar: account not read', e instanceof Error ? e.message : e)
     }
     // The day boundary; a failure keeps the stored value.
     await refreshAccountPrefs(client, now).catch((e: unknown) => {

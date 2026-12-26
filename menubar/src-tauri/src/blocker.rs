@@ -76,8 +76,11 @@ pub const NOT_RUNNING_MS: u64 = 10_000;
 pub const IDLE_CAP: Duration = Duration::from_secs(30);
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-pub const MAX_GROUPS: usize = 20;
-pub const MAX_DOMAINS: usize = 50;
+/// What the server stores (`internal/httpapi/blockgroups.go`): one group over a
+/// limit here would refuse the whole set.
+pub const MAX_GROUPS: usize = 50;
+pub const MAX_DOMAINS: usize = 200;
+pub const MAX_NAME: usize = 80;
 pub const MAX_WINDOWS: usize = 60;
 pub const MAX_LIMIT_MIN: u64 = 1440;
 pub const MAX_MIDNIGHTS: usize = 20;
@@ -326,7 +329,7 @@ pub fn validate(enabled: bool, lists: Lists, now: u64) -> Result<Config, String>
         .zip(ends)
         .zip(limits);
     for ((((((id, name), doms), f), s), e), limit) in rows {
-        if !(1..=40).contains(&name.trim().chars().count()) {
+        if !(1..=MAX_NAME).contains(&name.trim().chars().count()) {
             return Err("bad group name".into());
         }
         if doms.len() > MAX_DOMAINS {
@@ -1347,8 +1350,23 @@ mod tests {
     }
 
     #[test]
-    fn validate_rejects_more_than_20_groups() {
-        let n = 21;
+    fn validate_accepts_the_largest_set_the_server_stores() {
+        // internal/httpapi/blockgroups.go: 50 groups, 200 sites, 80 characters.
+        let n = 50;
+        let sites: Vec<String> = (0..200).map(|i| format!("s{i}.com")).collect();
+        let a = (
+            vec!["n".repeat(80); n],
+            vec![sites; n],
+            vec![true; n],
+            vec![vec![]; n],
+            vec![vec![]; n],
+        );
+        assert_eq!(run_validate(a).unwrap().groups.len(), n);
+    }
+
+    #[test]
+    fn validate_rejects_more_than_50_groups() {
+        let n = 51;
         let a = (
             vec!["G".to_string(); n],
             vec![vec!["x.com".to_string()]; n],
@@ -1365,14 +1383,14 @@ mod tests {
         a.0[0] = "  ".into();
         assert!(run_validate(a).is_err());
         let mut a = ok_args();
-        a.0[0] = "n".repeat(41);
+        a.0[0] = "n".repeat(81);
         assert!(run_validate(a).is_err());
     }
 
     #[test]
-    fn validate_rejects_more_than_50_domains() {
+    fn validate_rejects_more_than_200_domains() {
         let mut a = ok_args();
-        a.1[0] = (0..51).map(|i| format!("s{i}.com")).collect();
+        a.1[0] = (0..201).map(|i| format!("s{i}.com")).collect();
         assert!(run_validate(a).is_err());
     }
 

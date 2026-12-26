@@ -910,12 +910,15 @@ function BlockGroupForm({
   const label = group ? `Edit ${group.name}` : 'New group'
 
   async function save() {
+    const input = inputOf(d)
+    const patch = group ? changed(group, input) : null
+    // Nothing to send: the server refuses a patch without a field.
+    if (patch && Object.keys(patch).length === 0) return onDone({})
     setBusy(true)
     setErr(null)
     try {
-      const input = inputOf(d)
-      const saved = group
-        ? await backend.updateGroup(group.id, changed(group, input))
+      const saved = group && patch
+        ? await backend.updateGroup(group.id, patch)
         : await backend.createGroup(input, key)
       onDone({ saved })
     } catch (e) {

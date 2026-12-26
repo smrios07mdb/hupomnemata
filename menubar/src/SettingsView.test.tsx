@@ -718,6 +718,20 @@ describe('SettingsView — Blocking (chunk 99, D21)', () => {
       expect(b.updateGroup).toHaveBeenCalledWith('g-1', { dailyLimitOn: true, dailyLimitMinutes: 15 })
     })
 
+    it('Save with nothing changed closes the form and sends nothing', async () => {
+      const { b } = blockingBackend([aGroup()])
+      // What the server answers to a patch without a field.
+      b.updateGroup.mockRejectedValue(new ApiError(400, 'bad_request', 'no fields to update'))
+      setup({ blocking: b })
+      await settle()
+      fireEvent.click(btn('Edit Social'))
+      fireEvent.click(btn('Save'))
+      await settle()
+      expect(b.updateGroup).not.toHaveBeenCalled()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Edit Social' })).not.toBeInTheDocument()
+    })
+
     it('deletes after an inline question, and Keep keeps it', async () => {
       const { b } = blockingBackend([aGroup()])
       const confirm = vi.spyOn(window, 'confirm')
