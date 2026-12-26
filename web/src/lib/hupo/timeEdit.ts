@@ -40,9 +40,9 @@ export function editedTimes(entry: Pick<TimeEntry, 'started_at' | 'ended_at'>, s
     from = onDay(started_at, start)
     if (short && crosses && newEnd) {
       // Both typed: the next day only for two times after midnight, early in the night or inside the entry.
-      // A running entry has no end of its own: the typed one has to be over, or in the early night.
+      // A running entry has no end of its own: the typed start has passed, and the typed end is over or in the early night.
       const next = onDay(started_at, start, 1)
-      const thatNight = running ? onDay(next, end) <= now || end < SMALL_HOURS_END : start < SMALL_HOURS_END || next <= until
+      const thatNight = running ? next <= now && (onDay(next, end) <= now || end < SMALL_HOURS_END) : start < SMALL_HOURS_END || next <= until
       if (start <= end && end < clockOf(started_at) && thatNight) from = next
     } else if (short && (running || crosses)) from = latest(until, start)
   }
