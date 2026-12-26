@@ -230,7 +230,8 @@ export function useCombobox<T>(cfg: ComboboxConfig<T>) {
     }
     if (q && cfg.suffix?.length) {
       const full = { tier: 3, gaps: 0, label: [], secondary: [] } as Match
-      out = [...out, ...cfg.suffix.map((i) => toOption(i, full, 0))]
+      const keys = new Set(out.map((o) => o.key))
+      out = [...out, ...cfg.suffix.filter((i) => !keys.has(cfg.getKey(i))).map((i) => toOption(i, full, 0))]
     }
     out = byGroup(out)
     if (q && cfg.onCreate && !out.some((o) => o.kind === 'item' && o.m.tier === 3)) {

@@ -158,7 +158,7 @@ A device SHALL apply an edit to its local copy of the event at once and queue on
 - **THEN** the command is removed and no request is made
 
 ### Requirement: Events are edited in Day and Week
-In Day and Week the blocks of events whose `access.update` is true SHALL be movable to another time or day, resizable by their upper and lower edge and droppable on the all-day lane and the hours, with the existing pointer, touch long-press and edge-scroll behaviour of task blocks, and Escape SHALL cancel a drag. A drop SHALL write the change as in the first requirement, keep the event's own time zone, keep a floating event floating, and offer Undo, which restores the previous values with an inverse change. Event blocks SHALL NOT drop into a slot, SHALL NOT be completed, and SHALL NOT show drag affordances when they cannot be changed; a locked event SHALL say why in a tooltip and in its popover. The event popover SHALL let the user change the title, date and times and delete the event when allowed, without dragging, and SHALL show the same reasons when it cannot. A block with a queued change SHALL show it as saving. Month, Year, Plan and the all-day chips of other views SHALL stay read-only.
+In Day and Week the blocks of events whose `access.update` is true SHALL be movable to another time or day, resizable by their upper and lower edge and droppable on the all-day lane and the hours, with the existing pointer, touch long-press and edge-scroll behaviour of task blocks, and Escape SHALL cancel a drag. A drop SHALL write the change as in the first requirement, keep the event's own time zone, keep a floating event floating, and offer Undo, which restores the previous values with an inverse change. Event blocks SHALL NOT drop into a slot, SHALL NOT be completed, and SHALL NOT show drag affordances when they cannot be changed; a locked event SHALL say why in a tooltip and in its popover. The event popover SHALL let the user change the title, date and times and delete the event when allowed, without dragging, and SHALL show the same reasons when it cannot. The popover's one date is the day the event starts: an event over several days SHALL keep the days it spans, and one shorter than a day that crosses midnight SHALL end at the first such time after its start. A block with a queued change SHALL show it as saving. Month, Year, Plan and the all-day chips of other views SHALL stay read-only.
 
 #### Scenario: Drag to a new time
 - **WHEN** the user drags a 30-minute Google event from 09:00 to 14:00 in the Week
@@ -191,6 +191,14 @@ In Day and Week the blocks of events whose `access.update` is true SHALL be mova
 #### Scenario: Not in a slot
 - **WHEN** the user drops an event on a calendar slot
 - **THEN** the event is not added to the slot and lands on the grid under the pointer
+
+#### Scenario: Event over several days in the popover
+- **WHEN** an event runs from Monday 09:00 to Wednesday 17:00 and the user sets its start to 10:00 in the popover
+- **THEN** it runs from Monday 10:00 to Wednesday 17:00
+
+#### Scenario: Overnight event in the popover
+- **WHEN** an event runs from 22:00 to 01:00 and the user moves it to the next day in the popover
+- **THEN** it runs from 22:00 on that day to 01:00 the day after
 
 ### Requirement: Event edits have keyboard parity and a click alternative
 Every pointer edit of an event SHALL have a keyboard equivalent and a one-click alternative that needs no dragging. An event that can be changed SHALL join the calendar's selection order, and the calendar's arrow keys SHALL move it by 15 minutes (Up, Down) and by a day (Left, Right), Shift+Up and Shift+Down SHALL move its end, Alt+Shift+Up and Alt+Shift+Down its start, and Delete or Backspace SHALL delete it, each with the toast and Undo of a drop. The popover's fields and Delete button SHALL be the one-click alternative, and the inventory of drags in `scripts/ux-audit/drag-alternatives.json` SHALL list it. Read-only events SHALL stay reachable with Tab for reading.

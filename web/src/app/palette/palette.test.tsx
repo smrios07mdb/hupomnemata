@@ -440,6 +440,19 @@ describe('Notes in search (notes-overview 4.7)', () => {
     await r.unmount()
   })
 
+  it('a task is found by a word far down a long note, among the tasks', async () => {
+    await createTask({ title: 'Renew the lease', description: `${'Clause about the garden. '.repeat(120)}The landlord wants a **guarantor** by June.` })
+    navigate({ view: 'inbox' })
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!field(), 'the search field')
+    await type(field(), 'guarantor')
+    await waitFor(() => !!optionWith('Renew the lease'), 'the task found by its notes')
+    expect(optionWith('Renew the lease')!.querySelector('[data-snippet] mark')?.textContent).toBe('guarantor')
+    expect(optionEls().filter((o) => o.textContent?.includes('Renew the lease'))).toHaveLength(1)
+    expect(groupHeadings()).toContain('Tasks')
+    await r.unmount()
+  })
+
   it('a project note is listed as a project note, a task found by its notes gains the snippet, deleted notes never', async () => {
     const { mutate } = await import('../../lib/ops')
     const reno = await createProject({ name: 'Renovation' })

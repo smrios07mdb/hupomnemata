@@ -136,6 +136,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/habitActions.ts`: an import and two lines in `resume`. `web/src/lib/reminderWatcher.ts`: an import and one line in `dueReminders`.
   - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it. `HabitsScreen.tsx`, `HabitBoard.tsx` and `web/src/phone/screens/PhoneHabits.tsx`: `HabitPausedRow` for a paused habit, with imports; `shared.ts`: its export.
   - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
+- Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
+  - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.
+  - `web/src/app/calendar/EventEditor.tsx`: the timed part of `editorPatch`.
+  - `web/src/app/notes/NoteEditor.tsx`: the `key` of `TitleInput` and two dependency lists in it.
+  - `web/src/lib/noteAttachments.ts`: `planNoteCopy`, used in `setNoteProject` (`noteOps.ts`), `moveNotes` (`noteBulk.ts`) and `planDeleteProjects` (`ops.ts`), all in `web/src/lib/`.
+  - `web/src/app/palette/notesSection.tsx`: `tasks` in `PaletteNotes`. `CommandPalette.tsx` beside it: `noteTasks`. `web/src/ui/Combobox/useCombobox.ts`: the suffix skips listed keys.
+  - Tests: `eventEdits.test.ts`, `palette.test.tsx`, `noteAttachments.test.ts`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

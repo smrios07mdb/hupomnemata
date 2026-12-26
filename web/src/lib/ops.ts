@@ -1582,7 +1582,9 @@ export async function planDeleteProjects(ids: readonly string[], memberships: Ma
       // personal copy of each, in the project's workspace (notes-overview D2).
       for (const note of await db.notes.where('project_id').equals(id).toArray()) {
         if (note.deleted_at) continue
-        changes.push(copyNoteChange(note, null, project?.workspace_id ?? null))
+        const { planNoteCopy } = await import('./noteAttachments')
+        const { copy, files } = await planNoteCopy(note, null, project?.workspace_id ?? null, { shared: false, now })
+        changes.push(copy, ...files)
         changes.push({ entity: 'note', entityId: note.id, patch: { deleted_at: now } })
       }
     }
