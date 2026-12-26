@@ -157,6 +157,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/ops.ts`: the copy case in `withNotePairs` for a note over the value cap (three lines).
   - `web/src/app/notes/NoteEditor.tsx`: `titleFocus` in `NoteForm`.
   - Tests: `noteAttachments.test.ts`, `noteTitle.test.tsx`.
+- An overnight entry's end out of the future (`openspec/changes/archive/2026-12-26-overnight-entry-future-end/`): one sentence and one scenario in `openspec/specs/time-tracking/spec.md`, one phrase in `docs/time-tracking.md`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

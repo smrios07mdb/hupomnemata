@@ -8,6 +8,8 @@ import type { TimeEntry } from '../types'
 const DAY_MS = 86_400_000
 /** Times before this belong to the night just passed; the latest day start the app offers. */
 const SMALL_HOURS_END = '06:00'
+/** How far past now a typed end may lie and still be now, rounded up. */
+const ROUNDING_MS = 5 * 60_000
 const clockOf = (ms: number) => hhmmOf(new Date(ms))
 const dayOf = (ms: number) => todayISO(new Date(ms))
 
@@ -50,8 +52,11 @@ export function editedTimes(entry: Pick<TimeEntry, 'started_at' | 'ended_at'>, s
   let to = ended_at
   if (newEnd) {
     if (running) to = dayOf(now) > dayOf(from) ? first(from, end) : onDay(from, end)
-    else if (crosses) to = first(from, end)
-    else to = onDay(ended_at, end)
+    else if (crosses) {
+      to = first(from, end)
+      // An end that has passed does not move to a time still to come: on the day the entry began it is before the start, and refused.
+      if (!newStart && ended_at <= now && to > now + ROUNDING_MS) to = onDay(from, end)
+    } else to = onDay(ended_at, end)
   }
   // Two clock times say less than a day: a timer left on until the next day is cut back.
   if (crosses && to !== null && (newStart || newEnd)) {
