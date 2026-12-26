@@ -5,7 +5,7 @@ When an entry is edited, a time the user did not change SHALL keep its stored va
 
 In a finished entry that crosses midnight, a changed start alone SHALL be the latest such clock time not after the end, and a changed end alone the one nearest to the old end. When both change, they SHALL be on the day the entry began, unless both are after midnight (before 06:00, or a start not after the old end); the end SHALL be the first such time from the start on.
 
-A running entry SHALL count as ending now: a changed start alone SHALL be the latest such clock time not in the future. When both times are typed on a timer that began on an earlier day, they SHALL be on the day the entry began, unless both are after midnight and either the end is not after now or both are before 06:00. When the start is on an earlier day than now, a typed end SHALL be the first such time from the start on.
+A running entry SHALL count as ending now: a changed start alone SHALL be the latest such clock time not in the future. When both times are typed on a timer that began on an earlier day, they SHALL be on the day the entry began, unless both are after midnight, the start is not after now, and either the end is not after now or both are before 06:00. When the start is on an earlier day than now, a typed end SHALL be the first such time from the start on.
 
 An entry that already lasts 24 hours or more SHALL keep a changed start on the day it began.
 
