@@ -40,6 +40,10 @@ The notes and the full subtask checklist SHALL be behind one "Notes and subtasks
 - **WHEN** the user opens "Notes and subtasks", leaves Focus and opens it again on another task on the same device
 - **THEN** the disclosure is open
 
+#### Scenario: Another workspace
+- **WHEN** a session runs on a task of the workspace "Home" and the user switches to the workspace "Work"
+- **THEN** the session and its time entry run on, the Focus screen still shows that task, and completing the task ends the session
+
 ### Requirement: Task selection
 Without a task id in the address the Focus screen SHALL take the first open task of today's focus from the Daily check (`weekly-review`); when that list is empty it SHALL offer to choose a task with the smart picker over the user's open tasks. Before anything is typed the picker SHALL list only the tasks of Today, each subtask under its parent, or every open task when Today has none; typing SHALL search all of the user's open tasks, showing a subtask's parent beside it. After a task is completed, or when the user picks "Next task", the screen SHALL move to the next open task of today's focus after the current one; when none is left it SHALL say the focus is done and offer the picker. Choosing a task writes nothing.
 

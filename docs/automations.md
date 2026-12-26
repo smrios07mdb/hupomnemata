@@ -33,7 +33,7 @@ Rules fire only for your own edits, never for a teammate's change in a shared pr
 
 An account runs at most 60 rule runs a minute and 2,000 a day, a run changes at most 500 tasks, and you can have 50 rules. A rule that keeps hitting the per-minute limit is paused with **Paused: it ran too often** and you get one notification; turn it back on when it is fixed. Rules that trigger each other stop after three in a row.
 
-**Pause all rules** at the bottom of the page pauses every rule of yours until you resume.
+**Pause all rules** at the bottom pauses yours until you resume. Missed times do not run.
 
 ## History
 

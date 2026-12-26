@@ -7,10 +7,11 @@ import { type FormEvent, useId, useMemo, useState } from 'react'
 import { PersonAvatar } from '../PersonAvatar'
 import { Button, ErrorText, Field, Icon, Input, Menu, MenuItem } from '../../ui'
 import { formatMinutes, parseDuration } from '../../lib/duration'
-import { hhmmOf, logicalToday, todayISO } from '../../lib/dates'
+import { hhmmOf, logicalToday } from '../../lib/dates'
 import { memberName } from '../../lib/sharing'
 import { isRunning, minutesOf } from '../../lib/time'
 import { entryParts } from './EntryLine'
+import { editedTimes } from '../../lib/hupo/timeEdit'
 import { deleteTimeEntry, logTime, TimeRangeError, toggleTracking, updateTimeEntry, useMe, useMinuteNow, useOccurrenceStart, useRunningEntry, useTaskEntries } from '../../lib/timeEntries'
 import type { Task, TimeEntry } from '../../lib/types'
 import { t } from '../../lib/i18n'
@@ -26,7 +27,6 @@ export function at(day: string, clock: string): number {
   const [h, min] = clock.split(':').map(Number)
   return new Date(y, m - 1, d, h, min).getTime()
 }
-const localDay = (ms: number) => todayISO(new Date(ms))
 
 /** The minutes of `entries`, those that started from `since` on when given. */
 const sumFrom = (entries: readonly TimeEntry[], now: number, since?: number) =>
@@ -87,8 +87,6 @@ function AddTime({ taskId, onDone }: { taskId: string; onDone: () => void }) {
 
 /** Editing an own entry: its start, end and note; each field is its own op. */
 function EditEntry({ entry, onDone }: { entry: TimeEntry; onDone: () => void }) {
-  const day = localDay(entry.started_at)
-  const endDay = entry.ended_at === null ? day : localDay(entry.ended_at)
   const [start, setStart] = useState(hhmm(entry.started_at))
   const [end, setEnd] = useState(entry.ended_at === null ? '' : hhmm(entry.ended_at))
   const [note, setNote] = useState(entry.note)
@@ -96,12 +94,7 @@ function EditEntry({ entry, onDone }: { entry: TimeEntry; onDone: () => void }) 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const patch: { started_at?: number; ended_at?: number; note?: string } = {}
-    const s = at(day, start)
-    if (s !== entry.started_at) patch.started_at = s
-    if (entry.ended_at !== null || end) {
-      const en = end ? at(endDay < day ? day : endDay, end) : entry.ended_at!
-      if (en !== entry.ended_at) patch.ended_at = en
-    }
+    Object.assign(patch, editedTimes(entry, start, end))
     if (note.trim() !== entry.note) patch.note = note.trim()
     if (Object.keys(patch).length === 0) return onDone()
     updateTimeEntry(entry.id, patch).then(onDone, (err) => {

@@ -1,0 +1,5 @@
+- **A Focus session keeps running when you switch workspace.** Its timer and time entry stopped, as if the task had been deleted.
+- **Routines keep to their time when the clocks change.** In spring a scheduled routine could be skipped, and in autumn a routine for a due task could run twice.
+- **Resuming after Pause all rules no longer runs what came due during the pause.** Each routine goes on from its next time.
+- **Editing a time entry changes only what you changed.** A new note dropped the seconds, and an entry past midnight could grow to more than a day.
+- **The routine step Tracked time matches Statistics.** It also counted time on tasks in the Trash.

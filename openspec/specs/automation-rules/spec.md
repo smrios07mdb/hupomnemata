@@ -201,7 +201,7 @@ After a batch commits, the server SHALL derive rule events from the winning chan
 - **THEN** its own batch does not fire it again
 
 ### Requirement: Time triggers
-The server SHALL fire `due.reached` at a task's due time (09:00 in the user's time zone for a date-only due; a zoned due at its instant), `overdue` at the user's day start on the day after the due date, and `schedule` at the rule's time on its weekdays, or on its days of the month, in the user's time zone, each against a per-rule watermark kept on the server so that a restart, a slow pass or a missed minute fires each occurrence exactly once and never again. The user's time zone SHALL be the offset the user's devices last reported, UTC until then. A scheduled rule SHALL act on every open, live task matching its condition at that moment, at most 500 per firing; more SHALL be recorded as a partial run and the rest left for the next firing. A day of the month past the end of a month SHALL not fire in that month, `last` SHALL fire on the month's last day, and a schedule SHALL fire at most once a day. A due or overdue trigger whose task is completed, deleted or re-dated before the time SHALL not fire for the old date.
+The server SHALL fire `due.reached` at a task's due time (09:00 in the user's time zone for a date-only due; a zoned due at its instant), `overdue` at the user's day start on the day after the due date, and `schedule` at the rule's time on its weekdays, or on its days of the month, in the user's time zone, each against a per-rule watermark kept on the server so that a restart, a slow pass or a missed minute fires each occurrence exactly once and never again. The user's time zone SHALL be the offset the user's devices last reported, UTC until then. When that offset moves forward, the times the clock jumped over SHALL count as reached; when it moves back, a time already fired SHALL not fire again. A scheduled rule SHALL act on every open, live task matching its condition at that moment, at most 500 per firing; more SHALL be recorded as a partial run and the rest left for the next firing. A day of the month past the end of a month SHALL not fire in that month, `last` SHALL fire on the month's last day, and a schedule SHALL fire at most once a day. A due or overdue trigger whose task is completed, deleted or re-dated before the time SHALL not fire for the old date.
 
 #### Scenario: Sunday evening sweep
 - **WHEN** a rule is scheduled on Sunday at 18:00 with the condition "overdue" and the actions "due tomorrow", and at 18:00 on Sunday in the user's zone eleven open tasks are overdue
@@ -231,8 +231,16 @@ The server SHALL fire `due.reached` at a task's due time (09:00 in the user's ti
 - **WHEN** a scheduled rule has `month_days: [31]`
 - **THEN** it fires on 31 March and 31 May and not in April
 
+#### Scenario: The clock goes forward
+- **WHEN** a rule is scheduled at 07:00, the clock went forward that night, and the user's first device reports the new offset at 07:10
+- **THEN** the rule fires once, at the next pass
+
+#### Scenario: The clock goes back
+- **WHEN** a `due.reached` rule fired at 09:00 for a task due at 09:00, and the user's device then reports an offset one hour earlier
+- **THEN** the rule does not fire again when it is 09:00 in the new offset
+
 ### Requirement: Idempotent runs
-Every run SHALL be keyed by (rule, task, occurrence): the committed batch for an event trigger, the due instant for `due.reached`, the due date for `overdue`, the scheduled minute for `schedule`. A key SHALL be recorded before the run's batch is written and SHALL make any later attempt with the same key a no-op, so a replayed event, a retried pass or two passes overlapping never apply a rule twice.
+Every run SHALL be keyed by (rule, task, occurrence): the committed batch for an event trigger, the due's date and time for `due.reached` (its instant for a zoned due), the due date for `overdue`, the scheduled minute for `schedule`. A key SHALL be recorded before the run's batch is written and SHALL make any later attempt with the same key a no-op, so a replayed event, a retried pass or two passes overlapping never apply a rule twice.
 
 #### Scenario: Replayed event
 - **WHEN** the worker restarts after writing a run's batch but before marking its event processed
@@ -246,11 +254,15 @@ A rule SHALL never fire on a batch it wrote itself. A batch written by rule A MA
 - **THEN** A runs (depth 2), B runs (depth 3), A is stopped at depth 4 with the reason in its log, and the task ends with label x; no further run happens
 
 ### Requirement: Limits and pauses
-An account SHALL run at most 60 rule runs per minute and 2,000 per day (UTC), counted when a run applies changes; a run refused by a limit SHALL be recorded as "skipped: limit" and is not retried. A rule that is refused by the per-minute limit three times within an hour SHALL be paused by the server with the reason "runaway" shown on the Rules page, and the user SHALL be notified in app once; the user turns it back on. Each run SHALL change at most 500 tasks. These bounds SHALL be fixed and documented.
+An account SHALL run at most 60 rule runs per minute and 2,000 per day (UTC), counted when a run applies changes; a run refused by a limit SHALL be recorded as "skipped: limit" and is not retried. A rule that is refused by the per-minute limit three times within an hour SHALL be paused by the server with the reason "runaway" shown on the Rules page, and the user SHALL be notified in app once; the user turns it back on. Each run SHALL change at most 500 tasks. These bounds SHALL be fixed and documented. After the user resumes a pause of all their rules, time triggers SHALL go on from that moment: what came due during the pause does not fire.
 
 #### Scenario: Runaway rule paused
 - **WHEN** a rule fires on more than 60 tasks per minute for several minutes
 - **THEN** after its third refusal within the hour the rule is shown paused with "Paused: it ran too often", one notification tells the user, and turning the switch back on resumes it
+
+#### Scenario: Resume after a holiday
+- **WHEN** the user pauses all rules for a week in which a daily rule had seven times and three tasks came due, and then resumes
+- **THEN** nothing fires for that week, and the daily rule fires at its next time
 
 ### Requirement: Attribution and undo
 A rule's batch SHALL carry device `rule:<rule-id>` and the author's account as its author; the task's history SHALL label it "Routine (<name>)", the activity log SHALL show it as its own event by the rule, and a value changed by a rule SHALL be restorable from the task's history like any other change, as an ordinary operation by the restoring device. A comment written by a rule SHALL have the user as its author and carry the rule's device. A whole run SHALL also be undoable at once (`routines` "Undo a run"). Rules SHALL never purge, never delete a task permanently and never change membership.

@@ -214,7 +214,11 @@ export function trackedTime(st: RunState, s: RoutineStep, inputs: Inputs): ExecR
     if (!isNull(e.deleted_at) || e.user_id !== st.w.userId) continue
     const day = logicalDate(e.started_at, st.w.offset, st.w.dayStart)
     if (day < from || day > to) continue
-    if (project && !inProject(st, str(st.tasks.get(e.task_id), 'project_id'), project)) continue
+    // Not in the Trash, nor its project: what Statistics counts.
+    const task = st.liveTask(e.task_id)
+    const pid = str(task, 'project_id')
+    if (!task || (pid && !st.liveProject(pid))) continue
+    if (project && !inProject(st, pid, project)) continue
     minutes += minutesOf(e, st.w.now)
   }
   return [{ type: 'number', number: minutes }, '']
