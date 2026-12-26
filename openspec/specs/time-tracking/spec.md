@@ -335,7 +335,7 @@ When an entry is edited, a time the user did not change SHALL keep its stored va
 
 In a finished entry that crosses midnight, a changed start alone SHALL be the latest such clock time not after the end, and a changed end alone the one nearest to the old end. When both change, they SHALL be on the day the entry began, unless both are after midnight (before 06:00, or a start not after the old end); the end SHALL be the first such time from the start on.
 
-A running entry SHALL count as ending now: a changed start SHALL be the latest such clock time not in the future, and once it has crossed midnight a typed end SHALL be the first such time from the start on.
+A running entry SHALL count as ending now: a changed start alone SHALL be the latest such clock time not in the future. When both times are typed on a timer that began on an earlier day, they SHALL be on the day the entry began, unless both are after midnight and either the end is not after now or both are before 06:00. When the start is on an earlier day than now, a typed end SHALL be the first such time from the start on.
 
 An entry that already lasts 24 hours or more SHALL keep a changed start on the day it began.
 
@@ -366,6 +366,10 @@ An entry that already lasts 24 hours or more SHALL keep a changed start on the d
 #### Scenario: Stopping a running entry by hand
 - **WHEN** a timer started at 23:50 is still running at 00:40 and the user types an end of 00:30
 - **THEN** it ends at 00:30 today and lasts 40 minutes
+
+#### Scenario: Correcting a timer left running overnight
+- **WHEN** a timer started yesterday at 14:00 is still running at 10:00 and the user types a start of 09:00 and an end of 15:00
+- **THEN** it runs from 09:00 to 15:00 on the day it started
 
 #### Scenario: Timer left on until the next day
 - **WHEN** an entry runs from 09:00 to 11:00 the next day and the user changes its end to 17:30

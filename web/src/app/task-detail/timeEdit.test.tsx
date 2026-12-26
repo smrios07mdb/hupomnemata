@@ -114,3 +114,23 @@ it('a running timer begun today still refuses an end before its start', async ()
 it('a running timer left on since yesterday: an end is on the day it started', async () => {
   expect(await edit(at(15, 9, 0), null, { end: '17:30' })).toMatchObject({ started_at: at(15, 9, 0), ended_at: at(15, 17, 30) })
 })
+
+it('a timer left running overnight: a morning start and later end are on the day it started', async () => {
+  vi.setSystemTime(new Date(2026, 9, 16, 10, 0))
+  expect(await edit(at(15, 14, 0), null, { start: '09:00', end: '15:00' })).toMatchObject({ started_at: at(15, 9, 0), ended_at: at(15, 15, 0) })
+})
+
+it('a timer left running overnight: a morning pair that is not over yet is on the day it started', async () => {
+  vi.setSystemTime(new Date(2026, 9, 16, 10, 0))
+  expect(await edit(at(15, 14, 0), null, { start: '09:00', end: '11:00' })).toMatchObject({ started_at: at(15, 9, 0), ended_at: at(15, 11, 0) })
+})
+
+it('a timer left running overnight: a morning pair already over is this morning', async () => {
+  vi.setSystemTime(new Date(2026, 9, 16, 10, 0))
+  expect(await edit(at(15, 14, 0), null, { start: '08:00', end: '09:00' })).toMatchObject({ started_at: at(16, 8, 0), ended_at: at(16, 9, 0) })
+})
+
+it('a running timer past midnight: two times just after midnight are that night, even rounded ahead', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(14, 23, 50), null, { start: '00:05', end: '00:45' })).toMatchObject({ started_at: at(15, 0, 5), ended_at: at(15, 0, 45) })
+})
