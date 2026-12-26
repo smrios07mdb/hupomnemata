@@ -3,6 +3,7 @@ package agenttools
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -295,4 +296,72 @@ func TestTargetHabitIsNeverLate(t *testing.T) {
 	if o, d := summary(); len(o) != 0 || len(d) != 0 {
 		t.Fatalf("target met: overdue %v, today %v", o, d)
 	}
+}
+
+// Logging today on an overdue habit records today, as the app's check-in does
+// (OpenSpec habits, "Checking in an overdue habit"), never the day it was first due.
+func TestLogTodayOnAnOverdueHabit(t *testing.T) {
+	today, day := "2026-10-12", func(d string) map[string]any { return map[string]any{"date": d} }
+	for _, c := range []struct {
+		name, due, rule string
+		fields, args    map[string]any
+		field, want     string
+	}{
+		{"a week late", "2026-10-05", "every day", nil, map[string]any{"state": "done"}, "skipped", "false"},
+		{"one day late", "2026-10-11", "every day", nil, map[string]any{"state": "done"}, "skipped", "false"},
+		{"tiny", "2026-10-11", "every day", nil, map[string]any{"state": "tiny"}, "tiny", "true"},
+		{"skipped", "2026-10-11", "every day", nil, map[string]any{"state": "skipped"}, "skipped", "true"},
+		{"an amount reached", "2026-10-10", "every day", map[string]any{"habit_amount": 8}, map[string]any{"amount": 8}, "skipped", "false"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			fields := map[string]any{"recurrence": c.rule, "habit": true, "due": day(c.due)}
+			maps.Copy(fields, c.fields)
+			f.task("u1", "h", "Water", fields)
+			c.args["id"] = "h"
+			f.mustCall(agent("u1"), "log_habit", c.args)
+			rec := f.get("u1", opsync.OccurrenceID("h", today))
+			if rec == nil || opsync.IsNull(rec["completed_at"]) || string(rec[c.field]) != c.want || opsync.RecordDate(rec) != today {
+				t.Fatalf("today's record = %v", rec)
+			}
+			if old := f.get("u1", opsync.OccurrenceID("h", c.due)); old != nil {
+				t.Fatalf("%s was recorded too: %v", c.due, old)
+			}
+			if s := f.get("u1", "h"); string(s["due"]) != `{"date":"2026-10-13"}` {
+				t.Fatalf("series due = %s, want tomorrow", s["due"])
+			}
+		})
+	}
+
+	t.Run("a day off the schedule records the late occurrence", func(t *testing.T) {
+		f := newFixture(t) // the 12th is a Monday
+		f.task("u1", "gym", "Gym", map[string]any{"recurrence": "every sat", "habit": true, "due": day("2026-10-10")})
+		f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "gym", "state": "done"})
+		if rec := f.get("u1", opsync.OccurrenceID("gym", "2026-10-10")); rec == nil || opsync.IsNull(rec["completed_at"]) {
+			t.Fatalf("record = %v", rec)
+		}
+	})
+
+	t.Run("the last day ends the habit on it", func(t *testing.T) {
+		f := newFixture(t)
+		f.task("u1", "h", "Read", map[string]any{"recurrence": "every day until 2026-10-12", "habit": true, "due": day("2026-10-11")})
+		f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "h", "state": "done"})
+		if s := f.get("u1", "h"); opsync.IsNull(s["completed_at"]) || string(s["due"]) != `{"date":"2026-10-12"}` {
+			t.Fatalf("series = %v", s)
+		}
+	})
+
+	t.Run("a target habit keeps its place", func(t *testing.T) {
+		for _, due := range []string{"2026-10-05", "2026-10-13"} {
+			f := newFixture(t)
+			f.task("u1", "gym", "Gym", map[string]any{"recurrence": "every day", "habit": true, "habit_target": 3, "habit_period": "week", "due": day(due)})
+			f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "gym", "state": "done"})
+			if rec := f.get("u1", opsync.OccurrenceID("gym", today)); rec == nil || opsync.IsNull(rec["completed_at"]) {
+				t.Fatalf("due %s: today's record = %v", due, rec)
+			}
+			if s := f.get("u1", "gym"); string(s["due"]) != `{"date":"`+due+`"}` {
+				t.Fatalf("series moved to %s", s["due"])
+			}
+		}
+	})
 }

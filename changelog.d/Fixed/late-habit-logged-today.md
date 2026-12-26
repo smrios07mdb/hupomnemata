@@ -1,0 +1,1 @@
+- **A late habit logged today is recorded on today.** Logging a habit you had left for a few days through an assistant, the API or a routine, or by reaching its daily amount, marked the day it was first due and left today empty. Checking in a habit that was one day late also left it due today, so its reminder could still go off.

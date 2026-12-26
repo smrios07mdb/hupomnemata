@@ -179,3 +179,54 @@ func TestOccurrenceRecordOnEncryptedAccount(t *testing.T) {
 		t.Fatalf("skipped record title = %v", out["title"])
 	}
 }
+
+// Completing the current occurrence by its date does what completing the series
+// does: a recurring checklist starts again (recurring-checklists D1).
+func TestCompletingAnOccurrenceReopensTheChecklist(t *testing.T) {
+	e := ownerEnv(t)
+	id := e.newTask(map[string]any{"title": "Weekly review", "due": map[string]any{"date": "2099-10-12"}, "recurrence": "every monday", "reopen_subtasks": true})
+	kid := e.newTask(map[string]any{"title": "Empty the inbox", "parent_id": id})
+	tick := func() {
+		resp, out := e.do("PATCH", "/api/v1/tasks/"+kid, map[string]any{"completed_at": e.now.Now().UnixMilli()})
+		e.mustStatus(resp, 200, out)
+	}
+	tick()
+	// A later occurrence done early leaves the series, and its checklist, where they are.
+	resp, out := e.do("POST", "/api/v1/tasks/"+id+"/occurrences/2099-10-19/complete", nil)
+	e.mustStatus(resp, 200, out)
+	if e.task(kid)["completed_at"] == nil {
+		t.Fatal("completing a later occurrence reopened the checklist")
+	}
+	resp, out = e.do("POST", "/api/v1/tasks/"+id+"/occurrences/2099-10-12/complete", nil)
+	e.mustStatus(resp, 200, out)
+	if got := e.task(id)["due"].(map[string]any)["date"]; got != "2099-10-26" {
+		t.Fatalf("series due %v", got)
+	}
+	if at := e.task(kid)["completed_at"]; at != nil {
+		t.Fatalf("the subtask is still ticked (%v) on the next occurrence", at)
+	}
+	// Skipping moves the series on without a completion: the ticks stay.
+	tick()
+	resp, out = e.do("POST", "/api/v1/tasks/"+id+"/occurrences/2099-10-26/skip", nil)
+	e.mustStatus(resp, 200, out)
+	if e.task(kid)["completed_at"] == nil {
+		t.Fatal("a skip reopened the checklist")
+	}
+}
+
+// And a rotating chore passes to the next person (chore-rotation D2), while the
+// record keeps who held the occurrence.
+func TestCompletingAnOccurrencePassesTheTurn(t *testing.T) {
+	se := rotatingHouse(t)
+	alice, bob := se.ids["alice"], se.ids["bob"]
+	resp, out := se.alice.do("PATCH", "/api/v1/tasks/"+se.task, map[string]any{"rotation": []string{alice, bob}, "due": map[string]any{"date": "2099-10-12"}})
+	se.alice.mustStatus(resp, 200, out)
+	resp, out = se.alice.do("POST", "/api/v1/tasks/"+se.task+"/occurrences/2099-10-12/complete", nil)
+	se.alice.mustStatus(resp, 200, out)
+	if out["assignee_id"] != alice {
+		t.Fatalf("the record names %v, want who held it", out["assignee_id"])
+	}
+	if got := se.alice.task(se.task)["assignee_id"]; got != bob {
+		t.Fatalf("the next occurrence is assigned to %v, want bob", got)
+	}
+}

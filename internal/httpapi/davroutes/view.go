@@ -73,7 +73,7 @@ func (d *davRequest) base() (*davView, error) {
 	}
 	ctx, uid := d.ctx(), d.user.ID
 	v := &davView{uid: uid, scope: d.scope, events: d.events, now: d.s.now(), baseURL: d.origin(), projects: map[string]opsync.Entity{}, roles: map[string]string{},
-		labels: map[string]string{}, byName: map[string]string{}, today: localToday(d.s.now()), projectsFetched: map[string]bool{}}
+		labels: map[string]string{}, byName: map[string]string{}, today: d.s.Today(ctx, uid), projectsFetched: map[string]bool{}}
 	v.resetTasks()
 	var err error
 	// The cursor is read first: anything written while the view loads moves the

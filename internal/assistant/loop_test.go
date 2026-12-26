@@ -42,7 +42,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	syncSvc := opsync.NewService(db)
 	clock := time.Date(2026, 10, 12, 10, 0, 0, 0, time.UTC)
-	reg := agenttools.New(syncSvc, agenttools.Options{Now: func() time.Time { return clock }, LocalToday: func() string { return "2026-10-12" }})
+	reg := agenttools.New(syncSvc, agenttools.Options{Now: func() time.Time { return clock }})
 	logs := &bytes.Buffer{}
 	return &fixture{t: t, sync: syncSvc, ts: time.Now().UnixMilli() - 60_000, logs: logs,
 		loop: &Loop{Tools: reg, Sync: syncSvc, Log: slog.New(slog.NewTextHandler(logs, nil)), Now: func() time.Time { return clock }}}

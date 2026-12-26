@@ -1,0 +1,1 @@
+- **Completing one occurrence through the API or the command line restarts the checklist and passes the turn.** A recurring checklist kept its old ticks and a rotating chore stayed with the same person.

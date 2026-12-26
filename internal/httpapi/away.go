@@ -179,6 +179,19 @@ func (s *Server) userToday(ctx context.Context, uid string) (string, error) {
 	return digest.LogicalDay(s.now(), s.tzLocation(ctx, uid), digest.DayStart(start)), nil
 }
 
+// completionDay is the day a repeating task is completed on: the user's logical
+// today (userToday), or the server's date until a device has reported their zone.
+func (s *Server) completionDay(ctx context.Context, uid string) string {
+	if _, known := s.reportedZone(ctx, uid); known {
+		day, err := s.userToday(ctx, uid)
+		if err == nil {
+			return day
+		}
+		s.log.Warn("read the user's day", "err", err)
+	}
+	return localToday(s.now())
+}
+
 // awayBatches is the plan's ops in batches of at most MaxOpsPerRequest, a
 // task's fields and the reminders that follow them always in one batch, and the
 // stored period at the end of the last.

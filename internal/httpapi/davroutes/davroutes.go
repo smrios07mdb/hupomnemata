@@ -44,6 +44,8 @@ type Deps struct {
 	AuthBlocked, AuthFailed func(ip string) bool
 	// TZLocation is a user's time zone for reminders.
 	TZLocation func(ctx context.Context, uid string) *time.Location
+	// Today is the day a user completes a repeating task on: their own logical today.
+	Today func(ctx context.Context, uid string) string
 	// ReminderOps are the reminder ops that follow a task write, as for REST.
 	ReminderOps func(ctx context.Context, uid, taskID string, patch map[string]json.RawMessage, ts int64, device string) ([]opsync.Op, error)
 	// RecurringCompletion turns completing a repeating task into the occurrence record, as for REST.
@@ -129,7 +131,6 @@ var (
 	dueInstantMs   = zoned.DueInstantMs
 	relativeFireAt = zoned.RelativeFireAt
 	deadlineFireAt = zoned.DeadlineFireAt
-	localToday     = zoned.LocalToday
 )
 
 // davAuth resolves HTTP Basic credentials (email and app password). Failures,

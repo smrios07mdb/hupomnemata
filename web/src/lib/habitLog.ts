@@ -2,7 +2,7 @@
 // habits-assistant, design D2): Set a past day (habits-home D6) and the routine
 // step Log a habit on a device, the same writes as the server's log_habit
 // (internal/habits PlanLog). Pure functions of the local rows.
-import { habitDays, habitGoal, habitRule, isOpenHabit, pieceFor, editableDay } from './habits'
+import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, editableDay, scheduled } from './habits'
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
 import type { Change } from './ops'
@@ -29,13 +29,34 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
   return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today), ...state } }]
 }
 
+/**
+ * Logs today on an overdue habit that is scheduled today (OpenSpec habits, "Checking
+ * in an overdue habit"): today gets the record, the days it skipped over stay without
+ * one, and the series moves on from today, so it is never left due on the day just
+ * kept. On its last day the series completes, on today. Null when the habit is not
+ * overdue, is not scheduled today, or cannot be skipped (its last day). Go: planLate.
+ */
+export function planLate(series: Task, tasks: readonly Task[], state: Exclude<DayChoice, 'clear'>, now: number, today: string): { changes: Change[]; recordId: string } | null {
+  const rule = habitRule(series)
+  if (!rule || !series.due || series.due.date >= today || !scheduled(rule, series.due.date, today)) return null
+  const recordId = occurrenceId(pieceFor(series, tasks, today).id, today)
+  const moved = moveDates(series, today, today)
+  const at = { ...series, ...(moved as Partial<Task>) }
+  const plan = planActOn(at, today, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete' }, tasks.filter((x) => x.id !== recordId), now, today)
+  if (!plan) return null
+  if (plan.end) return { recordId: series.id, changes: [{ entity: 'task', entityId: series.id, patch: { ...moved, completed_at: now } }] }
+  return { recordId, changes: [...(planPastDay(series, tasks, today, state, now, today) ?? []), ...plan.changes.filter((c) => c.entityId === series.id)] }
+}
+
 /** Why a log cannot be planned (the server's codes). */
 export type LogRefusal = 'not_a_habit' | 'invalid_input'
 
 /**
  * Logs `date` of a habit as `state`, with an optional note (log_habit): its own
- * date, or today while it is overdue, completes or skips the current occurrence
- * and moves the series; an earlier scheduled day writes its record alone.
+ * date completes or skips the current occurrence and moves the series; today while
+ * it is overdue records today and moves the series on (planLate), or the late
+ * occurrence on a day the habit is not scheduled; an earlier scheduled day, and
+ * today for a habit with a target, writes its record alone.
  */
 export function planLog(series: Task, tasks: readonly Task[], date: string, state: Exclude<DayChoice, 'clear'>, note: string, now: number, today: string): Change[] | LogRefusal {
   if (!isOpenHabit(series) || !habitRule(series)) return 'not_a_habit'
@@ -44,6 +65,15 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
   const withNote = (cs: Change[], recordId: string) => {
     if (note) for (const c of cs) if (c.entityId === recordId) c.patch.description = note
     return cs
+  }
+  if (due && date === today && due !== today) {
+    if (habitTarget(series)) return withNote(planPastDay(series, tasks, date, state, now, today) ?? [], occurrenceId(pieceFor(series, tasks, date).id, date))
+    if (due < today && scheduled(habitRule(series)!, due, today)) {
+      const late = planLate(series, tasks, state, now, today)
+      if (!late) return 'invalid_input'
+      // An ended habit has no record of the day: the note is not the habit's own.
+      return late.recordId === series.id ? late.changes : withNote(late.changes, late.recordId)
+    }
   }
   if (due && (date === due || (date === today && due < today))) {
     const plan = planActOn(series, null, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)

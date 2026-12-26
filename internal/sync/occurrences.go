@@ -213,6 +213,12 @@ func movedDates(row Entity, from, to string) map[string]json.RawMessage {
 	return out
 }
 
+// MovedTo is the series' dates moved to date: its due date, and its deadline and
+// start by the same days (web moveDates).
+func MovedTo(row Entity, date string) map[string]json.RawMessage {
+	return movedDates(row, seriesRow{row: row}.dueDate(date), date)
+}
+
 // standOn is the series row as it stands on date (its dates moved there).
 func (s seriesRow) standOn(date, today string) Entity {
 	from := s.dueDate(today)

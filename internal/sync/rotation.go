@@ -84,12 +84,12 @@ func (s *Service) RotationAllowed(ctx context.Context, row Entity) (bool, error)
 	return len(members) >= 2, err
 }
 
-// rotateOnCompletion sets body.assignee_id to the next person of a rotating
+// RotateOnCompletion sets body.assignee_id to the next person of a rotating
 // series that a completion continues (design D2, D3), unless the write sets
 // the assignee itself. row is the series as the completion sees it. A
 // rotation is in effect only on a top-level series of a project with at
 // least two members.
-func (s *Service) rotateOnCompletion(ctx context.Context, row Entity, body map[string]json.RawMessage) error {
+func (s *Service) RotateOnCompletion(ctx context.Context, row Entity, body map[string]json.RawMessage) error {
 	if _, sets := body["assignee_id"]; sets {
 		return nil
 	}

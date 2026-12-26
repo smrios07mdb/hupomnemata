@@ -5,16 +5,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
 import { checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, type HabitInput } from './habitActions'
-import { planPastDay } from './habitLog'
+import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
 import { habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { occurrencesInRange } from './occurrences'
-import { applyOps, completeTask, createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
+import { applyOps, completeTask, createTask, getDeviceId, resetDeviceId, updateTask, type Change } from './ops'
 import { planCompletion } from './recurring'
 import { parseRule } from './recurrence'
+import { addReminder } from './reminders'
 import { withoutArchived, todayList } from './dayLists'
 import { undoBatch } from './undo'
 import type { Op, Task } from './types'
@@ -323,6 +324,55 @@ describe('checking in an overdue habit (#2798)', () => {
     const gone = await db.tasks.get(occurrenceId(id, TODAY))
     expect(!gone || !!gone.deleted_at).toBe(true)
     expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-05')
+  })
+
+  it('one day late, the series moves past today too and its reminder does not fire again today', async () => {
+    const id = await habit('Read', 'every day', '2026-10-13')
+    await updateTask(id, { due: { date: '2026-10-13', time: '21:00' } })
+    const reminder = await addReminder(id, { kind: 'relative', offset_minutes: 0 })
+    const r = await checkIn(id, false, { today: TODAY })
+    expect(r?.recordId).toBe(occurrenceId(id, TODAY))
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-13'))).toBeUndefined()
+    expect((await db.tasks.get(id))!.due).toEqual({ date: '2026-10-15', time: '21:00' })
+    expect((await db.reminders.get(reminder))!.fire_at).toBe(new Date(2026, 9, 15, 21).getTime())
+    await undoBatch(r!.entry!.id)
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-13')
+  })
+
+  it('one day late on its last day, the habit ends on today', async () => {
+    const id = await habit('Read', 'every day until 2026-10-14', '2026-10-13')
+    await checkIn(id, false, { today: TODAY })
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY } })
+    expect((await db.tasks.get(id))!.completed_at).not.toBeNull()
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-13'))).toBeUndefined()
+  })
+
+  it('an amount reached today records today, not the day the habit was first due', async () => {
+    for (const due of ['2026-10-10', '2026-10-13']) {
+      const id = await habit('Water', 'every day', due)
+      await updateTask(id, { habit_amount: 2, habit_step: 1 })
+      for (let i = 0; i < 3; i++) await checkIn(id, false, { today: TODAY })
+      expect((await db.tasks.get(occurrenceId(id, TODAY)))?.completed_at).toBeTruthy()
+      expect(await db.tasks.get(occurrenceId(id, due))).toBeUndefined()
+      expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-15')
+    }
+  })
+
+  it('a note logged on the last day never replaces the habit\'s own note', async () => {
+    const id = await habit('Read', 'every day until 2026-10-14', '2026-10-13')
+    const planned = planLog((await db.tasks.get(id))!, await lineageRows(id), TODAY, 'done', 'note', 1, TODAY)
+    expect(planned).toEqual([{ entity: 'task', entityId: id, patch: { due: { date: TODAY }, completed_at: 1 } }])
+  })
+
+  it('a routine logging today records today', async () => {
+    for (const [due, state] of [['2026-10-05', 'done'], ['2026-10-13', 'tiny'], ['2026-10-13', 'skipped']] as const) {
+      const id = await habit('Read', 'every day', due)
+      const planned = planLog((await db.tasks.get(id))!, await lineageRows(id), TODAY, state, 'note', 1, TODAY) as Change[]
+      const record = planned.find((c) => c.entityId === occurrenceId(id, TODAY))
+      expect(record?.patch).toMatchObject({ completed_at: 1, occurrence_date: TODAY, description: 'note', skipped: state === 'skipped', tiny: state === 'tiny' })
+      expect(planned.find((c) => c.entityId === id)?.patch).toEqual({ due: { date: '2026-10-15' } })
+      expect(planned).toHaveLength(2)
+    }
   })
 
   it('the tiny version records today as tiny', async () => {
