@@ -7,7 +7,7 @@ import { db } from './db'
 import { USER_PREFS_ID } from './userPrefs'
 import { parseFavourites } from './favourites'
 import { t } from './i18n'
-import { copyNoteChange, foldNote, getDeviceId } from './ops'
+import { foldNote, getDeviceId } from './ops'
 import { planNoteToTask } from './noteOps'
 import { membershipMap, scopeOf } from './sharing'
 import type { Note } from './types'
@@ -53,7 +53,10 @@ export async function moveNotes(ids: readonly string[], projectId: string | null
     const kept = keep(n)
     const workspace = projectId ? null : kept === undefined ? n.workspace_id ?? null : kept
     if (scopeOf(n.project_id, memberships) !== scopeOf(projectId, memberships)) {
-      changes.push({ ...copyNoteChange(n, projectId, workspace), create: true }, { entity: 'note', entityId: n.id, patch: { deleted_at: now }, base: { deleted_at: null } })
+      // The copy takes its files along, as moving one note does (note-attachments D3).
+      const { planNoteCopy } = await import('./noteAttachments')
+      const { copy, files } = await planNoteCopy(n, projectId, workspace, { shared: !!projectId && memberships.has(projectId), now })
+      changes.push({ ...copy, create: true }, ...files, { entity: 'note', entityId: n.id, patch: { deleted_at: now }, base: { deleted_at: null } })
     } else {
       changes.push({ entity: 'note', entityId: n.id, patch: projectId ? { project_id: projectId } : { project_id: null, workspace_id: workspace } })
     }

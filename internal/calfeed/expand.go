@@ -115,17 +115,20 @@ func ExpandContext(ctx context.Context, events []Event, win Window, limit int) (
 			if ov.Range == "THISANDFUTURE" {
 				w.add(fmt.Sprintf("“%s” changes this and following occurrences; only the first changed one is shown changed", title(ov)))
 			}
-			delete(byKey, ov.RecurrenceID)
+			k := ov.RecurrenceID
+			if ov.Replaces != nil {
+				k = instanceKey(alignPoint(*ov.Replaces, m.Start))
+			}
+			delete(byKey, k)
 			if ov.Cancelled {
 				continue
 			}
 			o := occurrence(ov, ov.Start)
-			o.Instance = ov.RecurrenceID
 			if overlaps(o, win) {
-				if !contains(keys, ov.RecurrenceID) {
-					keys = append(keys, ov.RecurrenceID)
+				if !contains(keys, k) {
+					keys = append(keys, k)
 				}
-				byKey[ov.RecurrenceID] = o
+				byKey[k] = o
 			}
 		}
 		for _, k := range keys {
@@ -220,12 +223,27 @@ func overlaps(o Occurrence, win Window) bool {
 	return end.After(from) && o.Start.T.Before(to)
 }
 
-// alignPoint reads an EXDATE in the master's terms (an all-day EXDATE against
-// a timed rule matches the occurrence of that date).
+// alignPoint reads an EXDATE, RDATE or RECURRENCE-ID in the master's terms, for
+// calendars that write them in another form than DTSTART: a date against a timed
+// rule is the occurrence of that date, a time against an all-day rule is the date
+// it is written with (Outlook writes local midnight), and a floating time against
+// a zoned rule is in the rule's zone. A Z time that is not midnight names no
+// certain date, so it stays as it is.
 func alignPoint(p, start Point) Point {
-	if p.AllDay && !start.AllDay {
+	switch {
+	case p.AllDay && !start.AllDay:
 		t := time.Date(p.T.Year(), p.T.Month(), p.T.Day(), start.T.Hour(), start.T.Minute(), start.T.Second(), 0, start.T.Location())
 		return Point{T: t, Zone: start.Zone}
+	case !p.AllDay && start.AllDay:
+		wall := p.T
+		if !p.Wall.IsZero() {
+			wall = p.Wall
+		} else if p.Zone != "" && (wall.Hour() != 0 || wall.Minute() != 0) {
+			return p
+		}
+		return Point{T: time.Date(wall.Year(), wall.Month(), wall.Day(), 0, 0, 0, 0, time.UTC), AllDay: true}
+	case !p.AllDay && p.Zone == "" && start.Zone != "":
+		return Point{T: WallIn(p.T, start.T.Location()), Zone: start.Zone, Wall: p.T}
 	}
 	return p
 }

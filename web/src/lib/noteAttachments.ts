@@ -9,8 +9,9 @@ import { fileKeyOf, noteParent, parentFields, parentOf, type AttachParent } from
 export { noteParent }
 import { db } from './db'
 import { uuid } from './ids'
+import { copyNoteChange, type Change } from './ops'
 import { currentUserId } from './sharing'
-import type { Attachment } from './types'
+import type { Attachment, Note } from './types'
 
 export interface AttachmentMove {
   /** Creations of the new rows and removals of the old ones. */
@@ -76,4 +77,20 @@ export function renameEmbeds(markdown: string, renamed: Map<string, string>): st
     const next = renamed.get(id)
     return next ? `${head}${next})` : m
   })
+}
+
+/**
+ * The changes that copy a note into another sharing scope with its files (D3): the
+ * copy, then the files moved to it, the embeds renamed. The caller moves the original
+ * to the Trash in the same batch. `shared` says the copy goes to a shared project,
+ * where encrypted files cannot be read and stay with the original.
+ */
+export async function planNoteCopy(note: Note, projectId: string | null, workspaceId: string | null, opts: { shared: boolean; now?: number }): Promise<{ copy: Change; files: ProposedChange[] }> {
+  const copy = copyNoteChange(note, projectId, workspaceId)
+  const files = await planAttachmentMove(noteParent(note.id), noteParent(copy.entityId), { plainOnly: opts.shared, now: opts.now })
+  if (files.renamed.size > 0) {
+    copy.patch.description = renameEmbeds(note.description ?? '', files.renamed)
+    delete copy.patch.notes_doc
+  }
+  return { copy, files: files.changes }
 }

@@ -47,6 +47,7 @@ type Point struct {
 type Event struct {
 	UID          string
 	RecurrenceID string // the instance key it overrides, "" for a master
+	Replaces     *Point // RECURRENCE-ID as read: Expand puts it in the master's terms
 	Range        string // RANGE of the RECURRENCE-ID (THISANDFUTURE is approximated)
 	Summary      string
 	Location     string
@@ -193,7 +194,7 @@ func parseEvent(c *caldav.Component, defaultLoc *time.Location, w warnings) (Eve
 		case "RECURRENCE-ID":
 			pt, err := parsePoint(p, defaultLoc, w)
 			if err == nil {
-				ev.RecurrenceID = instanceKey(pt)
+				ev.RecurrenceID, ev.Replaces = instanceKey(pt), &pt
 				ev.Range = strings.ToUpper(p.Param("RANGE"))
 			}
 		case "STATUS":
