@@ -1,0 +1,3 @@
+- **A note restored from the Trash gets its files back.** A note moved with others, or copied out of a deleted shared project, came back without them and with broken pictures.
+- **A long note with a file keeps all its text when it is copied.** Text that two devices' edits had pushed over 64 KB was left behind in the Trash.
+- **Opening another note after New note no longer jumps into its title** on a phone.

@@ -3,7 +3,8 @@ import { keysOf } from '../lib/shortcuts'
 import { navigate } from './router'
 import { Fragment, use, useEffect, useMemo, useState } from 'react'
 import { useAllProjects, useDeletedTasks, useMembershipMap, useMeta } from '../lib/localData'
-import { mutate, restoreProject, restoreTask } from '../lib/ops'
+import { restoreProject, restoreTask } from '../lib/ops'
+import { restoreNote } from '../lib/hupo/noteRestore'
 import { useNoteRows } from '../lib/noteRows'
 import { canDeleteProject, canEditTasks, roleOf } from '../lib/sharing'
 import { emptyTrash, PENDING_PURGES_KEY, purgeItems, remainingDays, RETENTION_KEY, trashItems, type PurgeRequest, type TrashItem } from '../lib/trash'
@@ -52,7 +53,7 @@ export function TrashView() {
     setError(null)
     try {
       if (it.entity === 'task') await restoreTask(it.id)
-      else if (it.entity === 'note') await mutate('note', it.id, { deleted_at: null })
+      else if (it.entity === 'note') await restoreNote(it.id)
       else await restoreProject(it.id)
     } catch (err) {
       setError(messageOf(err))
