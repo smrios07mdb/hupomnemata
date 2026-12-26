@@ -141,7 +141,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/agenttools/registry.go`, `internal/httpapi/mcp.go` and `routines.go`: no `LocalToday`. `internal/agenttools/write_tasks.go`: `habitToday` in its place. `write.go` there: the `timezone` text of `complete_tasks`, with its golden files and `web/src/lib/assistantDevice/manifest.json`.
   - A late habit: `recordDay` and `planLate` in `internal/habits/view.go`, `MovedTo` in `internal/sync/occurrences.go`, `planLate` in `web/src/lib/habitLog.ts`, its use in `checkIn` in `web/src/lib/habitActions.ts`.
   - One occurrence completed: `writeOccurrencePlan` in `occurrence_actions.go`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
-  - `localUntil` in `internal/caldav/decode.go`.
+  - `localUntil` and one line of `KeepZone` in `internal/caldav/decode.go`; the rule keep check in `internal/httpapi/davroutes/write.go`.
   - Tests beside these, `docs/api.md`, `docs/caldav.md`, `docs/mcp.md`, `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`, and the `habits`, `recurring-tasks` and `caldav-sync` specs.
 - Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
   - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.

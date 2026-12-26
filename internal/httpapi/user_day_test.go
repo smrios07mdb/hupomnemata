@@ -10,7 +10,7 @@ import (
 )
 
 // The day a repeating task is completed on the server is the user's own
-// (OpenSpec change completions-on-the-users-day).
+// (OpenSpec change repeats-on-the-right-day).
 
 // eveningBefore freezes the clock at 01:00 on 14 October 2026 where the server
 // is, while the user's device, five hours behind, still says 13 October.

@@ -555,7 +555,8 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	curRule := idOf(cur["recurrence"])
 	keep := false
 	if curRule != "" && in.RRULE != "" {
-		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), in.RRULE) || recurrence.SameRRULE(v.servedRRULE(cur), in.RRULE)) {
+		sent := in.LocalRRULE()
+		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), sent) || recurrence.SameRRULE(v.servedRRULE(cur), sent)) {
 			keep = true
 		}
 	}

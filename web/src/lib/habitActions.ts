@@ -12,7 +12,7 @@ import { pieceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
-import { getDeviceId, keepsSubtasksNow, liveSubtree, planCompletePlain, planTask, type Change } from './ops'
+import { getDeviceId, keepsSubtasksNow, liveSubtree, planCompletePlain, planTask, trackingStops, type Change } from './ops'
 import { canonicalOf, compatibleRule, firstOccurrence, parseRule } from './recurrence'
 import { recordFields, seriesBudget } from './recurring'
 import { copyReminders } from './seriesPlan'
@@ -300,9 +300,11 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   const now = opts.now ?? Date.now()
   const late = series && planLate(series, await lineageRows(seriesId), tiny ? 'tiny' : 'done', now, today)
   if (late) {
-    // Ended on its last day: its open subtasks complete with it, unless kept (keep-open-subtasks D4).
-    if (late.recordId === seriesId && !(await keepsSubtasksNow())) {
-      late.changes.push(...planCompletePlain(seriesId, await liveSubtree(seriesId), now).filter((c) => c.entityId !== seriesId))
+    // Ended on its last day: its open subtasks complete with it, unless kept (keep-open-subtasks D4),
+    // and the timer running on it stops, as on any completion.
+    if (late.recordId === seriesId) {
+      if (!(await keepsSubtasksNow())) late.changes.push(...planCompletePlain(seriesId, await liveSubtree(seriesId), now).filter((c) => c.entityId !== seriesId))
+      late.changes.push(...await trackingStops(seriesId, now))
     }
     const r = await apply(late.changes, t('Checked in'))
     return r ? { ...r, recordId: late.recordId } : null

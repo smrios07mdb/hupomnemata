@@ -18,6 +18,7 @@ import { parseRule } from './recurrence'
 import { addReminder } from './reminders'
 import { withoutArchived, todayList } from './dayLists'
 import { undoBatch } from './undo'
+import { startTracking } from './timeEntries'
 import type { Op, Task } from './types'
 
 let n = 0
@@ -345,6 +346,21 @@ describe('checking in an overdue habit (#2798)', () => {
     expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY } })
     expect((await db.tasks.get(id))!.completed_at).not.toBeNull()
     expect(await db.tasks.get(occurrenceId(id, '2026-10-13'))).toBeUndefined()
+  })
+
+  it('one day late on its last day, ending the habit stops the timer running on it, in the same Undo', async () => {
+    await db.meta.put({ key: 'userId', value: 'u-me' })
+    for (const complete_subtasks of ['complete', 'keep']) {
+      await db.userPrefs.put({ id: 'me', complete_subtasks } as never)
+      const id = await habit('Read', 'every day until 2026-10-14', '2026-10-13')
+      const entry = await startTracking(id)
+      const r = await checkIn(id, false, { today: TODAY })
+      expect((await db.tasks.get(id))!.completed_at).not.toBeNull()
+      expect((await db.timeEntries.get(entry))!.ended_at).not.toBeNull()
+      await undoBatch(r!.entry!.id)
+      expect((await db.tasks.get(id))!.completed_at ?? null).toBeNull()
+      expect((await db.timeEntries.get(entry))!.ended_at).toBeNull()
+    }
   })
 
   it('an amount reached today records today, not the day the habit was first due', async () => {

@@ -496,6 +496,7 @@ func parseDue(p Prop) (*Due, error) {
 // wall time it falls on in that zone. A task without a zoned due time, or one
 // fixed to UTC, keeps the UTC reading.
 func (in *Inbound) KeepZone(current *Due) {
+	defer in.reread(in.Due)
 	in.Due = keepZone(in.Due, current)
 	in.SentDue = keepZone(in.SentDue, current)
 	for i := range in.Overrides {
