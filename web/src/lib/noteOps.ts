@@ -18,7 +18,7 @@ import { t } from './i18n'
 import { uuid } from './ids'
 import { firstLineOf } from './noteCapture'
 import { titleFrom } from './voice/liveText'
-import { copyNoteChange, foldNote, getDeviceId, mutate, mutateMany, planTask, type Change } from './ops'
+import { foldNote, getDeviceId, mutate, mutateMany, planTask, type Change } from './ops'
 import { activeBody, decodeDoc, encodeDoc } from './richtext'
 import { membershipMap, scopeOf } from './sharing'
 import type { Note, Task } from './types'
@@ -206,16 +206,11 @@ export async function setNoteProject(noteId: string, projectId: string | null): 
   if (scopeOf(note.project_id, memberships) !== scopeOf(projectId, memberships)) {
     await foldNote('note', noteId)
     const current = (await db.notes.get(noteId)) ?? note
-    const copy = copyNoteChange(current, projectId, projectId ? null : (workspace.workspace_id ?? null))
     // The copy takes the files along without uploading them again (note-attachments D3); encrypted
     // ones stay with the original when the members of a shared project could not read them.
-    const { noteParent, planAttachmentMove, renameEmbeds } = await import('./noteAttachments')
-    const files = await planAttachmentMove(noteParent(noteId), noteParent(copy.entityId), { plainOnly: !!projectId && memberships.has(projectId) })
-    if (files.renamed.size > 0) {
-      copy.patch.description = renameEmbeds(current.description ?? '', files.renamed)
-      delete copy.patch.notes_doc
-    }
-    await mutateMany([copy, ...files.changes, { entity: 'note', entityId: noteId, patch: { deleted_at: Date.now() } }])
+    const { planNoteCopy } = await import('./noteAttachments')
+    const { copy, files } = await planNoteCopy(current, projectId, workspace.workspace_id ?? null, { shared: !!projectId && memberships.has(projectId) })
+    await mutateMany([copy, ...files, { entity: 'note', entityId: noteId, patch: { deleted_at: Date.now() } }])
     return copy.entityId
   }
   await mutate('note', noteId, { project_id: projectId, ...workspace })

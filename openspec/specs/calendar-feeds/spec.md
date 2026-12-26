@@ -132,7 +132,7 @@ After a failed fetch the subscription's interval SHALL double, up to 6 hours, an
 - **THEN** the fetch fails with `private_target`, the subscription is marked as stopped, and no further fetch happens until the user edits or re-enables it
 
 ### Requirement: Occurrence window and expansion
-From each fetched calendar the server SHALL keep the `VEVENT` occurrences that overlap the window from 30 days before to 365 days after the fetch day, expanding recurrence rules, additional dates, exceptions and overridden instances, and SHALL keep at most 5,000 occurrences per subscription, earliest first. A rule beyond the supported grammar SHALL yield its first occurrence only and be counted in the subscription's warnings.
+From each fetched calendar the server SHALL keep the `VEVENT` occurrences that overlap the window from 30 days before to 365 days after the fetch day, expanding recurrence rules, additional dates, exceptions and overridden instances (each names its occurrence by day and time, also when the calendar writes it in another form than the event's start), and SHALL keep at most 5,000 occurrences per subscription, earliest first. A rule beyond the supported grammar SHALL yield its first occurrence only and be counted in the subscription's warnings.
 
 #### Scenario: Weekly meeting with an exception
 - **WHEN** a feed holds a Monday 10:00 to 11:00 event repeating weekly with one `EXDATE` and one moved occurrence (`RECURRENCE-ID`)
@@ -149,6 +149,10 @@ From each fetched calendar the server SHALL keep the `VEVENT` occurrences that o
 #### Scenario: Occurrence cap
 - **WHEN** a calendar expands to more than 5,000 occurrences in the window
 - **THEN** the earliest 5,000 are kept and the status says the calendar was truncated
+
+#### Scenario: Cancelled day written in another form
+- **WHEN** an all-day event repeats every Monday and the feed cancels 8 June with an `EXDATE` at midnight in Berlin time instead of a plain date
+- **THEN** 8 June is not shown and every other Monday is
 
 ### Requirement: Occurrence content
 Each stored occurrence SHALL carry the summary, location, start and end, whether it is all-day, whether it is busy or free, and its subscription. Times SHALL keep the zone they were given, with Windows zone names resolved to IANA zones; a zone that cannot be resolved SHALL make the times floating and be counted in the warnings. Cancelled events SHALL be dropped.

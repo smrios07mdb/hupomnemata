@@ -109,4 +109,18 @@ describe('the popover editor (calendar-event-edits 5.3)', () => {
     expect(editorPatch(ev(), { title: 'Standup', date: '2026-11-12', start: '09:00', end: '09:30' }, 'Europe/Berlin')).toBeNull()
     expect(editorPatch(ev(), { title: 'Standup', date: '2026-11-12', start: '10:00', end: '09:30' }, 'Europe/Berlin')).toBeNull()
   })
+  it('an event over several days keeps its last day when its start changes', () => {
+    const trip = ev({ start: { date: '2026-11-09', time: '10:00' }, end: { date: '2026-11-11', time: '12:00' } })
+    expect(editorPatch(trip, { title: 'Standup', date: '2026-11-09', start: '11:00', end: '12:00' }, 'Europe/Berlin'))
+      .toEqual({ start: { date: '2026-11-09', time: '11:00' }, end: { date: '2026-11-11', time: '12:00' }, allDay: false })
+    expect(editorPatch(trip, { title: 'Standup', date: '2026-11-16', start: '10:00', end: '12:00' }, 'Europe/Berlin'))
+      .toEqual({ start: { date: '2026-11-16', time: '10:00' }, end: { date: '2026-11-18', time: '12:00' }, allDay: false })
+  })
+  it('an event across midnight moves to another date, and can end before midnight', () => {
+    const night = ev({ start: { date: '2026-11-12', time: '22:00' }, end: { date: '2026-11-13', time: '02:00' } })
+    expect(editorPatch(night, { title: 'Standup', date: '2026-11-14', start: '22:00', end: '02:00' }, 'Europe/Berlin'))
+      .toEqual({ start: { date: '2026-11-14', time: '22:00' }, end: { date: '2026-11-15', time: '02:00' }, allDay: false })
+    expect(editorPatch(night, { title: 'Standup', date: '2026-11-12', start: '22:00', end: '23:30' }, 'Europe/Berlin'))
+      .toEqual({ start: { date: '2026-11-12', time: '22:00' }, end: { date: '2026-11-12', time: '23:30' }, allDay: false })
+  })
 })

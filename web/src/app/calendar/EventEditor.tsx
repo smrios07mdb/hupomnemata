@@ -32,12 +32,16 @@ export function editorPatch(ev: CalendarEvent, f: { title: string; date: string;
   } else {
     const was = { s: localOf(ev.start, zone), e: localOf(ev.end, zone) }
     if (f.date && f.start && f.end && (f.date !== was.s.date || f.start !== was.s.time || f.end !== was.e.time)) {
-      if (f.end <= f.start) return null
-      const at = (time: string): CalendarWhen => {
-        const p = eventPointIn(ev.start.tz, { date: f.date, time }, zone)
+      // The fields name one date: an event over several days keeps its days. One shorter
+      // than a day that crosses midnight ends at the first such time after its start.
+      let days = daysBetweenISO(was.s.date, was.e.date)
+      if (days === 1 && was.e.time < was.s.time && f.end > f.start) days = 0
+      if (days < 1 && f.end <= f.start) return null
+      const at = (time: string, date = f.date): CalendarWhen => {
+        const p = eventPointIn(ev.start.tz, { date, time }, zone)
         return p.tz ? { date: p.date, time: p.time, tz: p.tz } : { date: p.date, time: p.time }
       }
-      Object.assign(patch, { start: at(f.start), end: at(f.end), allDay: false })
+      Object.assign(patch, { start: at(f.start), end: at(f.end, addDaysISO(f.date, days)), allDay: false })
     }
   }
   return Object.keys(patch).length ? patch : null

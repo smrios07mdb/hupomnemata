@@ -4,9 +4,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, setMeta, useDatabase } from './db'
 import { noteParent, parentOf, queueLink } from './attachments'
-import { applyOps, createProject, resetDeviceId } from './ops'
+import { applyOps, createProject, deleteProject, resetDeviceId } from './ops'
 import { createNote, noteToTask, setNoteProject } from './noteOps'
 import { renameEmbeds } from './noteAttachments'
+import { moveNotes } from './noteBulk'
 import { undoBatch } from './undo'
 import type { Op } from './types'
 
@@ -64,6 +65,39 @@ describe('note attachments', () => {
     const moved = (await db.attachments.toArray()).filter((a) => a.note_id === copy && !a.deleted_at)
     expect(moved.map((a) => a.file_id)).toEqual(['p1'])
     expect((await db.attachments.get('e1'))!.deleted_at ?? null).toBeNull()
+  })
+
+  it('several notes moved to a shared project keep their files and pictures, and Undo brings both back', async () => {
+    const shared = await createProject({ name: 'Renovation' })
+    await db.memberships.put({ projectId: shared, role: 'owner', members: [] } as never)
+    const kitchen = await createNote({ title: 'Kitchen', description: 'See ![plan](attachment:k1)' })
+    const bath = await createNote({ title: 'Bath' })
+    await file('k1', kitchen)
+    await file('b1', bath)
+    await file('b2', bath, { encrypted: true })
+    const r = await moveNotes([kitchen, bath], shared, 'Renovation')
+    const copyOf = async (title: string) => (await db.notes.toArray()).find((n) => n.title === title && n.project_id === shared && !n.deleted_at)!
+    const filesOf = async (id: string) => (await db.attachments.toArray()).filter((a) => a.note_id === id && !a.deleted_at)
+    const copy = await copyOf('Kitchen')
+    const [plan] = await filesOf(copy.id)
+    expect(plan.file_id).toBe('k1')
+    expect(copy.description).toBe(`See ![plan](attachment:${plan.id})`)
+    expect((await filesOf((await copyOf('Bath')).id)).map((a) => a.file_id)).toEqual(['b1'])
+    await undoBatch(r.undoId!)
+    expect((await filesOf(kitchen)).map((a) => a.id)).toEqual(['k1'])
+    expect((await db.notes.get(kitchen))!.deleted_at).toBeNull()
+  })
+
+  it('deleting a shared project: the owner\'s copies of its notes keep their files', async () => {
+    const shared = await createProject({ name: 'Renovation' })
+    await db.memberships.put({ projectId: shared, role: 'owner', members: [] } as never)
+    const note = await createNote({ title: 'Kitchen', description: 'See ![plan](attachment:k1)', project_id: shared })
+    await file('k1', note)
+    await deleteProject(shared)
+    const copy = (await db.notes.toArray()).find((n) => !n.deleted_at)!
+    const files = (await db.attachments.toArray()).filter((a) => a.note_id === copy.id && !a.deleted_at)
+    expect(files.map((a) => a.file_id)).toEqual(['k1'])
+    expect(copy.description).toBe(`See ![plan](attachment:${files[0].id})`)
   })
 
   it('renames only the embeds it moved', () => {

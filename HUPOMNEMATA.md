@@ -143,6 +143,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - One occurrence completed: `writeOccurrencePlan` in `occurrence_actions.go`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
   - `localUntil` in `internal/caldav/decode.go`.
   - Tests beside these, `docs/api.md`, `docs/caldav.md`, `docs/mcp.md`, `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`, and the `habits`, `recurring-tasks` and `caldav-sync` specs.
+- Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
+  - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.
+  - `web/src/app/calendar/EventEditor.tsx`: the timed part of `editorPatch`.
+  - `web/src/app/notes/NoteEditor.tsx`: the `key` of `TitleInput` and two dependency lists in it.
+  - `web/src/lib/noteAttachments.ts`: `planNoteCopy`, used in `setNoteProject` (`noteOps.ts`), `moveNotes` (`noteBulk.ts`) and `planDeleteProjects` (`ops.ts`), all in `web/src/lib/`.
+  - `web/src/app/palette/notesSection.tsx`: `tasks` in `PaletteNotes`. `CommandPalette.tsx` beside it: `noteTasks`. `web/src/ui/Combobox/useCombobox.ts`: the suffix skips listed keys.
+  - Tests: `eventEdits.test.ts`, `palette.test.tsx`, `noteAttachments.test.ts`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

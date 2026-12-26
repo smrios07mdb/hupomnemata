@@ -30,11 +30,13 @@ const readable = <R extends object>(rows: readonly R[]): R[] => rows.filter((r) 
 export interface PaletteNotes {
   /** The Notes section's entries, ranked. */
   entries: Entry[]
+  /** Entry keys of the tasks found by their notes: the bar's own index holds only the start of a long note. */
+  tasks: ReadonlySet<string>
   /** Snippets by palette entry key (`task:<id>` for a task found by its notes, `notes:<key>` for a note). */
   snippets: ReadonlyMap<string, SnippetSegment[]>
 }
 
-const NONE: PaletteNotes = { entries: [], snippets: new Map() }
+const NONE: PaletteNotes = { entries: [], tasks: new Set(), snippets: new Map() }
 
 // Idle periods only (no timeout), a few notes at a time while the period lasts: a long
 // step delayed the keystroke that came during it.
@@ -94,11 +96,15 @@ export function usePaletteNotes(query: string, tasks: readonly Task[], projects:
     index.prune(all)
     const snippets = new Map<string, SnippetSegment[]>()
     const entries: Entry[] = []
+    const found = new Set<string>()
     for (const r of index.search(all, q)) {
       const e = r.note
       if (e.source === 'task') {
         // Found by its notes: the task's own entry shows the snippet.
-        if (r.bodyWords > 0) snippets.set(`task:${e.id}`, r.snippet)
+        if (r.bodyWords > 0) {
+          snippets.set(`task:${e.id}`, r.snippet)
+          found.add(`task:${e.id}`)
+        }
         continue
       }
       if (entries.length >= PALETTE_NOTES) continue
@@ -111,7 +117,7 @@ export function usePaletteNotes(query: string, tasks: readonly Task[], projects:
         run: () => openNote({ source: e.source, id: e.id }),
       })
     }
-    return { entries, snippets }
+    return { entries, tasks: found, snippets }
   }, [q, mod, index, all])
 }
 

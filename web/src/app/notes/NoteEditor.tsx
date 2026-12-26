@@ -120,7 +120,7 @@ function TitleInput({ note, readOnly, autoFocus }: { note: Note; readOnly: boole
   // Another device's title arrives while the field is not being edited. The
   // title this field saved comes back trimmed: keep the typed text, or a space
   // typed before the pause would vanish and the next word stick to the last (#2429).
-  useResetOnChange([note.id, note.title], () => {
+  useResetOnChange([note.title], () => {
     if (note.title === value.trim()) return
     if (!focused.current || !dirty.current) setValue(note.title)
   })
@@ -133,7 +133,7 @@ function TitleInput({ note, readOnly, autoFocus }: { note: Note; readOnly: boole
   }
   const saveRef = useRef(save)
   saveRef.current = save
-  useEffect(() => () => saveRef.current('now'), [note.id])
+  useEffect(() => () => saveRef.current('now'), [])
   if (readOnly) return <h2 className="user-text text-h1 text-strong" data-note-title-field>{note.title.trim() || t('Untitled note')}</h2>
   return (
     // A textarea one line tall that grows with the title, so a long title wraps instead of scrolling (notes-foglio D2).
@@ -211,7 +211,8 @@ export function NoteForm({ note, readOnly, outline = 'auto' }: { note: Note; rea
   return (
     <div ref={form} className="space-y-4" data-note-form={note.id}>
       <div className="space-y-2">
-        <TitleInput note={note} readOnly={readOnly} autoFocus={focus === 'title'} />
+        {/* One field per note: what was typed is saved to the note it was typed in, whichever opens next. */}
+        <TitleInput key={note.id} note={note} readOnly={readOnly} autoFocus={focus === 'title'} />
         {/* Project and labels as chips under the title (notes-foglio D2), then when it changed. */}
         <div className="flex flex-wrap items-center gap-1.5 px-1" data-note-meta>
           {readOnly

@@ -1,0 +1,5 @@
+- **Notes keep their files when you move several at once or delete a shared project.** The copies had lost their files and pictures, which went to the Trash with the originals.
+- **A note's title is saved to the note you typed it in.** Opening another note right after typing could put the title on that note instead.
+- **Changing an event in its popover keeps its days.** An event over several days was cut to one day, and an event past midnight could not be moved.
+- **Cancelled and moved days of repeating events leave their old place in the calendar.** Some calendars, Outlook among them, write the changed day in another form than the event, and the old day stayed.
+- **Search finds a word far down a task's note.** Ctrl+K only looked at the first 2,000 characters.
