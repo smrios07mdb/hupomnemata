@@ -385,7 +385,7 @@ func (d *decoder) dates() {
 		if in.Due != nil {
 			due = in.Due.Date
 		}
-		if r, ok := recurrence.FromRRULE(in.RRULE, due); ok {
+		if r, ok := recurrence.FromRRULE(localUntil(in.RRULE, in.Due), due); ok {
 			in.Rule = r.Canonical()
 		} else {
 			d.extra = append(d.extra, rrule.Line())
@@ -411,6 +411,36 @@ func (d *decoder) dates() {
 	if keepStart {
 		d.extra = append([]string{dtstart.Line()}, d.extra...)
 	}
+}
+
+// localUntil is rrule with a UTC UNTIL read where the series lives (RFC 5545
+// §3.3.10 has a zoned series end at a UTC moment): the date of the last time of
+// day of due at or before it. Anything else is returned as sent.
+func localUntil(rrule string, due *Due) string {
+	if due == nil || due.Time == nil || due.TZ == nil {
+		return rrule
+	}
+	loc, err := zoned.Load(*due.TZ)
+	if err != nil {
+		return rrule
+	}
+	parts := strings.Split(rrule, ";")
+	for i, part := range parts {
+		k, v, _ := strings.Cut(part, "=")
+		if !strings.EqualFold(strings.TrimSpace(k), "UNTIL") {
+			continue
+		}
+		at, err := time.Parse("20060102T150405Z", strings.ToUpper(strings.TrimSpace(v)))
+		if err != nil {
+			continue
+		}
+		last := at.In(loc)
+		if last.Format("15:04") < *due.Time {
+			last = last.AddDate(0, 0, -1)
+		}
+		parts[i] = "UNTIL=" + last.Format("20060102")
+	}
+	return strings.Join(parts, ";")
 }
 
 func sameDue(a, b *Due) bool {
@@ -466,6 +496,7 @@ func parseDue(p Prop) (*Due, error) {
 // wall time it falls on in that zone. A task without a zoned due time, or one
 // fixed to UTC, keeps the UTC reading.
 func (in *Inbound) KeepZone(current *Due) {
+	defer in.reread(in.Due)
 	in.Due = keepZone(in.Due, current)
 	in.SentDue = keepZone(in.SentDue, current)
 	for i := range in.Overrides {

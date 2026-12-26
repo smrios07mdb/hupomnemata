@@ -18,7 +18,7 @@ import (
 func withExclusions(f *fixture) *agenttools.Exclusions {
 	x := agenttools.NewExclusions(f.sync.DB())
 	clock := time.Date(2026, 10, 12, 10, 0, 0, 0, time.UTC)
-	f.loop.Tools = agenttools.New(f.sync, agenttools.Options{Now: func() time.Time { return clock }, LocalToday: func() string { return "2026-10-12" }, Exclusions: x})
+	f.loop.Tools = agenttools.New(f.sync, agenttools.Options{Now: func() time.Time { return clock }, Exclusions: x})
 	f.loop.Log = slog.New(slog.DiscardHandler)
 	return x
 }

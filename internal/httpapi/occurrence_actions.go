@@ -91,7 +91,7 @@ func (s *Server) occurrenceAction(kind string) http.HandlerFunc {
 			s.internal(w, err)
 			return
 		}
-		plan, err := opsync.PlanActOn(id, series, date, action, tasks, now, localToday(s.now()))
+		plan, err := opsync.PlanActOn(id, series, date, action, tasks, now, s.completionDay(ctx, uid))
 		switch {
 		case errors.Is(err, opsync.ErrNotRecurring):
 			writeError(w, http.StatusBadRequest, "not_recurring", "the task is not an open recurring task")
@@ -103,14 +103,28 @@ func (s *Server) occurrenceAction(kind string) http.HandlerFunc {
 			s.internal(w, err)
 			return
 		}
-		s.writeOccurrencePlan(w, r, id, plan, now)
+		var reopen []string
+		if kind == "complete" && plan.Series != nil {
+			// Completing the current occurrence moves the series on, as PATCH does:
+			// the turn passes (chore-rotation D2) and a recurring checklist starts
+			// again (recurring-checklists D1).
+			if err := s.sync.RotateOnCompletion(ctx, series, plan.Series); err != nil {
+				s.internal(w, err)
+				return
+			}
+			if reopen, err = s.sync.SubtasksToReopen(ctx, uid, id, series); err != nil {
+				s.internal(w, err)
+				return
+			}
+		}
+		s.writeOccurrencePlan(w, r, id, plan, reopen, now)
 	}
 }
 
 // writeOccurrencePlan applies the plan's writes in one strict batch and answers
 // the record (the series when no record is written: a plain series' skip, or the
-// end of the series).
-func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id string, plan opsync.ActPlan, now int64) {
+// end of the series). reopen are the subtasks that start again with the series.
+func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id string, plan opsync.ActPlan, reopen []string, now int64) {
 	ctx := r.Context()
 	uid := userFrom(ctx).ID
 	ts := s.opTS()
@@ -131,6 +145,9 @@ func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id 
 			return
 		}
 		ops = append(ops, rops...)
+	}
+	for _, kid := range reopen {
+		ops = append(ops, fieldOps("task", kid, map[string]json.RawMessage{"completed_at": json.RawMessage("null")}, ts)...)
 	}
 	if plan.Record != nil && plan.Existed {
 		rops, err := s.reminderOpsForTaskAs(ctx, uid, plan.RecordID, plan.Record, ts, serverDevice)

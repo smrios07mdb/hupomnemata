@@ -12,10 +12,10 @@ import { pieceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
-import { getDeviceId, planTask, type Change } from './ops'
+import { getDeviceId, keepsSubtasksNow, liveSubtree, planCompletePlain, planTask, trackingStops, type Change } from './ops'
 import { canonicalOf, compatibleRule, firstOccurrence, parseRule } from './recurrence'
 import { recordFields, seriesBudget } from './recurring'
-import { copyReminders, planActOn } from './seriesPlan'
+import { copyReminders } from './seriesPlan'
 import { endedRule } from './seriesSplit'
 import type { Due, Reminder, Task } from './types'
 import { applyBatch } from './undo'
@@ -24,7 +24,7 @@ import { t } from './i18n'
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planPastDay, planUncheck } from './habitLog'
+import { planLate, planPastDay, planUncheck } from './habitLog'
 import { nameId } from './ids'
 import { relativeFireAt } from './reminderTime'
 import { planHabitResume } from './hupo/habitPause'
@@ -295,18 +295,19 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   // A check-in answers today, or the next occurrence early on a day the habit is not
   // due: never a later one, so repeated taps cannot walk the series ahead (#3177).
   if (series && !habitTarget(series) && answeredAhead(series, await lineageRows(seriesId), today)) return null
-  // An overdue habit's check-in is for today (#2798): today gets the record, and the
-  // series moves on as it would from its oldest open day, which stays unkept.
-  const rule = series && habitRule(series)
-  if (series && rule && series.due && series.due.date < today && scheduled(rule, series.due.date, today)) {
-    const rows = await lineageRows(seriesId)
-    const now = opts.now ?? Date.now()
-    const plan = planActOn(series, null, { kind: 'complete', tiny }, rows, now, today)
-    const record = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
-    if (plan && !plan.end && record) {
-      const r = await apply([...record, ...plan.changes.filter((c) => c.entityId !== plan.recordId)], t('Checked in'))
-      return r ? { ...r, recordId: record[0].entityId } : null
+  // An overdue habit's check-in is for today (#2798): today gets the record, the days
+  // it skipped over stay unkept, and the series moves on past today.
+  const now = opts.now ?? Date.now()
+  const late = series && planLate(series, await lineageRows(seriesId), tiny ? 'tiny' : 'done', now, today)
+  if (late) {
+    // Ended on its last day: its open subtasks complete with it, unless kept (keep-open-subtasks D4),
+    // and the timer running on it stops, as on any completion.
+    if (late.recordId === seriesId) {
+      if (!(await keepsSubtasksNow())) late.changes.push(...planCompletePlain(seriesId, await liveSubtree(seriesId), now).filter((c) => c.entityId !== seriesId))
+      late.changes.push(...await trackingStops(seriesId, now))
     }
+    const r = await apply(late.changes, t('Checked in'))
+    return r ? { ...r, recordId: late.recordId } : null
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) }, opts)
 }

@@ -39,7 +39,7 @@ For context you may also read the resources `opentodo://views/today`, `opentodo:
 
 1. **Read before you write, and use ids.** Every write takes ids. Get them from a read (`list_tasks`, `search_tasks`, `get_task`, `list_projects`) in this conversation. Never guess an id and never act on a title alone: two tasks can share a title.
 2. **Propose, then act.** There is no dry run on MCP. Before a change that touches more than one task, or anything the user did not ask for in so many words, list what you will do (which tasks, which change) and wait for the user's yes. One clearly requested change ("mark the plumber task done") needs no extra question.
-3. **Pass the user's time zone.** Dates are floating calendar dates (`YYYY-MM-DD`) with an optional wall-clock time. Pass the user's IANA time zone as `timezone` to the tools that take it (`today_summary`, `list_tasks`, `get_task`, `search_tasks`, `complete_tasks`, `list_time_entries`), or "today" and "overdue" are computed in UTC.
+3. **Pass the user's time zone.** Dates are floating calendar dates (`YYYY-MM-DD`) with an optional wall-clock time. Pass the user's IANA time zone as `timezone` to the tools that take it (`today_summary`, `list_tasks`, `get_task`, `search_tasks`, `complete_tasks`, `list_time_entries`), or "today" and "overdue" are computed in UTC (`complete_tasks` uses the account's time zone).
 4. **Plan without forcing a due date.** A due date says "do it on that day"; not every task has one. Use the fields the app uses:
    - `due`: `{date, time?, tz?}`, the day to do it. Set or clear it with `schedule_tasks` (`due: null` removes it); it keeps the time of day unless you give one.
    - `deadline`: the day it must be finished by, separate from `due`.

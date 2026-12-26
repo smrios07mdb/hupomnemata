@@ -202,8 +202,6 @@ type Registry struct {
 	limits   *Limiter
 	extraOps ExtraOps
 	log      *slog.Logger
-	// today is the calendar date of server-side completions (REST parity).
-	today0 func() string
 	// mark, set on the per-call copy of a relayed read, replaces loaded
 	// ciphertext by markers (relay.go).
 	mark *marker
@@ -227,9 +225,6 @@ type Options struct {
 	Limits   *Limiter         // write limits (nil: NewLimiter with Now)
 	ExtraOps ExtraOps         // optional
 	Log      *slog.Logger     // nil: discard
-	// LocalToday is "today" for completing recurring tasks when the caller
-	// passes no time zone (nil: the server's local date, as REST does).
-	LocalToday func() string
 	// Exclusions are the projects kept away from AI assistants (nil: none).
 	Exclusions *Exclusions
 	// UserZone is the user's time zone, in which relative, deadline and
@@ -241,7 +236,7 @@ type Options struct {
 
 // New wires a Registry.
 func New(syncSvc *opsync.Service, opts Options) *Registry {
-	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events}
+	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events}
 	if r.now == nil {
 		r.now = time.Now
 	}
@@ -250,9 +245,6 @@ func New(syncSvc *opsync.Service, opts Options) *Registry {
 	}
 	if r.log == nil {
 		r.log = slog.New(slog.DiscardHandler)
-	}
-	if r.today0 == nil {
-		r.today0 = func() string { return r.now().Local().Format("2006-01-02") }
 	}
 	return r
 }

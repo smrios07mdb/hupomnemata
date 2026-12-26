@@ -269,3 +269,28 @@ func TestCompletedOccurrences(t *testing.T) {
 		t.Fatalf("open override listed: %v %v", in.CompletedOccurrences(), err)
 	}
 }
+
+// An UNTIL sent as a UTC moment ends the rule on the day it is where the task
+// lives (RFC 5545 §3.3.10: a zoned series' UNTIL is always in UTC), so a series
+// does not run a day long west of Greenwich or a day short east of it.
+func TestUntilIsReadInTheTasksZone(t *testing.T) {
+	for _, c := range []struct{ name, due, until, want string }{
+		{"New York, end of the 31st", ";TZID=America/New_York:20261201T090000", "20270101T045959Z", "2026-12-31"},
+		{"Berlin, start of the 31st's occurrence", ";TZID=Europe/Berlin:20261201T003000", "20261230T233000Z", "2026-12-31"},
+		{"Berlin, before the 31st's occurrence", ";TZID=Europe/Berlin:20261201T090000", "20261230T230000Z", "2026-12-30"},
+		{"UTC", ":20261201T090000Z", "20261231T235959Z", "2026-12-31"},
+		{"a floating due", ":20261201T090000", "20261231T235959Z", "2026-12-31"},
+		{"a date", ";TZID=America/New_York:20261201T090000", "20261231", "2026-12-31"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			in, err := Decode([]byte("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:u\r\nSUMMARY:Pills\r\nDTSTART" + c.due + "\r\nDUE" + c.due +
+				"\r\nRRULE:FREQ=DAILY;UNTIL=" + c.until + "\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "every day until " + c.want; in.Rule != want {
+				t.Fatalf("rule = %q, want %q", in.Rule, want)
+			}
+		})
+	}
+}

@@ -555,7 +555,8 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	curRule := idOf(cur["recurrence"])
 	keep := false
 	if curRule != "" && in.RRULE != "" {
-		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), in.RRULE) || recurrence.SameRRULE(v.servedRRULE(cur), in.RRULE)) {
+		sent := in.LocalRRULE()
+		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), sent) || recurrence.SameRRULE(v.servedRRULE(cur), sent)) {
 			keep = true
 		}
 	}
@@ -605,7 +606,7 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	}
 	// Completing a recurring task records the occurrence and moves the series,
 	// exactly like a REST completion.
-	recordID, record, ok, err := d.s.recurringCompletion(d.ctx(), d.user.ID, id, body, cur, localToday(d.s.now()))
+	recordID, record, ok, err := d.s.recurringCompletion(d.ctx(), d.user.ID, id, body, cur, v.today)
 	if err != nil {
 		return "", err
 	}

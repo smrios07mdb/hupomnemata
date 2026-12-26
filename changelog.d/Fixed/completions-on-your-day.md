@@ -1,0 +1,1 @@
+- **Finishing a repeating task outside the app no longer skips a day.** Completing an overdue repeating task through an assistant, the API, a calendar app or a shared link counted from the server's date, so in the evening or early morning the task could jump past today. It now counts from your own day, like the app.

@@ -1495,7 +1495,7 @@
             "type": "array"
           },
           "timezone": {
-            "description": "IANA time zone that decides which day is today when a recurring task without a due date is completed. Default: the server's zone.",
+            "description": "IANA time zone that decides which day is today when a recurring task is completed. Default: the account's time zone.",
             "type": "string"
           }
         },

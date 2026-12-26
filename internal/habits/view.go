@@ -269,13 +269,24 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	if !IsOpen(row) {
 		return nil, ErrNotAHabit
 	}
-	if _, ok := Rule(row); !ok {
+	rule, ok := Rule(row)
+	if !ok {
 		return nil, ErrNotAHabit
 	}
 	if date > today {
 		return nil, ErrFuture
 	}
 	due := dueDate(row)
+	if due != "" && date == today && due != today && state != LogClear {
+		// A target habit records the day and leaves its series, which can stand on
+		// any day (habit-targets D1; web planLog).
+		if _, _, ok := Target(row); ok {
+			return recordDay(id, row, tasks, date, state, note, now), nil
+		}
+		if due < today && rule.Scheduled(due, today) {
+			return planLate(id, row, tasks, state, note, now, today)
+		}
+	}
 	if due != "" && (date == due || (date == today && due < today)) && state != LogClear {
 		return planCurrent(id, row, tasks, state, note, now, today)
 	}
@@ -286,6 +297,11 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		}
 		return nil, ErrNotADay
 	}
+	return recordDay(id, row, tasks, date, state, note, now), nil
+}
+
+// recordDay writes or tombstones the record of date alone (web planPastDay).
+func recordDay(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64) []Write {
 	piece := PieceFor(id, row, tasks, date)
 	rid := opsync.OccurrenceID(piece, date)
 	var existing opsync.Entity
@@ -296,16 +312,16 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	}
 	if state == LogClear {
 		if existing == nil {
-			return nil, nil
+			return nil
 		}
-		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, nil
+		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}
 	}
 	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped), "tiny": opsync.JSONOf(state == LogTiny)}
 	if note != "" {
 		patch["description"] = opsync.JSONOf(note)
 	}
 	if existing != nil {
-		return []Write{{ID: rid, Patch: patch}}, nil
+		return []Write{{ID: rid, Patch: patch}}
 	}
 	src := row
 	if piece != id {
@@ -317,7 +333,35 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	}
 	rec := opsync.HabitRecordFields(src, piece, date, now)
 	maps.Copy(rec, patch)
-	return []Write{{ID: rid, Create: true, Patch: rec}}, nil
+	return []Write{{ID: rid, Create: true, Patch: rec}}
+}
+
+// planLate logs today on an overdue habit that is scheduled today (OpenSpec
+// habits, "Checking in an overdue habit"; web planLate): today gets the record,
+// the days it skipped over stay without one, and the series moves on from today.
+func planLate(id string, row opsync.Entity, tasks []opsync.Entity, state, note string, now int64, today string) ([]Write, error) {
+	kind := "complete"
+	if state == LogSkipped {
+		kind = "skip"
+	}
+	moves := opsync.MovedTo(row, today)
+	at := maps.Clone(row)
+	maps.Copy(at, moves)
+	rid := opsync.OccurrenceID(PieceFor(id, row, tasks, today), today)
+	rest := slices.DeleteFunc(slices.Clone(tasks), func(t opsync.Entity) bool { return t.String("id") == rid })
+	plan, err := opsync.PlanActOn(id, at, today, opsync.OccurrenceAction{Kind: kind}, rest, now, today)
+	if errors.Is(err, opsync.ErrNotRecurring) || errors.Is(err, opsync.ErrNotAnOccurrence) {
+		return nil, ErrNotADay
+	}
+	if err != nil {
+		return nil, err
+	}
+	if plan.EndSeries {
+		// Its last day: the series completes on today, not on the day it was first due.
+		moves["completed_at"] = opsync.JSONOf(now)
+		return []Write{{ID: id, Patch: moves}}, nil
+	}
+	return append(recordDay(id, row, tasks, today, state, note, now), Write{ID: id, Patch: plan.Series}), nil
 }
 
 // planCurrent acts on the current occurrence: complete (done or tiny) or skip,

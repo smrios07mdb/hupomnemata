@@ -100,7 +100,7 @@ func (s *Service) RecurringCompletion(ctx context.Context, uid, id string, body 
 	maps.Copy(body, movedDates(at, date, next))
 	// A rotating series passes the turn; the record keeps who held it
 	// (chore-rotation D2).
-	if err := s.rotateOnCompletion(ctx, at, body); err != nil {
+	if err := s.RotateOnCompletion(ctx, at, body); err != nil {
 		return "", nil, false, err
 	}
 	return OccurrenceID(id, date), record, true, nil

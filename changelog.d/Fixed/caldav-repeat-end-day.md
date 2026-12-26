@@ -1,0 +1,1 @@
+- **A repeat's end date from a calendar app is kept.** A repeating task fixed to a time zone could end a day late or a day early when a calendar app sent its end date.

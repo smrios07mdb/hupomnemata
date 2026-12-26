@@ -48,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, db: db, sync: opsync.NewService(db), clock: time.Date(2026, 10, 12, 10, 0, 0, 0, time.UTC), ts: time.Now().UnixMilli() - 60_000}
 	f.rec = audit.New(db, nil)
 	now := func() time.Time { return f.clock }
-	f.reg = New(f.sync, Options{Now: now, Audit: f.rec, Limits: NewLimiter(now), LocalToday: func() string { return f.clock.Format("2006-01-02") }})
+	f.reg = New(f.sync, Options{Now: now, Audit: f.rec, Limits: NewLimiter(now)})
 	return f
 }
 

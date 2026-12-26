@@ -44,7 +44,7 @@ var (
 				"id":    map[string]any{"type": "string", "description": "Field id."},
 				"value": map[string]any{"type": []string{"string", "null"}, "maxLength": opsync.MaxFieldText, "description": "The value as text, or null to clear."},
 			}}}
-	timezoneWrite = map[string]any{"type": "string", "description": "IANA time zone that decides which day is today when a recurring task without a due date is completed. Default: the server's zone."}
+	timezoneWrite = map[string]any{"type": "string", "description": "IANA time zone that decides which day is today when a recurring task is completed. Default: the account's time zone."}
 )
 
 func writeDef(name, title, desc string, schema map[string]any, destructive, idempotent bool, content []string, requires bool) Definition {
