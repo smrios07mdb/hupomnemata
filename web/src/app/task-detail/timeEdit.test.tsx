@@ -134,3 +134,15 @@ it('a running timer past midnight: two times just after midnight are that night,
   vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
   expect(await edit(at(14, 23, 50), null, { start: '00:05', end: '00:45' })).toMatchObject({ started_at: at(15, 0, 5), ended_at: at(15, 0, 45) })
 })
+
+it('past midnight: an end moved on by more than 12 hours is on the day after the entry began', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '14:00' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 14, 0) })
+})
+
+it('past midnight: an end moved on by less than 12 hours stays on its morning', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '01:15' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 1, 15) })
+})
+
+it('past midnight: an end just before the start is almost a day later', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { end: '21:59' })).toMatchObject({ started_at: at(14, 22, 0), ended_at: at(15, 21, 59) })
+})

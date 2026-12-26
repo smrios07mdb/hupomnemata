@@ -24,10 +24,6 @@ const latest = (ms: number, clock: string): number => (onDay(ms, clock) <= ms ? 
 /** The first instant with that clock time from the minute of `ms` on. */
 const first = (ms: number, clock: string): number => (onDay(ms, clock) >= ms - (ms % 60_000) ? onDay(ms, clock) : onDay(ms, clock, 1))
 
-/** The instant with that clock time closest to `ms`: 23:45 next to 00:30 is the evening before. */
-const nearest = (ms: number, clock: string): number =>
-  [-1, 0, 1].map((k) => onDay(ms, clock, k)).reduce((a, b) => (Math.abs(b - ms) < Math.abs(a - ms) ? b : a))
-
 /** The start and end that `start` and `end` (HH:MM) change; empty when they are as shown. */
 export function editedTimes(entry: Pick<TimeEntry, 'started_at' | 'ended_at'>, start: string, end: string, now = Date.now()): { started_at?: number; ended_at?: number } {
   const { started_at, ended_at } = entry
@@ -54,7 +50,7 @@ export function editedTimes(entry: Pick<TimeEntry, 'started_at' | 'ended_at'>, s
   let to = ended_at
   if (newEnd) {
     if (running) to = dayOf(now) > dayOf(from) ? first(from, end) : onDay(from, end)
-    else if (crosses) to = newStart ? first(from, end) : nearest(ended_at, end)
+    else if (crosses) to = first(from, end)
     else to = onDay(ended_at, end)
   }
   // Two clock times say less than a day: a timer left on until the next day is cut back.

@@ -1,0 +1,1 @@
+- **An overnight time entry's end can move to the next afternoon.** An end more than 12 hours later was refused as before the start.
