@@ -53,6 +53,7 @@ func (e *Engine) tickUser(ctx context.Context, uid string) (int, error) {
 	}
 	now := e.now().UnixMilli()
 	var w *world
+	var shift func(int64) int64
 	var events []Event
 	for i := range list {
 		r := &list[i]
@@ -71,9 +72,10 @@ func (e *Engine) tickUser(ctx context.Context, uid string) (int, error) {
 				if w, err = e.load(ctx, uid); err != nil {
 					return 0, err
 				}
+				shift = e.clockShift(uid, w.offset, now)
 			}
 			if rw := w.worldFor(r); rw != nil {
-				events = append(events, Occurrences(r.ID, r.Trigger, rw, st.Watermark, now)...)
+				events = append(events, Occurrences(r.ID, r.Trigger, rw, st.Watermark, now, shift(st.Watermark))...)
 			}
 		}
 		st.Watermark = now
@@ -89,12 +91,14 @@ func (e *Engine) tickUser(ctx context.Context, uid string) (int, error) {
 
 // Occurrences lists a time rule's occurrences in (from, to] (Unix ms). A
 // schedule fires once for the latest time in the window, however many were
-// missed; a due or overdue trigger once per task and instant.
-func Occurrences(ruleID string, tr ruleval.Trigger, w *world, from, to int64) []Event {
+// missed; a due or overdue trigger once per task and time. shift (ms) is how far
+// the user's clock went forward inside the window (hupo_times.go): the times it
+// jumped over count as in the window, except a zoned due's, which is an instant.
+func Occurrences(ruleID string, tr ruleval.Trigger, w *world, from, to, shift int64) []Event {
 	zone := time.FixedZone("", w.offset*60)
 	switch tr.Kind {
 	case ruleval.Schedule:
-		at, ok := lastScheduled(tr, zone, from, to)
+		at, ok := lastScheduled(tr, zone, from-shift, to)
 		if !ok {
 			return nil
 		}
@@ -115,7 +119,7 @@ func Occurrences(ruleID string, tr ruleval.Trigger, w *world, from, to int64) []
 			if d == nil {
 				continue
 			}
-			at, key := dueInstant(d, zone), "due:"+id+":"
+			at, key, after := dueInstant(d, zone), "due:"+id+":", from-shift
 			if tr.Kind == ruleval.Overdue {
 				date := d.Date
 				if d.TZ != nil && d.Time != nil {
@@ -123,10 +127,12 @@ func Occurrences(ruleID string, tr ruleval.Trigger, w *world, from, to int64) []
 				}
 				day, _ := time.ParseInLocation("2006-01-02", ruleval.AddDays(date, 1), zone)
 				at, key = day.Add(time.Duration(ruleval.DayStartMinutes(w.dayStart))*time.Minute), "overdue:"+id+":"+date
+			} else if d.TZ != nil && d.Time != nil {
+				key, after = key+at.UTC().Format("2006-01-02T15:04Z"), from
 			} else {
-				key += at.UTC().Format("2006-01-02T15:04Z")
+				key += at.Format("2006-01-02T15:04")
 			}
-			if ms := at.UnixMilli(); ms > from && ms <= to {
+			if ms := at.UnixMilli(); ms > after && ms <= to {
 				out = append(out, Event{RuleID: ruleID, TaskID: id, Kind: tr.Kind, Occurrence: key})
 			}
 		}

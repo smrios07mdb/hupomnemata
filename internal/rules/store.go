@@ -404,8 +404,7 @@ func (s *Store) UserPaused(ctx context.Context, userID string) (bool, error) {
 // SetUserPaused pauses or resumes all of a user's rules.
 func (s *Store) SetUserPaused(ctx context.Context, userID string, paused bool) error {
 	if !paused {
-		_, err := s.db.ExecContext(ctx, `DELETE FROM user_rules_paused WHERE user_id = ?`, userID)
-		return err
+		return s.resumeUser(ctx, userID)
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO user_rules_paused (user_id, paused_at) VALUES (?, ?)`, userID, s.now().UnixMilli())
 	return err

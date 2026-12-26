@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getTask, useReviewRow, useUserPrefsRow } from '../../lib/localData'
 import { orderedFocusIds } from '../../lib/bento'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { swRegistration } from '../../lib/push'
 import { has, shell } from '../../lib/shell'
 import { readString, writeString } from '../../lib/deviceStorage'
@@ -259,13 +259,15 @@ function useHiddenAlert(state: FocusState | null | undefined, prefs: FocusPrefs,
 /** The session's task completed or trashed on any screen or device: the session ends and the next task of today's focus is offered. */
 function useTaskGone(state: FocusState | null | undefined, prefs: FocusPrefs, now: number): void {
   const tasks = useLiveTasks()
+  // The session is the person's, not the workspace's: its task may be in another one.
+  const everywhere = useTasksOfEveryWorkspace()
   const review = useReviewRow()
   const today = useToday()
   const userPrefs = useUserPrefsRow()
   const focusIds = useMemo(() => orderedFocusIds(review, userPrefs, today, tasks ?? []), [review, userPrefs, today, tasks])
   const watching = state && inRun(state) ? state.taskId : null
-  const task = watching && tasks ? tasks.find((x) => x.id === watching) : undefined
-  const gone = !!watching && !!tasks && (!task || !!task.completed_at)
+  const task = watching && everywhere ? everywhere.find((x) => x.id === watching) : undefined
+  const gone = !!watching && !!everywhere && (!task || !!task.completed_at)
   useEffect(() => {
     if (!gone || !watching || !tasks) return
     void completeSession(watching, nextFocusTask(focusIds, tasks, watching), prefs, now, true)

@@ -9,7 +9,7 @@ import { formatMinutes } from '../../lib/duration'
 import { FOCUS_MODES, modeName, type FocusMode } from '../../lib/focus/prefs'
 import { entryDay, minutesOf } from '../../lib/time'
 import { useLiveEntries, useMe, useMinuteNow } from '../../lib/timeEntries'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Task, TimeEntry } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { useToday } from '../useViews'
@@ -40,7 +40,7 @@ export function sessionsSummary(list: readonly FocusSession[]): string {
 
 export default function FocusSessions({ onClose }: { onClose: () => void }) {
   const entries = useLiveEntries()
-  const tasks = useLiveTasks()
+  const tasks = useTasksOfEveryWorkspace()
   const me = useMe()
   const today = useToday()
   const live = entries.some((e) => e.ended_at === null && e.user_id === me)

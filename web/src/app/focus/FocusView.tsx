@@ -11,7 +11,7 @@ import { lazy } from '../../lib/lazy'
 import { Button, EmptyState, IconButton, MenuItem, MenuSeparator, Notice, PageBody, PageHeader } from '../../ui'
 import { useReviewRow, useSubtasks, useUserPrefsRow } from '../../lib/localData'
 import { orderedFocusIds } from '../../lib/bento'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { FOCUS_MODES, setFocusPref, useFocusPrefs } from '../../lib/focus/prefs'
 import { focusTarget, nextFocusTask } from '../../lib/focus/select'
 import { breakSession, canExtend, completeSession, EXTEND_MINUTES, extendSession, leaveSession, pauseSession, resumeSession, stopSession } from '../../lib/focus/session'
@@ -145,6 +145,7 @@ export function FocusView({ id }: { id?: string }) {
   const state = useFocusState()
   const prefs = useFocusPrefs()
   const tasks = useLiveTasks()
+  const everywhere = useTasksOfEveryWorkspace()
   const review = useReviewRow()
   const today = useToday()
   const openId = usePanelTaskId()
@@ -153,7 +154,8 @@ export function FocusView({ id }: { id?: string }) {
   const focusIds = useMemo(() => orderedFocusIds(review, userPrefs, today, tasks ?? []), [review, userPrefs, today, tasks])
   const list = tasks ?? []
   const target = useMemo(() => focusTarget({ routeId: id, state, focusIds, tasks: tasks ?? [] }), [id, state, focusIds, tasks])
-  const task = target.taskId ? list.find((x) => x.id === target.taskId) : undefined
+  // The session's task may be in another workspace.
+  const task = target.taskId ? everywhere?.find((x) => x.id === target.taskId) : undefined
   const subtasks = useSubtasks(task?.id ?? '')
   const nextSubtask = subtasks.find((c) => !c.completed_at) ?? null
   const session = state && task && state.taskId === task.id ? state : null
@@ -215,7 +217,7 @@ export function FocusView({ id }: { id?: string }) {
   const ended = session?.phase === 'done' && session.ended ? session.ended : null
   const done = ended ? doneContent(session!, !!task && !task.completed_at, { start: () => begin(), startBreak: breakToggle, complete: () => act(complete()), next: () => act(moveOn()), choose }) : null
   // After a completion the stage may already show the next task: the line names the one completed.
-  const endedTitle = ended?.kind === 'complete' && ended.taskId !== task?.id ? (list.find((x) => x.id === ended.taskId)?.title ?? '') : undefined
+  const endedTitle = ended?.kind === 'complete' && ended.taskId !== task?.id ? (everywhere?.find((x) => x.id === ended.taskId)?.title ?? '') : undefined
 
   // The done state takes the focus once per end, unless the user is typing or in a menu.
   const endKey = ended ? `${ended.runStartedAt}:${ended.kind}` : ''
