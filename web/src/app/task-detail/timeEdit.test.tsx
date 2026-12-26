@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createTask, resetDeviceId } from '../../lib/ops'
 import { db, useDatabase } from '../../lib/db'
 import { setCurrentUserId } from '../../lib/sharing'
-import { logTime } from '../../lib/timeEntries'
+import { logTime, startTracking } from '../../lib/timeEntries'
 import type { Task, TimeEntry } from '../../lib/types'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { TimeTab } from './TimeTab'
@@ -25,9 +25,9 @@ afterEach(() => vi.useRealTimers())
 
 const at = (day: number, h: number, m: number, s = 0) => new Date(2026, 9, day, h, m, s).getTime()
 
-/** Logs an entry, edits it in the form and returns the stored row. */
-async function edit(from: number, to: number, fields: { start?: string; end?: string; note?: string }): Promise<TimeEntry> {
-  const id = await logTime(task.id, from, to)
+/** Logs an entry (running when `to` is null), edits it in the form and returns the stored row. */
+async function edit(from: number, to: number | null, fields: { start?: string; end?: string; note?: string }): Promise<TimeEntry> {
+  const id = to === null ? await startTracking(task.id, { now: from }) : await logTime(task.id, from, to)
   const v = await render(<TimeTab task={task} readOnly={false} />)
   await waitFor(() => !!v.container.querySelector('[data-time-entry] button[aria-haspopup]'), 'the entry with its menu')
   await click(v.container.querySelector('[data-time-entry] button[aria-haspopup]')!)
@@ -65,4 +65,52 @@ it('an end in the minute of the start is accepted, whatever the seconds', async 
 
 it('on one day an end before the start is still refused', async () => {
   expect(await edit(at(14, 9, 0), at(14, 10, 0), { end: '08:00' })).toMatchObject({ started_at: at(14, 9, 0), ended_at: at(14, 10, 0) })
+})
+
+it('past midnight: a start moved back by more than 12 hours stays on the day the entry began', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { start: '09:00' })).toMatchObject({ started_at: at(14, 9, 0), ended_at: at(15, 0, 30) })
+})
+
+it('past midnight: a morning start and end are on the day the entry began', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { start: '09:00', end: '10:00' })).toMatchObject({ started_at: at(14, 9, 0), ended_at: at(14, 10, 0) })
+})
+
+it('past midnight: a start and end both after midnight are that night', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { start: '00:45', end: '01:30' })).toMatchObject({ started_at: at(15, 0, 45), ended_at: at(15, 1, 30) })
+})
+
+it('past midnight: an early start with an evening end is on the day the entry began', async () => {
+  expect(await edit(at(14, 22, 0), at(15, 0, 30), { start: '05:00', end: '23:00' })).toMatchObject({ started_at: at(14, 5, 0), ended_at: at(14, 23, 0) })
+})
+
+it('a timer forgotten until the next day keeps its day when the start is moved', async () => {
+  expect(await edit(at(14, 9, 0), at(15, 11, 0), { start: '10:00' })).toMatchObject({ started_at: at(14, 10, 0), ended_at: at(14, 11, 0) })
+})
+
+it('a running timer past midnight: a start moved to after midnight is that night', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(14, 23, 50), null, { start: '00:05' })).toMatchObject({ started_at: at(15, 0, 5), ended_at: null })
+})
+
+it('a running timer past midnight: an end after midnight is that night', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(14, 23, 50), null, { end: '00:30' })).toMatchObject({ started_at: at(14, 23, 50), ended_at: at(15, 0, 30) })
+})
+
+it('a running timer begun after midnight: a start before midnight is the evening before', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(15, 0, 10), null, { start: '23:50' })).toMatchObject({ started_at: at(14, 23, 50), ended_at: null })
+})
+
+it('a running timer past midnight: a new start and end stay on their night', async () => {
+  vi.setSystemTime(new Date(2026, 9, 15, 0, 40))
+  expect(await edit(at(15, 0, 10), null, { start: '23:50', end: '00:30' })).toMatchObject({ started_at: at(14, 23, 50), ended_at: at(15, 0, 30) })
+})
+
+it('a running timer begun today still refuses an end before its start', async () => {
+  expect(await edit(at(16, 9, 0), null, { end: '08:00' })).toMatchObject({ started_at: at(16, 9, 0), ended_at: null })
+})
+
+it('a running timer left on since yesterday: an end is on the day it started', async () => {
+  expect(await edit(at(15, 9, 0), null, { end: '17:30' })).toMatchObject({ started_at: at(15, 9, 0), ended_at: at(15, 17, 30) })
 })

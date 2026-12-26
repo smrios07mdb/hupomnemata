@@ -1,0 +1,1 @@
+- **Correcting a time entry around midnight lands on the right day.** A start moved back to the morning was refused or saved a day late, and a timer still running after midnight put typed times on the evening it started.
