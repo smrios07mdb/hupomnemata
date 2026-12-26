@@ -1,0 +1,2 @@
+- **The menu bar blocks sites while a second Chrome runs.** With a headless Chrome or a second profile open beside yours, blocked sites stayed open in your windows; now every Chrome process is checked on its own, and a blocked tab in either goes to the blocked page.
+- **A block group with one site reads "1 site".** Settings › Blocking read "1 sites".

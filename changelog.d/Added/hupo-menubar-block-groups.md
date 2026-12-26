@@ -1,0 +1,1 @@
+- **The menu bar reads and edits block groups on the server.** Settings › Blocking adds, edits, switches off and deletes groups; the last list is cached, so blocking keeps working offline. Blocked tabs land on the server's blocked page.

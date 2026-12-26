@@ -443,7 +443,9 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	"set_today_focus": true,
 	// Calendar events (calendar-event-edits D8): the edit is no change set the
 	// review screen can hold, and the disclosure does not name event titles.
-	"list_calendar_events": true, "update_calendar_event": true}
+	"list_calendar_events": true, "update_calendar_event": true,
+	// Fork tools for external agents only (hupo-assistant-settings, hupo-habit-pause).
+	"get_settings": true, "update_settings": true, "pause_habit": true, "resume_habit": true}
 
 // withWorkday gives find_free_time the device's working day when the model
 // names none (assistant-time-blocks D2), so its answer matches the block.

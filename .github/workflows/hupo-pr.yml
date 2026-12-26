@@ -1,0 +1,152 @@
+# Hupomnemata fork only (not upstream). Tests every pull request into the hupo branch.
+# It builds and pushes no image and reads no secret: hupo-image.yml does that after a merge.
+# No test is left out: the known baseline failures (HUPOMNEMATA.md, P1) are the Mac's, not
+# Linux's, apart from TestTaskPageLiveRead, which is flaky (run the job again).
+name: Hupomnemata pull request
+
+on:
+  pull_request:
+    branches: [hupo]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      menubar: ${{ steps.filter.outputs.menubar }}
+    steps:
+      # The pull request merged onto hupo, and its parents: HEAD^1 is hupo.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      # The menubar's tests also read web/src/lib/hupo/today.cases.json.
+      - id: filter
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD > changed.txt
+          cat changed.txt
+          if grep -Eq '^(menubar/|web/src/lib/hupo/today\.cases\.json$|\.github/workflows/hupo-pr\.yml$)' changed.txt; then
+            echo "menubar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "menubar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  web:
+    name: Web tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      # The weekly upstream check (hupo-upstream.yml). No other job runs its tests.
+      - run: node --test scripts/hupo-upstream-gap.test.mjs
+      # The deploy script, against fake fly, gh, curl and security commands. It deploys nothing.
+      - run: shellcheck -S warning scripts/hupo-deploy.sh scripts/hupo-deploy-helpers.sh
+      - run: node --test scripts/hupo-deploy.test.mjs
+      # The Mac's monthly restore test, against fake go, curl, security and launchctl commands.
+      - run: shellcheck -S warning scripts/hupo-restore-test.sh
+      - run: node --test scripts/hupo-restore-test.test.mjs
+      # The menu bar app's install script, against fake build, signing and process commands.
+      # It builds, signs and replaces nothing.
+      - run: shellcheck -S warning scripts/hupo-menubar-install.sh
+      - run: node --test scripts/hupo-menubar-install.test.mjs
+      # The daily server and backup check (hupo-watch.yml) and its key setup, against saved
+      # file lists and fake curl, gh and security commands. It calls nothing outside the runner.
+      - run: shellcheck -S warning hupo/make-watch-key.sh
+      - run: node --test scripts/hupo-watch.test.mjs
+      # The weekly menu bar audit (hupo-upstream.yml), against fake npm and cargo-audit.
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+        working-directory: scripts/hupo-audit
+      - run: node --test scripts/hupo-audit/audit.test.mjs
+
+  go:
+    name: Go tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # go test needs the built web app (internal/web embeds dist), which also typechecks it;
+      # node_modules goes again so ./... does not include Go code that npm packages ship.
+      - name: Web build
+        run: |
+          (cd web && npm ci --no-audit --no-fund)
+          ./scripts/ci-web-build.sh
+          rm -rf web/node_modules
+      - run: go test ./...
+
+  menubar:
+    name: Menubar typecheck and tests
+    needs: changes
+    if: needs.changes.outputs.menubar == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: menubar/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: menubar
+      - run: npm run typecheck
+        working-directory: menubar
+      # The three time zones menubar/README.md names.
+      - run: |
+          for z in America/New_York UTC Asia/Tokyo; do
+            echo "TZ=$z"
+            TZ=$z npm test
+          done
+        working-directory: menubar
+
+  # The Rust side uses macOS APIs, so it needs a Mac. cargo test only: no app bundle is
+  # built or signed, and the web view's files are not needed.
+  menubar-rust:
+    name: Menubar Rust tests
+    needs: changes
+    if: needs.changes.outputs.menubar == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's own stable Rust. Its version is part of the cache key.
+      # hupo-menubar-cache.yml saves this cache on hupo; keep its paths and key in step.
+      # An exact hit saves nothing here, so only a changed Cargo.lock stores a copy.
+      - id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            menubar/src-tauri/target
+          key: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('menubar/src-tauri/Cargo.lock') }}
+          restore-keys: hupo-menubar-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+      - run: cargo test --locked
+        working-directory: menubar/src-tauri

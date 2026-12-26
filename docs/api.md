@@ -1910,7 +1910,7 @@ Kinds: `created`, `completed`, `reopened`, `deleted`, `restored`, `rescheduled`,
 
 A habit (OpenSpec `habits`, see [the guide](habits.md)) is a repeating task tracked as one. The habits routes give its numbers, the same as every device computes from the synced rows (a day checked in offline counts once that device syncs), and log a day without knowing about occurrence records. Every answer carries `server_time`; text people wrote is in `untrusted_text` (`"[encrypted]"` on an end-to-end encrypted account).
 
-A habit is `{id, untrusted_text: {title, tiny, anchor}, project_id, rule, day_part, current_date, pending, overdue, kept, kept_of, strength, streak, best_streak, at_risk, back_on_track, kept_days, graduated_at}`: `kept` of `kept_of` is the done or tiny days among the last seven scheduled ones, `strength` 0 to 100. `GET /api/v1/habits/{id}` adds `days`, newest first: `{date, state, amount?, untrusted_text?: {note}}` with `state` `done`, `tiny`, `partial`, `skipped`, `missed`, `rest`, `pending` or `upcoming`.
+A habit is `{id, untrusted_text: {title, tiny, anchor}, project_id, rule, day_part, current_date, pending, overdue, kept, kept_of, strength, streak, best_streak, at_risk, back_on_track, paused, paused_until, kept_days, graduated_at}`: `kept` of `kept_of` is the done or tiny days among the last seven scheduled ones, `strength` 0 to 100. `GET /api/v1/habits/{id}` adds `days`, newest first: `{date, state, amount?, untrusted_text?: {note}}` with `state` `done`, `tiny`, `partial`, `skipped`, `missed`, `rest`, `pending` or `upcoming`.
 
 A target habit ("3 times a week", [Targets and amounts](habit-targets.md)) adds `target`, `period` (`week` or `month`) and `met` (the current period holds the target); its `kept` of `kept_of` is the current period's check-ins of the target, and its days without a check-in are `rest`. An amount habit adds `amount` (the day's goal), `step`, `today_amount` and `untrusted_text.unit`; a day below the goal is `partial` and counts as kept. Periods start on your week start (`user_prefs.week_start`; Monday for `system`).
 
@@ -2566,6 +2566,18 @@ Frames (OpenSpec `calendar-frames`; guide: [frames.md](frames.md)) are the synce
 | `GET` / `PATCH` / `DELETE` | `/api/v1/frames/{id}` | signed in (writes: write) | `PATCH` takes the same fields, checked against the merged frame → `200` frame; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found` |
 
 Writes are refused to `read` and `agent` tokens with `403 insufficient_scope`. An invalid value answers `422 invalid_input` with `field`: a title of 1 to 200 characters, a weekday list of distinct digits 1 to 7, times `HH:MM` with the end after the start, a hex colour, a source of the forms above (ids are not resolved: a source that no longer exists reads as none), dates with `until_date` not before `from_date`. On an encrypted account the title is returned as stored and a plaintext title is refused with `409 encryption_enabled`; a device encrypts it.
+
+## Site block groups
+
+Block groups (Hupomnemata fork, OpenSpec `hupo-site-block-groups`; guide: [site-blocking.md](site-blocking.md)) are the synced entity `block_group`, personal like a frame: a named list of sites the Hupomnemata menu bar blocks on the Mac during focus, on a schedule, or past a daily allowance. Stored in plain text, also on an encrypted account.
+
+| Method | Path | Auth | Body / answer |
+|---|---|---|---|
+| `GET` | `/api/v1/block-groups` | signed in, any token scope | `{blockGroups: [{id, name, domains, enabled, blockInFocus, blockOnSchedule, dailyLimitOn, scheduleDays, scheduleFrom, scheduleTo, dailyLimitMinutes, position, createdAt, updatedAt}]}`, live groups by position |
+| `POST` | `/api/v1/block-groups` | signed in, write | `{name, domains?, enabled?, blockInFocus?, blockOnSchedule?, dailyLimitOn?, scheduleDays?, scheduleFrom?, scheduleTo?, dailyLimitMinutes?}` → `201` group (enabled, no triggers, ISO days 1–5, 09:00 to 17:00, 30 minutes, last position); honours `Idempotency-Key`; a 51st live group answers `422 limit_reached` |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/block-groups/{id}` | signed in (writes: write) | `PATCH` takes the same fields → `200` group; `DELETE` → `204` (a tombstone); an unknown or deleted id answers `404 not_found` |
+
+Writes are refused to `read` and `agent` tokens with `403 insufficient_scope`. An invalid value answers `400 invalid_input` with `field`: a name of 1 to 80 characters, up to 200 domains (lowercased, trimmed, duplicates dropped), ISO weekdays 1 to 7, times `HH:MM` with from and to different (from after to runs past midnight), and 1 to 1440 minutes. The export carries the groups under `block-groups`, tombstones included.
 
 ## Calendar slots
 

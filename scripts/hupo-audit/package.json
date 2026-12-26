@@ -1,0 +1,9 @@
+{
+  "name": "hupo-audit",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "ae-cvss-calculator": "1.0.13"
+  }
+}

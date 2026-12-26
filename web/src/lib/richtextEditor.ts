@@ -50,8 +50,12 @@ export const schema = new Schema({
     paragraph: { group: 'block', content: 'inline*', parseDOM: [{ tag: 'p' }], toDOM: () => ['p', 0] },
     heading: {
       group: 'block', content: 'inline*', defining: true, attrs: { level: { default: 1 } },
-      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } })),
-      toDOM: (n) => [`h${n.attrs.level}`, 0],
+      // Drawn one level down, under the page's h1 (as MarkdownView draws it), so the node's
+      // level travels on the element; a pasted h1 without it is still level 1.
+      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
+        tag: `h${level}`, getAttrs: (d) => ({ level: Number((d as HTMLElement).getAttribute('data-heading-level')) || level }),
+      })),
+      toDOM: (n) => [`h${Math.min(6, n.attrs.level + 1)}`, { 'data-heading-level': n.attrs.level }, 0],
     },
     bullet_list: { group: 'block', content: 'list_item+', parseDOM: [{ tag: 'ul' }], toDOM: () => ['ul', 0] },
     ordered_list: {

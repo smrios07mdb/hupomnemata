@@ -1,0 +1,1 @@
+- **Site block groups are kept on the Hupomnemata server.** The groups of sites the menu bar blocks on the Mac (during focus, on a schedule or after a daily allowance) now have REST routes under `/api/v1/block-groups`, travel in the export and come back with an import of it. A blocked tab now lands on `/hupo/blocked.html` on the server. See [Site blocking](docs/site-blocking.md).

@@ -89,6 +89,7 @@ func targetStats(m *measure, due, today string, target int, period string, ws in
 	}
 	met := func(p string) bool { return count[p] >= target }
 	nowMet := count[now] >= target
+	past = metOrPaused(past, met, m.records, period, ws)
 	best, run := 0, 0
 	for _, p := range past {
 		if met(p) {
@@ -132,7 +133,7 @@ func targetStats(m *measure, due, today string, target int, period string, ws in
 	}
 	return &Stats{
 		Current: current, Best: best, Pending: !nowMet && !checked, Kept: count[now], KeptOf: target, Strength: round(s),
-		AtRisk:      !nowMet && (target-count[now] > left || (n >= 2 && missed(n-1) && missed(n-2))),
+		AtRisk:      !nowMet && !pausedIn(m.records, now, period, ws) && (target-count[now] > left || (n >= 2 && missed(n-1) && missed(n-2))),
 		BackOnTrack: n > 0 && met(past[n-1]) && gap >= 2, Period: period, Target: target, Met: nowMet,
 	}
 }

@@ -985,20 +985,20 @@ select.ui-input:not([multiple]):dir(rtl) { background-position: 0.625rem 50%, 0.
   @apply -mx-2 min-h-8 w-[calc(100%+1rem)] resize-y rounded-control border border-transparent bg-transparent px-2 py-1 text-body text-default
     placeholder:text-faint focus:min-h-28 focus:border-input focus:bg-surface focus:outline-none focus:ring-2 focus:ring-focus/30 dark:focus:bg-raised;
 }
-.notes-editor h1 { @apply text-h2 font-semibold; }
-.notes-editor h2 { @apply font-semibold; font-size: 1.0625rem; line-height: 1.5rem; letter-spacing: -0.005em; }
-.notes-editor h3 { @apply text-title; }
-.notes-editor h4, .notes-editor h5, .notes-editor h6 { @apply font-semibold; }
+.notes-editor h2 { @apply text-h2 font-semibold; }
+.notes-editor h3 { @apply font-semibold; font-size: 1.0625rem; line-height: 1.5rem; letter-spacing: -0.005em; }
+.notes-editor h4 { @apply text-title; }
+.notes-editor h5, .notes-editor h6 { @apply font-semibold; }
 /* notes-writing D7: a heading belongs to what follows it, so more room above than below;
    balanced heading lines and no lone last word in a paragraph. */
-.notes-editor > :is(h1, h2):not(:first-child) { margin-block-start: 1.25rem; }
-.notes-editor > :is(h3, h4, h5, h6):not(:first-child) { margin-block-start: 1rem; }
-.notes-editor :is(h1, h2, h3, h4, h5, h6) { position: relative; text-wrap: balance; }
+.notes-editor > :is(h2, h3):not(:first-child) { margin-block-start: 1.25rem; }
+.notes-editor > :is(h4, h5, h6):not(:first-child) { margin-block-start: 1rem; }
+.notes-editor :is(h2, h3, h4, h5, h6) { position: relative; text-wrap: balance; }
 .notes-editor p { text-wrap: pretty; }
 .notes-editor { caret-color: var(--ot-accent-text); }
 .notes-editor ::selection { background: var(--ot-accent-soft); }
 .notes-editor li::marker { color: var(--ot-muted); }
-.notes-editor :is(p, li, h1, h2, h3, blockquote, td, th) { unicode-bidi: plaintext; }
+.notes-editor :is(p, li, h2, h3, h4, blockquote, td, th) { unicode-bidi: plaintext; }
 .notes-editor ul { @apply list-disc space-y-1 ps-5; }
 .notes-editor ol { @apply list-decimal space-y-1 ps-5; }
 .notes-editor li > * + * { @apply mt-1; }
@@ -1089,11 +1089,11 @@ button.note-chip { @apply hover:bg-hover focus-visible:outline-2 focus-visible:o
    page: a larger body in a reading column, paragraphs 12 px apart, words hyphenated in
    the app's language. The task panel and the composer keep the compact text. */
 [data-note-form] .notes-editor { @apply space-y-3; font-size: 1rem; line-height: 1.625rem; max-inline-size: 42rem; hyphens: auto; }
-[data-note-form] .notes-editor h1 { font-size: 1.375rem; line-height: 1.875rem; font-weight: 650; letter-spacing: -0.015em; }
-[data-note-form] .notes-editor h2 { font-size: 1.1875rem; line-height: 1.75rem; }
-[data-note-form] .notes-editor h3 { font-size: 1.0625rem; line-height: 1.625rem; }
+[data-note-form] .notes-editor h2 { font-size: 1.375rem; line-height: 1.875rem; font-weight: 650; letter-spacing: -0.015em; }
+[data-note-form] .notes-editor h3 { font-size: 1.1875rem; line-height: 1.75rem; }
+[data-note-form] .notes-editor h4 { font-size: 1.0625rem; line-height: 1.625rem; }
 [data-note-form] .notes-editor .md-code > pre { font-size: 0.875rem; line-height: 1.375rem; }
-[data-note-form] .notes-editor :is(h1, h2, h3, pre, code) { hyphens: manual; }
+[data-note-form] .notes-editor :is(h2, h3, h4, pre, code) { hyphens: manual; }
 @media (max-width: 639px) { [data-note-form] .notes-editor { font-size: 1.0625rem; } }
 .notes-editor pre code { @apply bg-transparent p-0; font-size: inherit; }
 .notes-editor .tableWrapper { @apply max-w-full overflow-x-auto; }

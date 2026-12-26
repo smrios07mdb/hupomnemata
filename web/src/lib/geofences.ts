@@ -6,8 +6,10 @@
 // and keeps the per-device switch "Location reminders on this phone". Outside a
 // shell with the `geofences` capability nothing here calls the shell.
 import { useLiveQuery } from 'dexie-react-hooks'
+import { logicalToday } from './dates'
 import { db, getMeta, setMeta } from './db'
 import { encryptionSnapshot } from './e2ee'
+import { pauseOf } from './hupo/pauseState'
 import { has, NO_GEOFENCES, scheduleGeofences, type ShellGeofence, type ShellGeofencePayload, type ShellLocationPermission } from './shell'
 import type { Place, Reminder, Task } from './types'
 import { withoutKept } from './subtasks'
@@ -61,9 +63,11 @@ export function reminderPoint(task: Pick<Task, 'location'>, places: ReadonlyMap<
 }
 
 /** D2: armed while live and not dismissed, its task open and not in the Trash, with a point. */
-export function isArmed(r: Reminder, task: Task | undefined, places: ReadonlyMap<string, Pick<Place, 'geo' | 'deleted_at'>>): boolean {
+export function isArmed(r: Reminder, task: Task | undefined, places: ReadonlyMap<string, Pick<Place, 'geo' | 'deleted_at'>>, today: string = logicalToday()): boolean {
   if (!isLocationKind(r.kind) || r.deleted_at || r.dismissed_at != null) return false
   if (!task || task.deleted_at || task.completed_at) return false
+  // A graduated habit fires none (habits-home D7), nor does one paused today (hupo-habit-pause).
+  if (task.habit_graduated_at != null || pauseOf(task, today)) return false
   return reminderPoint(task, places) !== null
 }
 

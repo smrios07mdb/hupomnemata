@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import { continuedIds, habitRowsOf, isGraduated, isOpenHabit } from '../../lib/habits'
 import { dayProgress } from '../../lib/habitDay'
 import { t } from '../../lib/i18n'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useShownHabits } from '../hupo/HabitPaused'
 import { useProjects } from '../../lib/localData'
 import type { Task } from '../../lib/types'
 import type { HueName } from '../../ui'
@@ -34,7 +34,7 @@ function compareHabits(a: Task, b: Task): number {
 }
 
 export function useHabitsModel(day: string, today: string) {
-  const tasks = useLiveTasks()
+  const tasks = useShownHabits(today)
   const projects = useProjects()
   const opts = useHabitOptions()
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])

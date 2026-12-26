@@ -19,6 +19,8 @@ import { useToday } from '../useViews'
 import { openHabitForm } from './habitFormStore'
 import { HabitPage } from './HabitPage'
 import { HabitRow } from './HabitRow'
+import { pauseOf } from '../../lib/hupo/pauseState'
+import { HabitPausedRow } from '../hupo/HabitPaused'
 import { DayNoteHost } from './DayNoteDialog'
 import { AmountHost } from './AmountDialog'
 import { GROUP_TITLE, progressText, useHabitsModel } from './useHabitsModel'
@@ -98,6 +100,7 @@ export default function HabitsScreen({ id }: { id?: string } = {}) {
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul className="space-y-0.5">
             {items.map((x) => {
+              if (pauseOf(x, today)) return <HabitPausedRow key={x.id} task={x} today={today} hue={hue(x)} />
               const rows = model.rowsOf(x)
               return <HabitRow key={x.id} series={x} rows={rows} stats={habitStats(x, rows, today, opts)} hue={hue(x)} today={today} opts={opts} />
             })}

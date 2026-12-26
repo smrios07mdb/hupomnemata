@@ -65,6 +65,8 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		Objectives []map[string]json.RawMessage `json:"objectives"`
 		// Memory is what the assistant remembers (assistant-memory D1), tombstones included.
 		Memory []map[string]json.RawMessage `json:"memory"`
+		// BlockGroups are Hupomnemata site block groups, tombstones included.
+		BlockGroups []map[string]json.RawMessage `json:"block-groups"`
 		// UserID is the exporting account.
 		UserID string `json:"userId"`
 		// UserPrefs is the exporting account's date and time preferences row
@@ -136,6 +138,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 	add(KindTheme, "", doc.Themes)
 	add(KindObjective, "title", doc.Objectives)
 	add(KindMemory, "text", doc.Memory)
+	add(KindBlockGroup, "name", doc.BlockGroups) // Hupomnemata
 	add(KindUserPrefs, "", doc.UserPrefs)
 	add(KindReview, "", doc.Review)
 	add(KindProjectPrefs, "", doc.ProjectPrefs)

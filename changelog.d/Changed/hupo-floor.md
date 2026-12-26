@@ -1,0 +1,1 @@
+- **Larger text on phones.** Running text is 16 px and second lines 14 px. Three error messages now say how to retry.

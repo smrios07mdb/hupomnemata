@@ -27,6 +27,7 @@ import type { DayChoice } from './habitLog'
 import { planLate, planPastDay, planUncheck } from './habitLog'
 import { nameId } from './ids'
 import { relativeFireAt } from './reminderTime'
+import { planHabitResume } from './hupo/habitPause'
 
 /**
  * Whether a check-in on `today` has nothing left to answer (#3177): today is kept, or
@@ -354,6 +355,8 @@ export async function graduate(seriesId: string, now = Date.now(), today = logic
 export async function resume(seriesId: string, now = Date.now(), today = logicalToday()) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
+  const back = planHabitResume(series, await lineageRows(seriesId), now, today, await db.habitTallies.toArray())
+  if (back) return apply(back, t('Habit resumed'))
   const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
   const plan = planResume(series, await lineageRows(seriesId), now, today, reminders.filter((r) => !r.deleted_at))
   return plan ? apply(plan.changes, t('Habit resumed')) : null

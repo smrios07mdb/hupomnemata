@@ -1,0 +1,1 @@
+- **The time left in the Hupomnemata breathing overlay is easier to read over bright screens.** It is brighter in dark and has a soft halo in light and dark, so it stays clear over a white slide or page.

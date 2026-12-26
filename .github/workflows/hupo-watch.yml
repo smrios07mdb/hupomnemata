@@ -1,0 +1,46 @@
+# Hupomnemata fork only (not upstream). Once a day, checks that the live server answers
+# and that the daily backup (08:00 UTC) reached the backup store, and that the Mac's monthly
+# restore test passed in the last 40 days (its restore-ok-<date> tags). The run is red on any
+# failure: GitHub emails a red scheduled run, so there is no issue and no message service.
+# Its storage key can only list file names (hupo/make-watch-key.sh makes it); it downloads
+# no backup and holds no token that can read notes.
+name: Hupomnemata watch
+
+on:
+  schedule:
+    # A few hours after the backup. GitHub can start a scheduled run late.
+    - cron: '23 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To turn this workflow's own schedule on again (the last step).
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  watch:
+    name: Server and backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: hupo
+          persist-credentials: false
+      - run: node scripts/hupo-watch.mjs
+        env:
+          HUPO_WATCH_S3_ENDPOINT: ${{ secrets.HUPO_WATCH_S3_ENDPOINT }}
+          HUPO_WATCH_S3_BUCKET: ${{ secrets.HUPO_WATCH_S3_BUCKET }}
+          HUPO_WATCH_S3_KEY_ID: ${{ secrets.HUPO_WATCH_S3_KEY_ID }}
+          HUPO_WATCH_S3_KEY: ${{ secrets.HUPO_WATCH_S3_KEY }}
+      # GitHub stops the schedule of a public repository after 60 days without activity.
+      # Enabling it again each run restarts that count. A red check must not skip this.
+      - name: Keep the schedule on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow enable hupo-watch.yml --repo "$REPO"

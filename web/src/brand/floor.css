@@ -1,0 +1,26 @@
+/* Hupomnemata floor (hupo-floor; docs/interface-guide.md, "The floor"). On a phone, running
+   text is 16 px, second lines and table cells 14 px, labels and captions 13 px. Only the type
+   tokens change, so upstream's rules stay as they are. !important holds the floor under a
+   theme's own list size. The phone query is the app's: below 768 px, or a phone on its side. */
+@media screen and (width < 48rem), screen and (pointer: coarse) and (height < 500px) {
+  :root {
+    --ot-text-hint: 0.8125rem !important;
+    --ot-text-meta: 0.875rem !important;
+    --ot-text-list: 1rem !important;
+    --ot-text-prose: 1rem !important;
+    --ot-text-h3: 1rem !important;
+  }
+  /* A narrow row's title is the list size plus 1.5 px: at 16 px that is no longer needed. */
+  [data-row-title] { font-size: var(--ot-text-list); }
+  /* The briefing's full stop follows a link, where a line may break: keep it with its words. */
+  [data-page-briefing] { text-wrap: pretty; }
+  /* The command bar's mode tabs: the touch minimum replaced their fit width, and "Commands" ran into its padding. */
+  [data-bar-mode] { min-width: max-content; }
+}
+
+/* The name beside another person's cursor in a shared note is a tag, set at a fixed 11 px: 12 px is the floor,
+   also below a text scale of 1. It grows with the text size, so its box (upstream: 16 px) must grow too. */
+.ProseMirror .remote-caret .remote-caret__name { font-size: max(0.75rem, 12px); line-height: calc(4 / 3); }
+
+/* The empty task title drew the browser's own placeholder grey, 3.3:1. */
+[data-task-title]::placeholder { color: var(--ot-faint); }

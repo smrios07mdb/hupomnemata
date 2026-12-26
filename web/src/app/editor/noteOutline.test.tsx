@@ -123,7 +123,8 @@ describe('the outline', () => {
     await waitFor(() => items().length === 3, 'the outline menu')
     await click(items()[1])
     await waitFor(() => document.activeElement?.textContent === 'Hotels', 'the heading focused')
-    expect(document.activeElement!.tagName).toBe('H2')
+    expect(document.activeElement!.getAttribute('data-heading-level')).toBe('2')
+    expect(document.activeElement!.tagName).toBe('H3') // drawn one level down, under the page's h1
     expect(v.dom.getAttribute('contenteditable')).toBe('false')
     expect(v.editable).toBe(false)
     await unmount()

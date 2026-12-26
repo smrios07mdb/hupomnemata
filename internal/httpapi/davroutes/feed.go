@@ -7,6 +7,7 @@ import (
 
 	"github.com/OpenTodoApp/opentodo/internal/auth"
 	"github.com/OpenTodoApp/opentodo/internal/calfeed"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 
 	"github.com/OpenTodoApp/opentodo/internal/recurrence"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -29,7 +30,7 @@ func (s *Server) FeedTasksIn(r *http.Request, uid string, scope syncscope.Scope)
 	}
 	var out []calfeed.FeedTask
 	for _, t := range v.tasks {
-		if !isNullish(t["completed_at"]) || v.calendarOf(t) == "" {
+		if !isNullish(t["completed_at"]) || habits.Held(t) || v.calendarOf(t) == "" {
 			continue
 		}
 		if ft, ok := v.feedTask(t); ok {

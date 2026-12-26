@@ -110,6 +110,8 @@ type Apple struct {
 	url    func(ctx context.Context) string
 	client *http.Client
 	now    func() time.Time
+	// zone is the user's time zone (nil: UTC), for the day a habit's pause is read on.
+	zone func(ctx context.Context, uid string) *time.Location
 }
 
 // NewApple wires the relay client.
@@ -415,7 +417,7 @@ WHERE f.scope_id = ? AND f.entity = 'reminder' AND f.field = 'fire_at' AND f.val
 ORDER BY CAST(f.value AS REAL), f.entity_id LIMIT ?`
 
 // Due answers the reminders of d's user firing from DueBefore ago to DueAfter
-// ahead, on open tasks, with a plain-text title only when the device included
+// ahead, on open tasks but no graduated or paused habit, with a plain-text title only when the device included
 // titles and the account is not end-to-end encrypted.
 func (a *Apple) Due(ctx context.Context, d *AppleDevice) ([]DueItem, error) {
 	now := a.now()
@@ -444,6 +446,11 @@ func (a *Apple) Due(ctx context.Context, d *AppleDevice) ([]DueItem, error) {
 			return nil, err
 		}
 		if t == nil || t.Deleted() || !opsync.IsNull(t["completed_at"]) {
+			continue
+		}
+		if quiet, err := a.habitQuiet(ctx, d.UserID, t, it.FireAt); err != nil {
+			return nil, err
+		} else if quiet {
 			continue
 		}
 		if title := jsonString(t["title"]); titles && !e2ee.IsCiphertext(title) {

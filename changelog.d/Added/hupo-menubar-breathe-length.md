@@ -1,0 +1,1 @@
+- **Set the breathing length from the Hupomnemata menu bar, 1 to 60 minutes.** The − and + buttons are in the breathing reminder, in a new Breathe row with its own Start button, and in Settings › Meditation, where they replace the 3, 5 and 10 minute choice. The next session runs for that length.

@@ -439,7 +439,7 @@ func (r *Registry) queryTasks(snap *snapshot, q taskQuery) (map[string]any, erro
 		if ws != "" && snap.partition().Task(str(t, "id")) != ws {
 			continue
 		}
-		if !snap.listed(t, q.projectID != "") {
+		if !snap.listed(t, q.projectID != "") || habits.Held(t) {
 			continue
 		}
 		open := isOpen(t)
@@ -718,7 +718,7 @@ func (r *Registry) todaySummary(ctx context.Context, userID string, a args) (map
 	perProject := map[string]int{}
 	inInbox := snap.inboxRule()
 	for _, t := range snap.tasks {
-		if !isOpen(t) || !snap.listed(t, false) {
+		if !isOpen(t) || !snap.listed(t, false) || habits.Held(t) {
 			continue
 		}
 		pid := str(t, "project_id")

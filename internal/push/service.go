@@ -523,6 +523,9 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 	if !opsync.IsNull(t["completed_at"]) || !recurrence.Available(t["habit_graduated_at"]) {
 		return false, true, nil
 	}
+	if paused, err := s.habitPaused(ctx, d.UserID, t); err != nil || paused {
+		return false, paused, err
+	}
 	waits, err := s.inQuietProject(ctx, d.UserID, opsync.StringOf(t["project_id"]), quiet)
 	if err != nil {
 		return false, false, err

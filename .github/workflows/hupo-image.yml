@@ -1,0 +1,69 @@
+# Hupomnemata fork only (not upstream). Tests the hupo branch, then builds the server image
+# and pushes it to Fly's registry. It never deploys: deploys run from the Mac with
+# fly deploy -c hupo/fly.toml --image registry.fly.io/hupomnemata:<full sha> --ha=false
+# (HUPOMNEMATA.md, "Deploy"). The image is built without a web signing key (Self-built).
+name: Hupomnemata image
+
+on:
+  push:
+    branches: [hupo]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'openspec/**'
+      - 'changelog.d/**'
+      - 'menubar/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: cd web && npm ci --no-audit --no-fund && npm test
+      # go test needs the built web app (internal/web embeds dist); node_modules goes
+      # again so ./... does not include Go code that npm packages ship.
+      - name: Web build
+        run: |
+          ./scripts/ci-web-build.sh
+          rm -rf web/node_modules
+      - run: go test ./...
+
+  image:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1.6.0
+      - name: Log in to Fly's registry
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl auth docker
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            SOURCE_COMMIT=${{ github.sha }}
+          tags: |
+            registry.fly.io/hupomnemata:${{ github.sha }}
+            registry.fly.io/hupomnemata:hupo

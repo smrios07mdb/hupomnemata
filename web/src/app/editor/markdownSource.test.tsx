@@ -53,7 +53,7 @@ describe('the Markdown source', () => {
     expect(container.querySelector('[data-notes-source-toggle]')!.getAttribute('aria-label')).toBe('Show Markdown source')
     await key(sourceEl()!, 'M', ctrlShiftM)
     await waitFor(() => !sourceEl(), 'the rich text')
-    expect(v.dom.querySelector('h1')!.textContent).toBe('Plan')
+    expect(v.dom.querySelector('[data-heading-level="1"]')!.textContent).toBe('Plan')
     expect(v.dom.querySelector('li')).not.toBeNull()
     await unmount()
   })

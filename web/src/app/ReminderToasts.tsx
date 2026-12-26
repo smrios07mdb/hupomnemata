@@ -137,7 +137,7 @@ export function ReminderToasts() {
                 {choices.map(([choice, label]) => <MenuItem key={choice} label={label} onSelect={() => void act(d, choice)} />)}
                 <MenuItem label={t('Until…')} data-snooze-until-open onSelect={() => setUntil(d.reminder.id)} />
               </Menu>
-              <Button variant="primary" size="sm" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
+              <Button size="sm" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
             </div>
           ) : (
             <div className="mt-2 flex flex-wrap gap-1">
@@ -147,7 +147,7 @@ export function ReminderToasts() {
               ))}
               <Button size="sm" className="px-2 py-0.5 text-meta" data-snooze-until-open onClick={() => setUntil(d.reminder.id)}>{t('Until…')}</Button>
               <div className="flex-1" />
-              <Button variant="primary" size="sm" className="px-2 py-0.5 text-meta" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
+              <Button size="sm" className="px-2 py-0.5 text-meta" onClick={() => void act(d, 'dismiss')}>{t('Dismiss')}</Button>
             </div>
           )}
         </div>

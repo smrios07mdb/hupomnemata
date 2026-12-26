@@ -12,7 +12,8 @@ import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, type Habit
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { pauseOf } from '../../lib/hupo/pauseState'
+import { HabitPaused, useShownHabits } from '../hupo/HabitPaused'
 import { useProjects } from '../../lib/localData'
 import type { Task } from '../../lib/types'
 import { trashUndoable } from '../../lib/undoActions'
@@ -130,9 +131,9 @@ function menuItems(task: Task, graduated: boolean, choice: ReturnType<typeof use
 }
 
 export function HabitPage({ id }: { id: string }) {
-  const tasks = useLiveTasks()
-  const projects = useProjects()
   const today = useToday()
+  const tasks = useShownHabits(today)
+  const projects = useProjects()
   const opts = useHabitOptions()
   const choice = useHabitsChoice()
   const task = tasks?.find((x) => x.id === id)
@@ -148,6 +149,7 @@ export function HabitPage({ id }: { id: string }) {
     )
   }
   const graduated = isGraduated(task)
+  const paused = !!pauseOf(task, today)
   const stats = graduated ? null : habitStats(task, rows, today, opts)
   const colour = task.project_id ? projects.find((p) => p.id === task.project_id)?.color : null
   const state = checkStateOf(task, rows, today, opts)
@@ -157,11 +159,12 @@ export function HabitPage({ id }: { id: string }) {
       <div data-hue={habitHue(task, colour)}>
         <PageHeader title={task.title || t('Untitled')} back={back} meta={habitFacts(task)}
           leading={<span className="h-3 w-3 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />}
-          menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today) }]} />} />
+          menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated || paused, choice, today) }]} />} />
         <div className="max-w-[72rem] space-y-4 px-1 pb-8">
-          {!graduated && <LogToday task={task} state={state} />}
+          {paused && <HabitPaused task={task} today={today} />}
+          {!graduated && !paused && <LogToday task={task} state={state} />}
           <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} />
-          {graduated && (
+          {graduated && !paused && (
             <div className="flex items-center gap-2" data-habit-graduated>
               <p className="min-w-0 flex-1 text-meta text-muted">{t('Graduated')} · {t('{n, plural, one {Kept for # day} other {Kept for # days}}', { n: keptDays(task, rows) })}</p>
               <Button size="sm" variant="secondary" onClick={() => undo(resume(task.id))} data-resume>{t('Resume')}</Button>

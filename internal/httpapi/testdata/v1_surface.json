@@ -2462,6 +2462,23 @@
         "uploaded_at": "nullable_number",
         "url": "nullable_text"
       },
+      "block-groups": {
+        "block_in_focus": "bool",
+        "block_on_schedule": "bool",
+        "created_at": "number",
+        "daily_limit_minutes": "positive_int",
+        "daily_limit_on": "bool",
+        "deleted_at": "nullable_number",
+        "domains": "string_list",
+        "enabled": "bool",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "schedule_days": "weekdays",
+        "schedule_from": "clock",
+        "schedule_to": "clock",
+        "updated_at": "number"
+      },
       "comments": {
         "anchor": "nullable_text",
         "author_id": "id",
@@ -2725,6 +2742,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -2916,6 +2934,7 @@
     "format": "opentodo-export",
     "members": {
       "attachments": "array",
+      "block-groups": "array",
       "comments": "array",
       "encryption": "object|null",
       "exportedAt": "string",
@@ -3169,6 +3188,95 @@
         "run_id": "string"
       },
       "kind": "read"
+    },
+    "get_settings": {
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "server_time": "string",
+        "settings": "object",
+        "settings.add_position": "string",
+        "settings.bento_order": "string",
+        "settings.billing": "string",
+        "settings.briefing": "string",
+        "settings.complete_subtasks": "string",
+        "settings.completion_sound": "string",
+        "settings.daily_notes": "boolean",
+        "settings.date_format": "string",
+        "settings.day_parts": "string",
+        "settings.day_start": "string",
+        "settings.deadline_dates": "string",
+        "settings.density": "string",
+        "settings.energy": "string",
+        "settings.focus_alert": "string",
+        "settings.focus_auto_start": "string",
+        "settings.focus_break_after_minutes": "number",
+        "settings.focus_flow_ratio": "number",
+        "settings.focus_long_break_every": "number",
+        "settings.focus_long_break_minutes": "number",
+        "settings.focus_mode": "string",
+        "settings.focus_noise": "string",
+        "settings.focus_presets": "string",
+        "settings.focus_short_break_minutes": "number",
+        "settings.focus_sound": "string",
+        "settings.focus_style": "string",
+        "settings.focus_work_minutes": "number",
+        "settings.formatting_toggle": "string",
+        "settings.full_titles": "string",
+        "settings.goals": "string",
+        "settings.habits": "string",
+        "settings.haptics": "string",
+        "settings.inbox_group_by": "string",
+        "settings.inbox_hidden_props": "array",
+        "settings.inbox_row_layout": "string",
+        "settings.inbox_sort_by": "string",
+        "settings.inbox_sort_dir": "string",
+        "settings.inbox_undated": "string",
+        "settings.language": "string",
+        "settings.maps": "string",
+        "settings.method_mode": "string",
+        "settings.notes_per_day": "number",
+        "settings.objectives": "string",
+        "settings.priority_circle_style": "string",
+        "settings.quick_filters": "string",
+        "settings.reminder_default_dated": "string",
+        "settings.reminder_default_timed": "string",
+        "settings.reminder_sound": "string",
+        "settings.routines_hide_successes": "string",
+        "settings.row_click": "string",
+        "settings.row_detail": "string",
+        "settings.row_layout": "string",
+        "settings.sidebar_counts": "string",
+        "settings.task_open": "string",
+        "settings.theme_accent": "string",
+        "settings.theme_accent_custom": "string",
+        "settings.theme_dark": "string",
+        "settings.theme_light": "string",
+        "settings.theme_mode": "string",
+        "settings.time_format": "string",
+        "settings.time_sectors": "string",
+        "settings.today_assignees": "string",
+        "settings.today_done": "string",
+        "settings.today_events": "string",
+        "settings.today_group_by": "string",
+        "settings.today_hidden_props": "array",
+        "settings.today_limit": "number",
+        "settings.today_row_layout": "string",
+        "settings.today_sort_by": "string",
+        "settings.today_sort_dir": "string",
+        "settings.today_subtasks": "string",
+        "settings.unlinked_mentions": "string",
+        "settings.upcoming_events": "string",
+        "settings.upcoming_hidden_props": "array",
+        "settings.upcoming_later": "string",
+        "settings.upcoming_row_layout": "string",
+        "settings.upcoming_sort_by": "string",
+        "settings.upcoming_sort_dir": "string",
+        "settings.upcoming_subtasks": "string",
+        "settings.upcoming_today": "string",
+        "settings.week_start": "string",
+        "writable": "array"
+      }
     },
     "get_task": {
       "arguments": {
@@ -3432,6 +3540,14 @@
       },
       "kind": "write"
     },
+    "pause_habit": {
+      "arguments": {
+        "id": "string",
+        "timezone": "string?",
+        "until": "string?"
+      },
+      "kind": "write"
+    },
     "remove_reminders": {
       "arguments": {
         "ids": "array"
@@ -3448,6 +3564,13 @@
       "arguments": {
         "ids": "array",
         "project_id": "string"
+      },
+      "kind": "write"
+    },
+    "resume_habit": {
+      "arguments": {
+        "id": "string",
+        "timezone": "string?"
       },
       "kind": "write"
     },
@@ -3681,6 +3804,15 @@
       },
       "kind": "write"
     },
+    "update_settings": {
+      "arguments": {
+        "day_start": "string?",
+        "time_format": "string?",
+        "today_limit": "integer?",
+        "week_start": "string?"
+      },
+      "kind": "write"
+    },
     "update_tasks": {
       "arguments": {
         "updates": "array",
@@ -3754,6 +3886,22 @@
       "task_id": "id",
       "uploaded_at": "nullable_number",
       "url": "nullable_text"
+    },
+    "block_group": {
+      "block_in_focus": "bool",
+      "block_on_schedule": "bool",
+      "created_at": "number",
+      "daily_limit_minutes": "positive_int",
+      "daily_limit_on": "bool",
+      "deleted_at": "nullable_number",
+      "domains": "string_list",
+      "enabled": "bool",
+      "name": "string",
+      "position": "number",
+      "schedule_days": "weekdays",
+      "schedule_from": "clock",
+      "schedule_to": "clock",
+      "updated_at": "number"
     },
     "comment": {
       "anchor": "nullable_text",
@@ -4038,6 +4186,7 @@
       "habit_ask": "bool",
       "habit_color": "string",
       "habit_graduated_at": "nullable_number",
+      "habit_paused": "string",
       "habit_period": "string",
       "habit_step": "number",
       "habit_target": "number",
@@ -4251,6 +4400,28 @@
     },
     "DELETE /api/v1/backups/restore/{id}": {
       "policy": "owner-only"
+    },
+    "DELETE /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
+      },
+      "statuses": [
+        "204"
+      ]
     },
     "DELETE /api/v1/calendar-feeds/feed": {
       "policy": "signed-in"
@@ -5134,6 +5305,37 @@
         "settings.webdav.allowHttp": "boolean",
         "settings.webdav.url": "string",
         "settings.webdav.username": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/block-groups": {
+      "policy": "signed-in",
+      "response": {
+        "blockGroups": "array"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
       },
       "statuses": [
         "200"
@@ -7675,6 +7877,7 @@
         "tasks[].habit_ask": "bool",
         "tasks[].habit_color": "string",
         "tasks[].habit_graduated_at": "nullable_number",
+        "tasks[].habit_paused": "string",
         "tasks[].habit_period": "string",
         "tasks[].habit_step": "number",
         "tasks[].habit_target": "number",
@@ -7740,6 +7943,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -8358,6 +8562,41 @@
       },
       "response": {
         "uploaded": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PATCH /api/v1/block-groups/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "blockInFocus": "string",
+        "blockOnSchedule": "string",
+        "dailyLimitMinutes": "string",
+        "dailyLimitOn": "string",
+        "domains": "string",
+        "enabled": "string",
+        "name": "string",
+        "position": "string",
+        "scheduleDays": "string",
+        "scheduleFrom": "string",
+        "scheduleTo": "string"
+      },
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
       },
       "statuses": [
         "200"
@@ -9137,6 +9376,7 @@
         "habit_ask": "bool?",
         "habit_color": "string?",
         "habit_graduated_at": "nullable_number?",
+        "habit_paused": "string?",
         "habit_period": "string?",
         "habit_step": "number?",
         "habit_target": "number?",
@@ -9198,6 +9438,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -9888,6 +10129,42 @@
       },
       "statuses": [
         "200"
+      ]
+    },
+    "POST /api/v1/block-groups": {
+      "policy": "signed-in",
+      "request": {
+        "blockInFocus": "string",
+        "blockOnSchedule": "string",
+        "dailyLimitMinutes": "string",
+        "dailyLimitOn": "string",
+        "domains": "string",
+        "enabled": "string",
+        "name": "string",
+        "position": "string",
+        "scheduleDays": "string",
+        "scheduleFrom": "string",
+        "scheduleTo": "string"
+      },
+      "response": {
+        "blockInFocus": "boolean",
+        "blockOnSchedule": "boolean",
+        "createdAt": "number",
+        "dailyLimitMinutes": "number",
+        "dailyLimitOn": "boolean",
+        "domains": "array",
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "scheduleDays": "array",
+        "scheduleFrom": "string",
+        "scheduleTo": "string",
+        "updatedAt": "number"
+      },
+      "statuses": [
+        "200",
+        "201"
       ]
     },
     "POST /api/v1/calendar-feeds/feed": {
@@ -12536,6 +12813,7 @@
         "habit_ask": "bool?",
         "habit_color": "string?",
         "habit_graduated_at": "nullable_number?",
+        "habit_paused": "string?",
         "habit_period": "string?",
         "habit_step": "number?",
         "habit_target": "number?",
@@ -12597,6 +12875,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",

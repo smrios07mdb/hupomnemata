@@ -13,6 +13,8 @@ import { PhoneHeader } from '../components/PhoneHeader'
 export interface PhoneTaskViewProps {
   /** The title: the screen passes its field, a story a heading. */
   title: ReactNode
+  /** The task's title for the page's heading, where `title` is a field. */
+  heading?: string
   done: boolean
   priority: 1 | 2 | 3 | 4
   /** A task the person may not change: the check is off. */
@@ -68,6 +70,8 @@ export function PhoneTaskView(p: PhoneTaskViewProps) {
         trailing={<>{p.steps}{p.menu}</>} />
 
       <div className="flex flex-col gap-5 px-4 pb-8 pt-3">
+        {/* The page's one level-one heading: the visible title is a field, which a heading cannot hold. */}
+        {p.heading !== undefined && <h1 className="sr-only">{p.heading}</h1>}
         {p.notice}
         <div className="flex items-start gap-1">
           <button type="button" aria-pressed={p.done} disabled={p.readOnly} aria-label={p.done ? t('Reopen task') : t('Complete task')} onClick={p.onToggle} data-phone-check

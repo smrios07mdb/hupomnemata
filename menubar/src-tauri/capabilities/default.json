@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The popover window: core defaults (events), registering / unregistering the scratchpad hotkey (chunk 93), and HTTP to the OpenTodo server only: fly.dev, or a server on this Mac (Hupomnemata P6, D10). The app's own commands live in src/lib.rs; keychain_get, keychain_set and keychain_clear (src/keychain.rs) answer this window only.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://hupomnemata.fly.dev/*"
+        },
+        {
+          "url": "http://127.0.0.1:*/*"
+        },
+        {
+          "url": "http://localhost:*/*"
+        }
+      ]
+    }
+  ]
+}

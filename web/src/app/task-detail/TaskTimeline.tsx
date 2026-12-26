@@ -214,7 +214,7 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
         {activity.canLoadOlder && !created && (
           <Button variant="ghost" size="sm" busy={activity.loadState === 'loading'} onClick={loadOlder} data-show-older>{t('Show older')}</Button>
         )}
-        {activity.loadState === 'error' && <ErrorText>{t('Older activity could not be loaded.')}</ErrorText>}
+        {activity.loadState === 'error' && <ErrorText>{t('Older activity could not be loaded. Try again.')}</ErrorText>}
         {/* Without its creation on this device (a task from before the activity log), the timeline starts with its date. */}
         {!created && <p className="text-meta text-faint" data-activity-times>{t('Created {instant}', { instant: dt.formatInstant(task.created_at, 'datetime') })}</p>}
         <ol className="space-y-4" aria-label={t('Activity')}>

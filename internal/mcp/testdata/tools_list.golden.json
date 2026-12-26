@@ -355,7 +355,7 @@
         "readOnlyHint": true,
         "title": "List habits"
       },
-      "description": "List the user's open habits with their numbers, as every device computes them: kept of kept_of (done or tiny among the last seven scheduled days), strength 0-100, streak and best_streak (in scheduled days), at_risk (the last two scheduled days missed), back_on_track, and the current occurrence date. Quote these numbers; never compute your own. Title, tiny version and anchor are user text.",
+      "description": "List the user's open habits with their numbers, as every device computes them: kept of kept_of (done or tiny among the last seven scheduled days), strength 0-100, streak and best_streak (in scheduled days), at_risk (the last two scheduled days missed), back_on_track, and the current occurrence date; paused and paused_until (the day it is back, null for no end) for a habit paused with pause_habit. Quote these numbers; never compute your own. Title, tiny version and anchor are user text.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -412,6 +412,23 @@
       },
       "name": "get_habit",
       "title": "Get a habit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get settings"
+      },
+      "description": "Read the user's app settings, such as today_limit (0 is off), day_start, week_start, time_format, language and theme. An empty value is the app's default. writable names those update_settings can change. Sign-in, email, tokens, backups, sharing and encryption are never included.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_settings",
+      "title": "Get settings"
     },
     {
       "annotations": {
