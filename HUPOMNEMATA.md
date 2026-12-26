@@ -136,6 +136,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/habitActions.ts`: an import and two lines in `resume`. `web/src/lib/reminderWatcher.ts`: an import and one line in `dueReminders`.
   - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it. `HabitsScreen.tsx`, `HabitBoard.tsx` and `web/src/phone/screens/PhoneHabits.tsx`: `HabitPausedRow` for a paused habit, with imports; `shared.ts`: its export.
   - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
+- Repeats on the right day (`openspec/changes/archive/2026-12-26-repeats-on-the-right-day/`). Offer it upstream; drop these when upstream has its own fix:
+  - The user's day for a server completion: `completionDay` in `internal/httpapi/away.go`, used in place of `localToday(s.now())` in `collections.go`, `occurrences.go`, `occurrence_actions.go`, `series_split.go`, `publiclinks.go` and `taskpages_public.go` beside it, and as `Today` in `server.go` and `internal/httpapi/davroutes/` (`davroutes.go`, `view.go`, `write.go`, `occurrences.go`).
+  - `internal/agenttools/registry.go`, `internal/httpapi/mcp.go` and `routines.go`: no `LocalToday`. `internal/agenttools/write_tasks.go`: `habitToday` in its place. `write.go` there: the `timezone` text of `complete_tasks`, with its golden files and `web/src/lib/assistantDevice/manifest.json`.
+  - A late habit: `recordDay` and `planLate` in `internal/habits/view.go`, `MovedTo` in `internal/sync/occurrences.go`, `planLate` in `web/src/lib/habitLog.ts`, its use in `checkIn` in `web/src/lib/habitActions.ts`.
+  - One occurrence completed: `writeOccurrencePlan` in `occurrence_actions.go`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
+  - `localUntil` in `internal/caldav/decode.go`.
+  - Tests beside these, `docs/api.md`, `docs/caldav.md`, `docs/mcp.md`, `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`, and the `habits`, `recurring-tasks` and `caldav-sync` specs.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 
