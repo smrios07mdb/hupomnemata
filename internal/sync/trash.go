@@ -541,9 +541,15 @@ func (s *Service) purgeTx(ctx context.Context, actor string, pick func(tx *sql.T
 	if err != nil {
 		return res, err
 	}
+	if err := s.hupoKeepTasks(ctx, tx, targets); err != nil {
+		return res, fmt.Errorf("keep undeleted tasks: %w", err)
+	}
 	all, err := expandPurge(ctx, tx, targets)
 	if err != nil {
 		return res, err
+	}
+	if err := s.hupoMarkMoved(ctx, tx, all); err != nil {
+		return res, fmt.Errorf("mark moved completions: %w", err)
 	}
 	now := s.now().UnixMilli()
 	touched := map[string]bool{}
