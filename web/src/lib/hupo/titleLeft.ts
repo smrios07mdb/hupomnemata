@@ -36,12 +36,14 @@ export async function whatIsLeft({ id, plan, at, was }: Unsaved): Promise<{ task
   // The repeat rule is written last: once it has been, nothing is left.
   if (recurrence && later('recurrence')) return null
 
-  const names = [...Object.keys(fields), ...(plan.labels.length ? ['labels'] : [])]
+  const labels = plan.labels.length ? (await db.labels.toArray()).filter((l) => !l.deleted_at) : []
+  const tagged = plan.labels.every((name) => found.labels.includes(findLabel(name, labels)?.id ?? ''))
+  // Labels the task already holds are not written again, so their field gets no new stamp.
+  const names = [...Object.keys(fields), ...(!tagged || (plan.labels.length && later('labels')) ? ['labels'] : [])]
   const written = names.filter(later)
   if (written.length) {
-    const labels = (await db.labels.toArray()).filter((l) => !l.deleted_at)
     const holds = (f: string) => {
-      if (f === 'labels') return plan.labels.every((name) => found.labels.includes(findLabel(name, labels)?.id ?? ''))
+      if (f === 'labels') return tagged
       const wanted = f === 'due' && fields.due
         ? dueOnTaskDay(fields.due, found.due, { timeOnly: plan.timeOnly, deadline: fields.deadline })
         : fields[f as keyof typeof fields]

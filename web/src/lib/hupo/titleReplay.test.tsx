@@ -8,6 +8,7 @@ import { commitTitleEdit } from '../../app/titleEdit'
 import { waitFor } from '../../ui/test-utils'
 import { db, useDatabase } from '../db'
 import { uuid } from '../ids'
+import { createLabel } from '../labels'
 import type { EditPlan } from '../nlp/edit'
 import * as ops from '../ops'
 import { stopSync, startSync } from '../sync'
@@ -188,6 +189,22 @@ describe('an edit cut off between its steps', () => {
     expect((await task(id)).recurrence).toBe('every week')
     expect((await task(id)).labels).toHaveLength(1)
     expect(await db.reminders.where('task_id').equals(id).toArray()).toHaveLength(1)
+  })
+
+  it.each([
+    ['before the repeat rule', 'every week', () => vi.spyOn(ops, 'setRecurrence')],
+    ['as soon as the title is saved', undefined, () => vi.spyOn(db.assistantUndo, 'put')],
+  ] as const)('adds one reminder when the task had the typed label, closed %s', async (_, recurrence, step) => {
+    const garden = await createLabel({ name: 'garden' })
+    const id = await ops.createTask({ title: 'Water the plants', labels: [garden] })
+    const edit: EditPlan = { patch: { title: 'Water the ferns', ...(recurrence ? { recurrence } : {}) }, labels: ['garden'], reminders: [{ kind: 'offset', minutes: 30 }] }
+    await cutOff(id, edit, step())
+    expect(await db.reminders.where('task_id').equals(id).toArray()).toHaveLength(1)
+    await start()
+    expect(await db.reminders.where('task_id').equals(id).toArray()).toHaveLength(1)
+    expect((await db.outbox.toArray()).filter((o) => o.entityId === id && o.value === 'Water the ferns')).toHaveLength(1)
+    expect(await task(id)).toMatchObject({ title: 'Water the ferns', labels: [garden], recurrence: recurrence ?? null })
+    expect(noted()).toBeNull()
   })
 
   it('keeps a newer title made after a move', async () => {
