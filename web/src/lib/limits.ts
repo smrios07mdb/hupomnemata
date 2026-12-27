@@ -8,9 +8,14 @@ import { wins } from './hlc'
 import { t } from './i18n/catalog'
 import { ENTITIES, type Clock, type Entity, type Op, type Rejection } from './types'
 
-const HELD_KEY = 'heldOps'
+export const HELD_KEY = 'heldOps'
 /** How often held ops are offered to the server again. */
 export const HELD_RETRY_MS = 60_000
+
+/** The server's refusal of a comment over 60 a minute (internal/sync/comments.go). */
+export const RATE_LIMITED = 'rate_limited'
+/** The server's window is a minute from its first comment: a minute after a refusal it is over. */
+export const COMMENT_WAIT_MS = 61_000
 
 /** Whether a refusal reason names a server limit rather than a verdict on the change. */
 export function isLimitReason(reason: string): boolean {
@@ -27,7 +32,7 @@ export const UNKNOWN_FIELD_REASON = 'unknown_field'
 
 /** Whether a refusal keeps the change on this device, held and offered again later. */
 export function isHeldReason(reason: string): boolean {
-  return isLimitReason(reason) || reason === UNKNOWN_FIELD_REASON
+  return isLimitReason(reason) || reason === UNKNOWN_FIELD_REASON || reason === RATE_LIMITED
 }
 
 /** The sentence the sync status shows for a limit. */
@@ -69,6 +74,13 @@ export async function holdOps(sent: Op[], limited: Rejection[]): Promise<number>
   })
 }
 
+const creationsOf = (held: Op[]) => new Set(held.filter((o) => o.field === 'author_id').map((o) => `${o.entity}:${o.entityId}`))
+
+/** The held items the server has never received, as `entity:id`. */
+export async function heldCreations(): Promise<Set<string>> {
+  return creationsOf(await getMeta<Op[]>(HELD_KEY, []))
+}
+
 export async function heldCount(): Promise<number> {
   return (await getMeta<Op[]>(HELD_KEY, [])).length
 }
@@ -94,8 +106,9 @@ export async function requeueHeld(): Promise<number> {
     const live: Op[] = []
     const kept: Op[] = []
     const locked = new Set(before.map((o) => o.entity))
+    const creations = creationsOf(held)
     for (const op of held) {
-      const fate = await fateOf(op, locked)
+      const fate = await fateOf(op, locked, creations)
       if (fate === 'send') live.push(op)
       else if (fate === 'keep') kept.push(op)
     }
@@ -112,14 +125,15 @@ function isEntity(e: string): e is Entity {
 /**
  * What happens to a held op now: offered again, dropped because a newer write of its
  * field wins, or kept held while its row is in the Trash, so a restore does not lose it.
+ * A comment or file the server never saw goes whole: its deletion alone would be refused.
  */
-async function fateOf(op: Op, tables: ReadonlySet<string>): Promise<'send' | 'drop' | 'keep'> {
+async function fateOf(op: Op, tables: ReadonlySet<string>, creations: ReadonlySet<string>): Promise<'send' | 'drop' | 'keep'> {
   // An op held after the first read may name a table outside the transaction: it goes again.
   if (!isEntity(op.entity) || !tables.has(op.entity)) return 'send'
   const row = await tableOf(op.entity).get(op.entityId)
   if (!row) return 'send'
   const c = ((row._clock ?? {}) as Clock)[op.field]
   if (c && wins(c.ts, c.device, op)) return 'drop'
-  if (op.field !== 'deleted_at' && row.deleted_at != null) return 'keep'
+  if (op.field !== 'deleted_at' && row.deleted_at != null && !creations.has(`${op.entity}:${op.entityId}`)) return 'keep'
   return 'send'
 }
