@@ -1,0 +1,1 @@
+- **Today's note keeps both devices' writing.** Begun on two devices before they synced, only one side showed. Also: letters typed while you change day stay in their own day, and a day opened from the Trash gets its files back.

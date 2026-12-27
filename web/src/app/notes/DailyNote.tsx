@@ -2,8 +2,8 @@
 // /notes/day/<day>. A day with a note shows it as any note, with ‹ and › (and
 // [ and ] outside text fields) to the previous and next day. A day without one
 // shows its draft, the filled template, and writes the note only at the first
-// change (D3): the key typed or the text pasted is applied once the editor opens.
-import { Suspense, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+// change (D3): the key typed or the text pasted is written into the new note.
+import { Suspense, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { dailyDraft, dailyNoteId, dailyTemplateOf, dailyTitle, ensureDailyNote, shiftDay, type DailyDraft } from '../../lib/dailyNotes'
 import { t } from '../../lib/i18n'
 import { useUserPrefsRow } from '../../lib/localData'
@@ -70,7 +70,8 @@ function useDaily(day: string) {
   const key = JSON.stringify(template)
   const { data: draft } = useLoaded<DailyDraft | null>(() => dailyDraft(day, template), [day, key], { initial: null }) // eslint-disable-line react-hooks/exhaustive-deps -- the template by its content
   const live = note && !note.deleted_at ? note : null
-  return { id, note: live, loading: note === undefined, draft, prefs }
+  // The account is read anew for each day on screen; before it is known, no draft stands in for the day's note.
+  return { id, note: live, loading: !me || note === undefined, draft, prefs }
 }
 
 /**
@@ -83,6 +84,11 @@ export function DraftBody({ day, draft, onCreating }: { day: string; draft: Dail
   const prefs = useUserPrefsRow()
   const creating = useAction()
   const typed = useRef<string | null>(null)
+  const shown = useRef(false)
+  useEffect(() => {
+    shown.current = true
+    return () => { shown.current = false }
+  }, [])
   const start = (text: string) => {
     if (typed.current !== null) {
       typed.current += text
@@ -91,11 +97,10 @@ export function DraftBody({ day, draft, onCreating }: { day: string; draft: Dail
     typed.current = text
     onCreating?.(true)
     act(creating.act(async () => {
-      let written = 0
       try {
-        const id = await ensureDailyNote(day, prefs, Date.now(), () => typed.current ?? '', (n) => { written = n })
-        // The caret goes to the end, after any key typed while the note was written.
-        if (id) typeOnOpen(id, (typed.current ?? '').slice(written))
+        const id = await ensureDailyNote(day, prefs, Date.now(), () => typed.current ?? '')
+        // The caret goes to the end, after what was typed; not once another day is on screen.
+        if (id && shown.current) typeOnOpen(id, '')
       } finally {
         typed.current = null
         onCreating?.(false)
@@ -148,7 +153,8 @@ export function DailyNotePage({ day }: { day: string }) {
   return (
     <PageBody width="form" data-daily-note={day}>
       <PageHeader title={dailyTitle(day)} titleInBody back={{ label: t('Notes'), onClick: toList }} menu={<DailyActions day={day} />} />
-      <DailyContent day={day} />
+      {/* A day of its own: its draft, its typed keys and its editor are not the next day's (daily-note-both-sides). */}
+      <DailyContent key={day} day={day} />
     </PageBody>
   )
 }

@@ -5,10 +5,13 @@
 // fold-back builds the document (D2). The creation folds under a name of its day
 // and text, not the write's clock (richtext.ts foldBack), so two devices, or a
 // device and the routine step, that create the same day build the same body and
-// what each side types into it merges ("Two devices offline").
+// what each side types into it merges ("Two devices offline"). So the creation
+// holds the template alone; what was typed is an edit after it (hupo/dailyTyping).
 import { addDaysISO } from './dates'
 import { db } from './db'
 import { DAILY_TITLE, dailyNoteId } from './dailyNoteId'
+import { planNoteRestore } from './hupo/noteRestore'
+import { writeTyped } from './hupo/dailyTyping'
 import { builtinNoteTemplates, builtinText, fillContextNow, fillTemplate } from './noteTemplates'
 import { foldNote, mutateMany, type Change } from './ops'
 import { currentUserId } from './sharing'
@@ -64,14 +67,14 @@ export async function dailyDraft(day: string, template: DailyTemplate, now = Dat
 /**
  * The changes that bring `day`'s note into being for `userId`: a new note with
  * the draft's title, text only and labels, `day` and the setting's project
- * (D2); a note of that day in the Trash comes back instead, as it is (spec
- * "Deleted and opened again"); a live one needs nothing.
+ * (D2); a note of that day in the Trash comes back instead, as it is, with the
+ * files removed with it (spec "Deleted and opened again"); a live one needs nothing.
  */
 export async function planDailyNote(userId: string, day: string, prefs: Partial<UserPrefs> | null | undefined, draft: DailyDraft, now = Date.now()): Promise<Change[]> {
   const id = dailyNoteId(userId, day)
   const existing = await db.notes.get(id)
   if (existing && !existing.deleted_at) return []
-  if (existing) return [{ entity: 'note', entityId: id, patch: { deleted_at: null } }]
+  if (existing) return planNoteRestore(existing)
   const project = prefs?.daily_notes_project || null
   const projectRow = project ? await db.projects.get(project) : undefined
   const projectId = projectRow && !projectRow.deleted_at ? project : null
@@ -86,20 +89,18 @@ export async function planDailyNote(userId: string, day: string, prefs: Partial<
 
 /**
  * Writes `day`'s note when it does not exist yet (or brings it back) and builds its document; returns its id, or null when signed out.
- * `typed` is what was typed into the draft so far, read just before the write and written after the template's text,
- * so it is in the note's first document (GitHub issue #3021); `wrote` says how much of it went in.
+ * `typed` answers what was typed into the draft so far; it is written after that, as an edit of the
+ * note's document, keys pressed meanwhile included (GitHub issue #3021).
  */
-export async function ensureDailyNote(day: string, prefs: Partial<UserPrefs> | null | undefined, now = Date.now(), typed?: () => string, wrote?: (n: number) => void): Promise<string | null> {
+export async function ensureDailyNote(day: string, prefs: Partial<UserPrefs> | null | undefined, now = Date.now(), typed?: () => string): Promise<string | null> {
   const userId = await currentUserId()
   if (!userId) return null
   const notes = await db.notes.toArray()
   const draft = await dailyDraft(day, dailyTemplateOf(prefs, notes), now)
-  const text = (await db.notes.get(dailyNoteId(userId, day))) ? '' : typed?.() ?? ''
-  const changes = await planDailyNote(userId, day, prefs, { ...draft, description: draft.description + text }, now)
-  wrote?.(text.length)
-  if (changes.length) {
-    await mutateMany(changes)
-    await foldNote('note', dailyNoteId(userId, day))
-  }
-  return dailyNoteId(userId, day)
+  const id = dailyNoteId(userId, day)
+  const changes = await planDailyNote(userId, day, prefs, draft, now)
+  if (changes.length) await mutateMany(changes)
+  if (changes.length || typed) await foldNote('note', id)
+  if (typed) await writeTyped(id, typed)
+  return id
 }
