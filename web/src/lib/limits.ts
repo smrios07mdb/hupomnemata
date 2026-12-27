@@ -6,12 +6,16 @@
 import { db, getMeta, setMeta, tableOf } from './db'
 import { wins } from './hlc'
 import { t } from './i18n/catalog'
-import { heldCreations, RATE_LIMITED } from './hupo/commentWait'
 import { ENTITIES, type Clock, type Entity, type Op, type Rejection } from './types'
 
 export const HELD_KEY = 'heldOps'
 /** How often held ops are offered to the server again. */
 export const HELD_RETRY_MS = 60_000
+
+/** The server's refusal of a comment over 60 a minute (internal/sync/comments.go). */
+export const RATE_LIMITED = 'rate_limited'
+/** The server's window is a minute from its first comment: a minute after a refusal it is over. */
+export const COMMENT_WAIT_MS = 61_000
 
 /** Whether a refusal reason names a server limit rather than a verdict on the change. */
 export function isLimitReason(reason: string): boolean {
@@ -95,7 +99,7 @@ export async function requeueHeld(): Promise<number> {
     const live: Op[] = []
     const kept: Op[] = []
     const locked = new Set(before.map((o) => o.entity))
-    const creations = heldCreations(held)
+    const creations = new Set(held.filter((o) => o.field === 'author_id').map((o) => `${o.entity}:${o.entityId}`))
     for (const op of held) {
       const fate = await fateOf(op, locked, creations)
       if (fate === 'send') live.push(op)

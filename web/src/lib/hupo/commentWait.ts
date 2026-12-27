@@ -7,11 +7,6 @@
 import { db, getMeta, setMeta, type OutboxOp } from '../db'
 import type { Op } from '../types'
 
-/** The server's refusal of a comment over the limit (internal/sync/comments.go). */
-export const RATE_LIMITED = 'rate_limited'
-/** The server's window is a minute from its first comment: a minute after a refusal it is over. */
-export const COMMENT_WAIT_MS = 61_000
-
 const keyOf = (o: Op) => `${o.entity}:${o.entityId}`
 const isNewComment = (o: Op) => o.entity === 'comment' && o.field === 'author_id'
 
@@ -51,9 +46,4 @@ export function outboxToSend(heldKey: string): Promise<OutboxOp[]> {
     await holdBehindComments(heldKey)
     return db.outbox.orderBy('local').toArray()
   })
-}
-
-/** The held comments and files the server has never seen: deleted meanwhile, they still go whole. */
-export function heldCreations(held: Op[]): Set<string> {
-  return new Set(held.filter((o) => (o.entity === 'comment' || o.entity === 'attachment') && o.field === 'author_id').map(keyOf))
 }

@@ -23,7 +23,7 @@ import { sweepInbox } from './shareInbox'
 import { refreshEvents } from './calendarFeeds'
 import { ENTITIES, type Clock, type Op, type RowEncryption, type SyncResponse, type SyncState } from './types'
 import { isEnabled, loadEncryptionState, refreshFromServer, syncBlocked } from './e2ee'
-import { HELD_KEY, HELD_RETRY_MS, heldCount, holdOps, limitMessage, UNKNOWN_FIELD_REASON, requeueHeld, splitRejected } from './limits'
+import { COMMENT_WAIT_MS, HELD_KEY, HELD_RETRY_MS, heldCount, holdOps, RATE_LIMITED, limitMessage, UNKNOWN_FIELD_REASON, requeueHeld, splitRejected } from './limits'
 import { catchUpEncryption, decryptIncoming, holdSealedIncoming, LockedError, markSent, normalizeOnSight, prepareOutgoing, reconcileMode, runMigration } from './e2eeSync'
 import { t } from './i18n'
 import { uuid } from './ids'
@@ -35,8 +35,6 @@ import { createStore } from './store'
 import { holdLiveSnapshots } from './liveSnapshot'
 import { markFirstSyncIdle, perfMarkAfterPaint, REMOTE_APPLIED } from './perfMarks'
 import { planBatches } from './outboxBatches'
-import { COMMENT_WAIT_MS, holdBehindComments, outboxToSend, RATE_LIMITED } from './hupo/commentWait'
-import { isPastKindsPage, pastKindsApplied, pastKindsWanted } from './hupo/pastKinds'
 import { quiet, registerStream } from './quietStreams'
 
 /** Poll interval while the live channel is disconnected (the historical default). */
@@ -236,7 +234,7 @@ function isSyncResponse(v: unknown): v is SyncResponse {
     && typeof r.cursor === 'number' && Number.isFinite(r.cursor) && typeof r.hasMore === 'boolean'
     && (r.serverTime === undefined || typeof r.serverTime === 'number')
     && (r.backfillSeq === undefined || typeof r.backfillSeq === 'number')
-    && isPastKindsPage(r.pastKinds) && list(r.rejected) && list(r.memberships) && list(r.purged) && list(r.workspaces)
+    && list(r.rejected) && list(r.memberships) && list(r.purged) && list(r.workspaces)
     && ((r.rejected ?? []) as unknown[]).every((x) => typeof x === 'object' && x !== null && typeof (x as { id?: unknown }).id === 'string' && typeof (x as { reason?: unknown }).reason === 'string')
 }
 
@@ -247,6 +245,12 @@ function isSyncResponse(v: unknown): v is SyncResponse {
  */
 export function reservedDevice(device: string): boolean {
   return device === 'server' || device.startsWith('server:') || /^(agent|caldav|public|issues|page|rule|calsync|a2a):/.test(device)
+}
+
+/** The outbox to plan from. Only while something is held may a part of it have to wait (hupo/commentWait). */
+async function outboxToSend(): Promise<OutboxOp[]> {
+  if ((await heldCount()) > 0) return (await import('./hupo/commentWait')).outboxToSend(HELD_KEY)
+  return db.outbox.orderBy('local').toArray()
 }
 
 /** Releases the live data a long pull holds (holdLiveSnapshots). */
@@ -332,7 +336,7 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
     if (sinceRetry >= HELD_RETRY_MS || sinceRetry < 0) {
       lastHeldRetry = Date.now()
       // Comments written since go behind the ones that wait, then all are queued in order.
-      await holdBehindComments(HELD_KEY)
+      if ((await heldCount()) > 0) await (await import('./hupo/commentWait')).holdBehindComments(HELD_KEY)
       await requeueHeld()
       alive()
     }
@@ -347,7 +351,7 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
     let planned: number[][] = []
     for (;;) {
       const cursor = await getMeta<number>('cursor', 0)
-      if (planned.length === 0) planned = planBatches(await outboxToSend(HELD_KEY)).map((b) => b.map((o) => o.local as number))
+      if (planned.length === 0) planned = planBatches(await outboxToSend()).map((b) => b.map((o) => o.local as number))
       const batch = (await db.outbox.bulkGet(planned.shift() ?? [])).filter((o): o is OutboxOp => o !== undefined)
       // A re-seed re-sends each field with the clock it was last written with. A field
       // written through REST, an AI assistant, CalDAV, a rule … carries a device the
@@ -363,7 +367,9 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // (notes-compaction-at-scale D3); kept across reloads until it ends.
       if (cursor === 0 && !(await getMeta<boolean>(FIRST_COPY_META, false))) await setMeta(FIRST_COPY_META, true)
       const firstCopy = await getMeta<boolean>(FIRST_COPY_META, false)
-      const pastKinds = await pastKindsWanted(cursor)
+      // Loaded on demand (first-load budget); without the file, a later exchange asks.
+      const past = await import('./hupo/pastKinds').catch(() => undefined)
+      const pastKinds = await past?.pastKindsWanted(cursor)
       alive()
       const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy, pastKinds)
       alive()
@@ -371,7 +377,8 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // was synced, so the outbox stays as it is (client-data-safety).
       if (!isSyncResponse(res)) throw new Error(t('The server sent an answer this app does not understand. Your changes stay on this device.'))
       // Past ops of kinds this app did not know before its update take the same path.
-      if (res.pastKinds) res.ops = [...res.pastKinds.ops, ...res.ops]
+      const page = pastKinds && past?.pageOf(res.pastKinds)
+      if (page) res.ops = [...page.ops, ...res.ops]
       // A long pull (more pages follow) holds the screen's live data, read
       // every few seconds instead of after every page (performance-10k D6).
       if (res.hasMore) {
@@ -510,13 +517,13 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       }
       alive()
       await setMeta('cursor', res.cursor)
-      await pastKindsApplied(pastKinds, res.pastKinds)
+      await past?.pastKindsApplied(pastKinds, page)
       if (firstCopy && !res.hasMore) await setMeta(FIRST_COPY_META, false)
       // Confirms a page of a joined project's history once it was applied (sync-convergence).
       await setMeta('backfillAck', res.backfillSeq ?? 0)
       const left = await db.outbox.count()
       publish({ pending: left })
-      if (!res.hasMore && !res.pastKinds?.more && left === 0) break
+      if (!res.hasMore && !page?.more && left === 0) break
     }
     await afterPull(alive, received)
   } catch (err) {

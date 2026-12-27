@@ -47,11 +47,10 @@ async function finish(): Promise<void> {
   })
 }
 
-/** Whether the answer carries no page, or a whole one. */
-export function isPastKindsPage(v: unknown): boolean {
-  if (v === undefined) return true
-  if (typeof v !== 'object' || v === null) return false
-  const p = v as Partial<PastKindsPage>
-  return Array.isArray(p.ops) && p.ops.every((o) => typeof o === 'object' && o !== null)
-    && typeof p.after === 'number' && Number.isFinite(p.after) && typeof p.more === 'boolean'
+/** The answer's page, or undefined when it is missing or malformed: then nothing counts as applied. */
+export function pageOf(v: unknown): PastKindsPage | undefined {
+  if (typeof v !== 'object' || v === null) return undefined
+  const p = v as PastKindsPage
+  const ok = Array.isArray(p.ops) && p.ops.every((o) => typeof o === 'object' && o !== null) && Number.isFinite(p.after) && typeof p.more === 'boolean'
+  return ok ? p : undefined
 }
