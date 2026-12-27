@@ -37,6 +37,8 @@ var (
 		with string
 	}{
 		{regexp.MustCompile(`\bserver:[0-9a-f]{8}\b`), "server:0a1b2c3d"},
+		// The mark of the waiting lines in a body version hashes their random ids.
+		{regexp.MustCompile(`(server:0a1b2c3d)\+[0-9a-f]{8}\b`), "${1}+4e5f6071"},
 		{regexp.MustCompile(`\b[0-9a-f]{32}\b`), "0a1b2c3d4e5f60718293a4b5c6d7e8f9"},
 	}
 )

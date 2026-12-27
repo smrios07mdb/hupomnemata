@@ -131,15 +131,7 @@ func (d *decrypter) fixNote(ctx context.Context, obj, u map[string]any) {
 	if _, ok := u["text"]; ok {
 		all = d.replace(ctx, u, "text", kind, id, "description") && all
 	}
-	if list, ok := u["appended"].([]any); ok {
-		for _, x := range list {
-			m, _ := x.(map[string]any)
-			aid, _ := m["id"].(string)
-			if m != nil && isPlaceholder(m["text"]) {
-				all = d.replace(ctx, m, "text", kind, id, "appends."+aid) && all
-			}
-		}
-	}
+	all = d.fixAppended(ctx, u, kind, id) && all
 	if obj["encrypted"] == true {
 		_, hasPreview := u["preview"]
 		_, hasSnippet := u["snippet"]
@@ -161,6 +153,20 @@ func (d *decrypter) fixNote(ctx context.Context, obj, u map[string]any) {
 			obj["encrypted"] = false
 		}
 	}
+}
+
+// fixAppended decrypts the waiting lines of a note (get_note, get_task).
+func (d *decrypter) fixAppended(ctx context.Context, u map[string]any, kind, id string) bool {
+	all := true
+	list, _ := u["appended"].([]any)
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		aid, _ := m["id"].(string)
+		if m != nil && isPlaceholder(m["text"]) {
+			all = d.replace(ctx, m, "text", kind, id, "appends."+aid) && all
+		}
+	}
+	return all
 }
 
 func joinSegments(segs []notesearch.Segment) string {

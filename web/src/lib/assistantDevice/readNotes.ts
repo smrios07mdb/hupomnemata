@@ -6,6 +6,7 @@
 // does for an account with end-to-end encryption (no note links), except that it
 // searches: it holds the decrypted notes, and they stay here.
 import { isCiphertext } from '../crypto'
+import { waitingMark } from '../hupo/waitingMark'
 import { pendingAppends } from '../noteAppends'
 import { noteText } from '../noteList'
 import { parseQuery, rankNotes, snippet, type SnippetSegment } from '../noteSearch'
@@ -44,14 +45,17 @@ interface NoteRow {
 const shown = (v: string) => (isCiphertext(v) ? PLACEHOLDER : v)
 const plain = (v: string) => (isCiphertext(v) ? '' : v)
 
-/** The body clock: the latest clock among the note fields and the appends, as "ts:device" ("0" when none). */
-export function bodyVersion(clock: Clock | undefined): { ts: number; version: string } {
+/** Text appended to a note that is not merged into it yet, oldest first (get_note, get_task). */
+export const waitingText = (r: Row) => pendingAppends(r as Parameters<typeof pendingAppends>[0]).map((p) => ({ id: p.id, text: shown(p.text) }))
+
+/** The body clock: the latest clock among the note fields and the appends, as "ts:device" ("0" when none), marked with the lines waiting to be merged. */
+export function bodyVersion(clock: Clock | undefined, appends: unknown): { ts: number; version: string } {
   let best: { ts: number; device: string } | null = null
   for (const [f, c] of Object.entries(clock ?? {})) {
     if (f !== 'description' && f !== 'notes_doc' && !f.startsWith('appends.')) continue
     if (!best || c.ts > best.ts || (c.ts === best.ts && c.device > best.device)) best = c
   }
-  return best && best.ts ? { ts: best.ts, version: `${best.ts}:${best.device}` } : { ts: 0, version: '0' }
+  return best && best.ts ? { ts: best.ts, version: `${best.ts}:${best.device}${waitingMark(appends)}` } : { ts: 0, version: '0' }
 }
 
 /** A note's text as plain-text readers show it (sync.PlainText), its description read through f. */
@@ -60,7 +64,7 @@ const textOf = (r: Row, f: (v: string) => string) => noteText({ ...(r as Paramet
 function noteRow(kind: Kind, r: Row, titleField: string): NoteRow {
   const appends = (r.appends ?? {}) as Record<string, unknown>
   const title = str(r, titleField)
-  const v = bodyVersion(r._clock as Clock | undefined)
+  const v = bodyVersion(r._clock as Clock | undefined, appends)
   const row: NoteRow = {
     kind, id: str(r, 'id'), title: shown(title), text: textOf(r, shown), plainT: plain(title), plainX: textOf(r, plain),
     projectId: '', labels: [], updated: v.ts || num(r, 'created_at'), version: v.version,
@@ -174,7 +178,7 @@ export async function getNote(snap: Snapshot, a: Args) {
   }
   if (!e) throw new ToolError('', 'note not found')
   const row = noteRow(kind, e, titleField)
-  const appended = pendingAppends(e as Parameters<typeof pendingAppends>[0]).map((p) => ({ id: p.id, text: shown(p.text) }))
+  const appended = waitingText(e)
   const pid = kind === 'project' ? id : str(e, 'project_id')
   return {
     note: {
