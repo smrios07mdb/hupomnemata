@@ -83,6 +83,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		// Workspaces of the exporting account (OpenSpec change workspaces);
 		// members and groups in it are never imported.
 		Workspaces []ExportedWorkspace `json:"workspaces"`
+		hupoOwnDoc                     // Hupomnemata: the other collections
 	}
 	if err := json.NewDecoder(r).Decode(&doc); err != nil {
 		return nil, &FileError{fmt.Sprintf("not a readable OpenTodo export: %v", err)}
@@ -144,6 +145,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 	add(KindProjectPrefs, "", doc.ProjectPrefs)
 	add(KindAttachment, "name", doc.Attachments)
 	add(KindTimeEntry, "", doc.TimeEntries)
+	hupoReadOwn(out, doc.hupoOwnDoc, add) // Hupomnemata
 	out.ExportedBy = doc.UserID
 	if files := countFileAttachments(doc.Attachments); files > 0 && opts.ownFiles == nil {
 		out.Notes = append(out.Notes, fmt.Sprintf("%d file %s not imported: the files are in the ZIP export (Settings → Data → Export with files)", files, plural(files, "attachment is", "attachments are")))

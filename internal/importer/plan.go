@@ -63,6 +63,8 @@ type State struct {
 	Rules []opsync.Entity
 	// Comments the account sees, deleted ones included (import-own-comments D4).
 	Comments []opsync.Entity
+	// hupo holds the other kinds of an own export (hupo_ownkinds.go).
+	hupo map[string][]opsync.Entity
 	// TaskPages maps the ids of the account's task pages to their task
 	// (import-own-comments D5).
 	TaskPages map[string]string
@@ -273,6 +275,9 @@ type planner struct {
 	ownComments                map[string]string
 	cappedComments             map[string]bool // own comments past MaxComments
 	foreignComments, ownCapped int
+
+	// fileNotes are the notes an own export holds (Hupomnemata).
+	fileNotes map[string]bool
 
 	// createdBySource maps a project row's source id to the id of the project this
 	// import creates (for view hints).

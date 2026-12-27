@@ -237,6 +237,9 @@ func (s *Service) loadState(ctx context.Context, uid, profile string) (*State, e
 		if st.BlockGroups, err = s.sync.List(ctx, uid, KindBlockGroup, true); err != nil { // Hupomnemata
 			return nil, err
 		}
+		if err := s.hupoLoadState(ctx, uid, st); err != nil { // Hupomnemata
+			return nil, err
+		}
 		if st.Comments, err = s.sync.List(ctx, uid, KindComment, true); err != nil {
 			return nil, err
 		}
@@ -634,7 +637,8 @@ func (s *Service) Undo(ctx context.Context, uid, id string) (*Job, error) {
 		return nil, err
 	}
 	undoKinds := []string{KindHabitTally, KindComment, KindAttachment, KindTimeEntry, KindReminder, KindTask, KindNote, KindField, KindSection, KindProject, KindLabel, KindView, KindRule, KindPlace, KindTheme, KindObjective, KindMemory}
-	undoKinds = append(undoKinds, KindBlockGroup) // Hupomnemata
+	undoKinds = append(undoKinds, KindBlockGroup)   // Hupomnemata
+	undoKinds = append(undoKinds, hupoUndoKinds...) // Hupomnemata
 	created := map[string]map[string]bool{}
 	for _, k := range undoKinds {
 		created[k] = map[string]bool{}

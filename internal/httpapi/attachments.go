@@ -720,7 +720,7 @@ func (s *Server) writeExportZip(w http.ResponseWriter, r *http.Request, uid stri
 	if s.blobs != nil {
 		for _, a := range attachments {
 			id := idOf(a["id"])
-			if a.Deleted() || isNullish(a["uploaded_at"]) || !blobs.ValidID(id) {
+			if a.Deleted() || hupoNoFile(a) || !blobs.ValidID(id) {
 				continue
 			}
 			f, _, err := s.blobs.Open(storedFile(a))

@@ -22,6 +22,7 @@ func (pl *planner) planOwn(rows []Row) []change {
 			fileTasks[row.SourceID] = true
 		}
 	}
+	pl.hupoIndex(rows) // Hupomnemata
 	capped := pl.planOwnComments(rows, fileTasks)
 	ownBlockGroup := pl.blockGroupCheck() // Hupomnemata
 	for i, row := range rows {
@@ -114,6 +115,10 @@ func (pl *planner) planOwn(rows []Row) []change {
 				continue
 			}
 		}
+		fields, ok := pl.hupoOwnFields(row, fields, fileTasks, res) // Hupomnemata
+		if !ok {
+			continue
+		}
 		if err := validateFields(row.Kind, row.SourceID, fields); err != nil {
 			res.Outcome, res.Reason = OutcomeError, err.Error()
 			continue
@@ -180,6 +185,8 @@ func (pl *planner) ownAttachment(row Row, fields []field, res *RowResult) ([]fie
 		switch f.name {
 		case "uploaded_at":
 			continue
+		case "file_id":
+			continue // Hupomnemata: the ZIP holds the bytes under the row's own id
 		case "author_id":
 			f.value = raw(pl.st.UserID)
 		case "comment_id":

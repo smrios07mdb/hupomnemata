@@ -85,7 +85,7 @@ This is tested too. The calls the web app's sync client (which the phone apps ru
 
 Every 1.x server writes exports with `"format":"opentodo-export"` and `"version":1`, and imports every version 1 export written by any 0.x or 1.x release.
 
-Each upgrade fixture keeps the export its version wrote, and CI imports every one of them into an empty account: every project, section, label, task, reminder and time entry must arrive, and workspaces other than the default one are created. A comment keeps its author, so the fixtures' comments, written by another account, are counted in the preview and not imported; the same file with its comments written by the importing account brings every one of them back.
+Each upgrade fixture keeps the export its version wrote, and CI imports every one of them into an empty account: every project, section, label, task, reminder and time entry must arrive, and workspaces other than the default one are created. Comments written by the account that made the export come back as the importing account's (exports before 0.9 do not name that account, so theirs are counted and left out); comments written by anyone else are counted in the preview and not imported.
 
 ## Versioning
 

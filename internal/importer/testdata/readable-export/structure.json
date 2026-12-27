@@ -264,5 +264,8 @@
   "review": [],
   "project_prefs": [],
   "attachments": [],
-  "time_entries": []
+  "time_entries": [],
+  "frames": [],
+  "slots": [],
+  "habit_tallies": []
 }

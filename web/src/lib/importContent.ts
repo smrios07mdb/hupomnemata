@@ -16,6 +16,7 @@ import { api } from './api'
 import { isEnvelope } from './crypto'
 import { db, getMeta, setMeta, tableOf, type EntityRow } from './db'
 import { BLOCK_GROUPS, blockGroupRows } from './hupo/blockGroupImport'
+import { HUPO_IMPORTED } from './hupo/importKinds'
 import { uuid } from './ids'
 import { membershipMap } from './sharing'
 import { contentToString, isContentField } from './e2eeEnvelope'
@@ -28,6 +29,7 @@ const IMPORTED: Readonly<Record<string, Entity>> = {
   labels: 'label', places: 'place', projects: 'project', sections: 'section', fields: 'field', tasks: 'task', notes: 'note',
   comments: 'comment', reminders: 'reminder', views: 'view', rules: 'rule', themes: 'theme', objectives: 'objective', memory: 'memory',
   user_prefs: 'user_prefs', review: 'review', project_prefs: 'project_prefs', attachments: 'attachment', time_entries: 'time_entry',
+  ...HUPO_IMPORTED,
 }
 
 /** Top-level keys of the export that are structure, not content. */
@@ -62,7 +64,7 @@ export interface SplitExport {
   titles: Record<string, string>
 }
 
-const PROJECT_CHILD: readonly Entity[] = ['task', 'section', 'field', 'note', 'rule']
+const PROJECT_CHILD: readonly Entity[] = ['task', 'section', 'field', 'note', 'rule', 'form']
 const TASK_CHILD: readonly Entity[] = ['comment', 'time_entry', 'attachment']
 
 /**
@@ -452,6 +454,11 @@ async function personal(entity: Entity, row: EntityRow, personalProject: (pid: u
   if (entity === 'project') return personalProject(row.id)
   if (PROJECT_CHILD.includes(entity)) return personalProject(row.project_id)
   if (TASK_CHILD.includes(entity)) {
+    // Hupomnemata: a comment on a note follows the note's project, not the person's own scope.
+    if (row.note_id) {
+      const note = await tableOf('note').get(String(row.note_id))
+      return !!note && personalProject(note.project_id)
+    }
     const taskId = row.task_id as string | null | undefined
     if (!taskId) return true
     const task = await tableOf('task').get(taskId)

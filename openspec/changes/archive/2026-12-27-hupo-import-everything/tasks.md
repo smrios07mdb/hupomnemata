@@ -1,0 +1,6 @@
+- [x] 1. Round-trip test over every exported kind, failing before the fix.
+- [x] 2. Import frames, slots, habit amounts, goals with links and values, Resurface dates and request forms; undo them.
+- [x] 3. Import comments on notes, and the exporting account's comments as the importer's.
+- [x] 4. Keep a moved note's file in the ZIP export and restore it.
+- [x] 5. Carry the kinds through the encrypted-account import and the readable copy.
+- [x] 6. Name what is left out in `docs/import.md`.
