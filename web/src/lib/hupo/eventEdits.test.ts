@@ -451,6 +451,68 @@ describe('Undo of a delete, after it arrived', () => {
   })
 })
 
+/** Hold the next event list request; `release` lets it through, or loses its answer. */
+function slowLookup() {
+  const list = server.list.getMockImplementation()!
+  let release: (lost?: boolean) => void = () => {}
+  const held = new Promise<boolean | undefined>((r) => { release = r })
+  let asked = false
+  server.list.mockImplementationOnce(async (from: string, to: string) => {
+    asked = true
+    if (await held) throw new TypeError('Failed to fetch')
+    return list(from, to)
+  })
+  return { asked: () => vi.waitFor(() => expect(asked).toBe(true)), release }
+}
+/** Press Undo while the device asks what became of a delete, then let the question through. */
+async function undoDuring(lookup: ReturnType<typeof slowLookup>, lost = false) {
+  await lookup.asked()
+  expect(await cancelEventDelete(ev)).toBe(true)
+  lookup.release(lost)
+}
+
+describe('Undo while the device looks up a delete that arrived', () => {
+  it('says so when the answer was just lost', async () => {
+    const lookup = slowLookup()
+    calendar.fate('lose-answer')
+    await deleteDue()
+    void flushEventEdits()
+    await undoDuring(lookup)
+    await gone()
+    expect(calendar.writes).toHaveLength(2)
+  })
+
+  it('says so when the delete had already failed', async () => {
+    calendar.fate('lose-answer')
+    server.list.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await deleteDue()
+    await vi.waitFor(async () => { await flushEventEdits(); expect((await db.eventOutbox.toArray())[0]?.failed).toBeTruthy() })
+    notices.length = 0
+    const lookup = slowLookup()
+    void flushEventEdits()
+    await undoDuring(lookup)
+    await gone()
+  })
+
+  it('says so when that lookup gets no answer either', async () => {
+    const lookup = slowLookup()
+    calendar.fate('lose-answer')
+    await deleteDue()
+    void flushEventEdits()
+    await undoDuring(lookup, true)
+    await gone()
+  })
+
+  it('says so when only the calendar knows yet that it is deleted', async () => {
+    const lookup = slowLookup()
+    calendar.fate('calendar-silent')
+    await deleteDue()
+    void flushEventEdits()
+    await undoDuring(lookup)
+    await gone()
+  })
+})
+
 /** The event at 12:00 on another day, as someone moved it in their calendar app. */
 const movedTo = (date: string) => ({ start: { ...when('12:00'), date }, end: { ...when('12:30'), date } })
 const CHANGED = 'Standup changed in your calendar; your edit was not applied'
