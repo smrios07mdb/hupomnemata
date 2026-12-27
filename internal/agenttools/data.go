@@ -470,16 +470,18 @@ type originOut struct {
 }
 
 type taskOut struct {
-	ID         string   `json:"id"`
-	Untrusted  taskText `json:"untrusted_text"`
-	ProjectID  *string  `json:"project_id"`
-	SectionID  *string  `json:"section_id,omitempty"`
-	ParentID   *string  `json:"parent_id,omitempty"`
-	Priority   int      `json:"priority"`
-	Due        *dueOut  `json:"due"`
-	Overdue    bool     `json:"overdue,omitempty"`
-	LabelIDs   []string `json:"label_ids"`
-	AssigneeID *string  `json:"assignee_id,omitempty"`
+	ID string `json:"id"`
+	// BodyVersion is what update_tasks takes as base_version; get_task only.
+	BodyVersion string   `json:"body_version,omitempty"`
+	Untrusted   taskText `json:"untrusted_text"`
+	ProjectID   *string  `json:"project_id"`
+	SectionID   *string  `json:"section_id,omitempty"`
+	ParentID    *string  `json:"parent_id,omitempty"`
+	Priority    int      `json:"priority"`
+	Due         *dueOut  `json:"due"`
+	Overdue     bool     `json:"overdue,omitempty"`
+	LabelIDs    []string `json:"label_ids"`
+	AssigneeID  *string  `json:"assignee_id,omitempty"`
 	// Rotation is the account ids of the people who take turns on a recurring
 	// task, in order; completing it assigns the next (chore-rotation).
 	Rotation   []string `json:"rotation,omitempty"`

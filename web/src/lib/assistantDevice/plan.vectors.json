@@ -546,6 +546,33 @@
       "error": "invalid_arguments"
     },
     {
+      "name": "rewrite without the version read",
+      "tool": "update_tasks",
+      "args": {
+        "updates": [
+          {
+            "description": "New text",
+            "id": "t1"
+          }
+        ]
+      },
+      "error": "invalid_input"
+    },
+    {
+      "name": "a version without a rewrite",
+      "tool": "update_tasks",
+      "args": {
+        "updates": [
+          {
+            "base_version": "0",
+            "id": "t1",
+            "title": "New title"
+          }
+        ]
+      },
+      "error": "invalid_arguments"
+    },
+    {
       "name": "update nothing",
       "tool": "update_tasks",
       "args": {

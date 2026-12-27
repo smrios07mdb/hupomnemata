@@ -113,7 +113,7 @@ func (s *Server) handleDailyNote(w http.ResponseWriter, r *http.Request) {
 }
 
 // annotateBody gives every task, project and note representation its body
-// version and, for tasks and notes, its pending appends oldest first under
+// version and its pending appends oldest first under
 // "appends" instead of the `appends.<id>` fields (design D13).
 func (s *Server) annotateBody(ctx context.Context, entity string, list ...opsync.Entity) error {
 	if entity != "task" && entity != "project" && entity != "note" {
@@ -146,14 +146,12 @@ func (s *Server) annotateBody(ctx context.Context, entity string, list ...opsync
 			version = "0"
 		}
 		e["body_version"] = json.RawMessage(opsync.QuoteJSON(version))
-		if entity != "project" {
-			appends := info.Appends
-			if appends == nil {
-				appends = []opsync.PendingAppend{}
-			}
-			raw, _ := json.Marshal(appends)
-			e["appends"] = raw
+		appends := info.Appends
+		if appends == nil {
+			appends = []opsync.PendingAppend{}
 		}
+		raw, _ := json.Marshal(appends)
+		e["appends"] = raw
 	}
 	return nil
 }
@@ -162,12 +160,11 @@ func (s *Server) annotateBody(ctx context.Context, entity string, list ...opsync
 // in If-Match inside the write transaction (design D13). Without the header
 // the write behaves as before.
 func withIfMatch(r *http.Request, entity string, body map[string]json.RawMessage) *http.Request {
-	v := strings.TrimSpace(r.Header.Get("If-Match"))
+	v := ifMatchVersion(r)
 	if _, has := body["description"]; !has || v == "" || (entity != "task" && entity != "project" && entity != "note") {
 		return r
 	}
-	v = strings.TrimPrefix(v, "W/")
-	return r.WithContext(opsync.WithBodyVersion(r.Context(), entity, r.PathValue("id"), strings.Trim(v, `"`)))
+	return r.WithContext(opsync.WithBodyVersion(r.Context(), entity, r.PathValue("id"), v))
 }
 
 // bodyChanged answers a failed version check: 409 body_changed with the

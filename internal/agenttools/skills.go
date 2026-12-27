@@ -164,7 +164,7 @@ Do it in exactly these steps:
 		Tools:       []string{"get_task", "update_tasks"},
 		Instructions: `Rewrite the user's selected task so it is clear what to do. When no task is selected, ask which one, and propose nothing.
 - Read the task with get_task.
-- Call update_tasks once for that task: a title that is a short, concrete action starting with a verb, in the task's language, and a description of one to three short sentences or a short list when the task needs details. Keep every fact, name, date and link of the original; add nothing the task does not say.
+- Call update_tasks once for that task: a title that is a short, concrete action starting with a verb, in the task's language, and a description of one to three short sentences or a short list when the task needs details, with the body_version you read as base_version. Keep every fact, name, date and link of the original; add nothing the task does not say.
 - Change nothing else: not the date, project, labels, priority or subtasks. When the title and description are already clear, say so and propose nothing.
 - End with the new title in one line.`,
 	},

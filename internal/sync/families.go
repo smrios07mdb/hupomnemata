@@ -70,10 +70,11 @@ var FieldPrefixes = map[string][]string{
 	"task":    {FieldValuePrefix, AppendPrefix},
 	"comment": {ReactionPrefix},
 	"note":    {AppendPrefix},
+	"project": {AppendPrefix},
 }
 
 // AppendEntities are the entities whose note takes pending appends.
-var AppendEntities = map[string]bool{"task": true, "note": true}
+var AppendEntities = map[string]bool{"task": true, "note": true, "project": true}
 
 // MaxPendingAppends caps the pending appends of one entity (too_many_appends).
 const MaxPendingAppends = 100

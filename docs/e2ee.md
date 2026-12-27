@@ -34,7 +34,7 @@ Encrypted, in your personal data (Inbox, your own projects, labels, saved views)
 | objective | `title` (a quarterly or weekly [objective](objectives.md)) |
 | memory | `text` (a fact the [assistant remembers](assistant-memory.md)) |
 | preferences | `priority_name_1` to `priority_name_4` (your [names for the priority levels](priorities.md); a task's priority itself stays a plaintext number) |
-| note | `title`, `description` and `notes_doc` of a [standalone note](notes.md), and text appended to a note or a task (`appends.<id>`) |
+| note | `title`, `description` and `notes_doc` of a [standalone note](notes.md), and text appended to a note, a task or a project (`appends.<id>`) |
 | routine | `name` of a [routine](routines.md) of your own (a routine of a shared project stays plaintext) |
 | calendar frame | `title` of a [frame](frames.md) |
 | slot | `title` of a [slot](slots.md) |

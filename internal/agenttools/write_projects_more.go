@@ -5,10 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 
-	"github.com/OpenTodoApp/opentodo/internal/e2ee"
-	"github.com/OpenTodoApp/opentodo/internal/relay"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -22,9 +19,11 @@ const MaxProjectNote = 20000
 
 var (
 	projectNoteProp = map[string]any{"type": "string", "maxLength": MaxProjectNote,
-		"description": "The project's whole note (Markdown); replaces what is there. Prefer append_description to add to it."}
+		"description": "The project's whole note (Markdown); replaces what is there and needs base_version. Prefer append_description to add to it."}
 	projectAppendProp = map[string]any{"type": "string", "minLength": 1, "maxLength": MaxProjectNote,
-		"description": "Markdown added at the end of the project's note, after a blank line; nothing written before changes."}
+		"description": "Markdown added at the end of the project's note, after a blank line; nothing written before changes, also while someone types in it."}
+	projectAppendIDProp = map[string]any{"type": "string", "maxLength": 64,
+		"description": "Optional id of append_description's block (letters, digits, - and _); retrying with the same id never appends twice."}
 )
 
 func init() {
@@ -38,63 +37,39 @@ func init() {
 	}, plan: (*Registry).planArchiveProjects})
 }
 
-// projectNote reads update_project's description or append_description into
-// the new value of project.description (D3). notes_doc is never written: a
-// device folds the new description into the document. For an encrypted account
-// an append works only through an opted-in device, which decrypts the note here
-// and encrypts the result in relayEncrypt.
-func (r *Registry) projectNote(ctx context.Context, c Caller, a args, p opsync.Entity, role string) (json.RawMessage, bool, error) {
-	hasDesc, hasAppend := a.present("description"), a.present("append_description")
-	if !hasDesc && !hasAppend {
-		return nil, false, nil
-	}
+// projectNote reads update_project's description into patch (D3), or its
+// append_description into one pending append (hupo_note_version.go), and returns
+// the version a replacement was read at. notes_doc is never written: a device
+// folds the text into the document.
+func (r *Registry) projectNote(ctx context.Context, c Caller, a args, p opsync.Entity, role string, overlay ChangeSet, patch map[string]json.RawMessage) (string, error) {
 	id := p.String("id")
-	if !opsync.CanWrite(role, "project", "description") {
-		return nil, false, forbidden([]map[string]any{{"id": id, "reason": "forbidden", "role": role}})
+	if a.present("append_id") && !a.present("append_description") {
+		return "", argErr("append_id: only with append_description")
 	}
-	var note string
-	if hasDesc {
-		v, _, err := a.contentText(c, "description", false, MaxProjectNote)
-		if err != nil {
-			return nil, false, err
-		}
-		note = v
+	if (a.present("description") || a.present("append_description")) && !opsync.CanWrite(role, "project", "description") {
+		return "", forbidden([]map[string]any{{"id": id, "reason": "forbidden", "role": role}})
+	}
+	field, note, has := "description", "", false
+	var err error
+	if a.present("append_description") {
+		has = true
+		field, note, err = projectAppendPatch(c, a, p)
 	} else {
-		if c.Encrypted && !c.relayed() {
-			// The server cannot read the note it would append to.
-			return nil, false, encryptionErr()
-		}
-		text, _, err := a.text("append_description", true, MaxProjectNote)
-		if err != nil {
-			return nil, false, err
-		}
-		cur := rawStr(p, "description")
-		if c.relayed() && e2ee.IsCiphertext(cur) {
-			res, err := c.Relay.Do(ctx, relay.Decrypt, []relay.Item{{Entity: "project", ID: id, Field: "description", Value: cur}}, relayCall(c, "update_project", true))
-			if err != nil {
-				return nil, false, relayToolErr(err)
-			}
-			if len(res) != 1 || res[0].Error != "" {
-				return nil, false, relayToolErr(&relay.Error{Code: relay.CodeUnavailable})
-			}
-			cur = res[0].Value
-		}
-		note = AppendBlock(cur, text)
+		note, has, err = a.contentText(c, "description", false, MaxProjectNote)
+	}
+	if err != nil {
+		return "", err
+	}
+	version, err := readRewrite("project", id, "", a, overlay)
+	if err != nil || !has {
+		return "", err
 	}
 	v := raw(note)
 	if len(v) > opsync.MaxValueBytes {
-		return nil, false, &ToolError{Code: "invalid", Message: "the note would become too long; nothing was changed", Data: map[string]any{"id": id}}
+		return "", &ToolError{Code: "invalid", Message: "the note would become too long; nothing was changed", Data: map[string]any{"id": id}}
 	}
-	return v, true, nil
-}
-
-// AppendBlock adds Markdown at the end of a note after a blank line.
-func AppendBlock(note, text string) string {
-	note = strings.TrimRight(note, " \t\r\n")
-	if note == "" {
-		return text
-	}
-	return note + "\n\n" + text
+	patch[field] = v
+	return version, r.checkRewrites(ctx, c, "project", ChangeSet{{EntityID: id, bodyVersion: version}})
 }
 
 // descendants lists the live sub-projects of id at any depth, in a stable order.

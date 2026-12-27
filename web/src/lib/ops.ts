@@ -441,7 +441,7 @@ export function reactionAccount(field: string): string | null {
   return FIELD_ID.test(id) ? id : null
 }
 
-/** The op field prefix of a pending append on a task's or note's note (notes-overview D13). */
+/** The op field prefix of a pending append on a task's, project's or note's note (notes-overview D13). */
 export const APPEND_PREFIX = 'appends.'
 
 /** The append id of an `appends.<id>` op field, or null for any other field. */
@@ -451,16 +451,16 @@ export function appendId(field: string): string | null {
   return FIELD_ID.test(id) ? id : null
 }
 
-/** Whether a change writes a non-empty pending append (`appends.<id>`) of a task or note. */
+/** Whether a change writes a non-empty pending append (`appends.<id>`) of a task, project or note. */
 function hasAppendPatch(c: Change): boolean {
-  return (c.entity === 'task' || c.entity === 'note') && Object.entries(c.patch).some(([f, v]) => appendId(f) !== null && typeof v === 'string' && v !== '')
+  return NOTE_ENTITIES.has(c.entity) && Object.entries(c.patch).some(([f, v]) => appendId(f) !== null && typeof v === 'string' && v !== '')
 }
 
 /** The row map and key a field family op lives under, or null for a plain field. */
 function familyOf(entity: string, field: string): { key: 'fields' | 'reactions' | 'appends'; id: string } | null {
   const fid = entity === 'task' ? fieldValueId(field) : null
   if (fid) return { key: 'fields', id: fid }
-  const aid = entity === 'task' || entity === 'note' ? appendId(field) : null
+  const aid = NOTE_ENTITIES.has(entity) ? appendId(field) : null
   if (aid) return { key: 'appends', id: aid }
   const account = entity === 'comment' ? reactionAccount(field) : null
   return account ? { key: 'reactions', id: account } : null
@@ -672,7 +672,7 @@ export async function foldNote(entityOrTaskId: string, id?: string): Promise<boo
   const row = (await tableOf(entity).get(entityId)) as Pick<Task, 'notes_doc' | 'description' | '_clock' | 'deleted_at'> | undefined
   if (!row || row.deleted_at) return false
   if (!row.notes_doc) {
-    if (!row.description) return false
+    if (!row.description) return foldPending(rt, entity, row)
     const c = row._clock?.description ?? { ts: 0, device: '' }
     const doc = rt.foldBack('', row)
     if (doc.length > MAX_DOC_CHARS) return false
@@ -681,9 +681,18 @@ export async function foldNote(entityOrTaskId: string, id?: string): Promise<boo
     return true
   }
   const patch = reconcileNote(rt, row, undefined, projectionFits(entity))
-  if (!patch) return false
+  if (!patch) return foldPending(rt, entity, row)
   hlcSeed(Math.max(row._clock?.description?.ts ?? 0, row._clock?.notes_doc?.ts ?? 0))
   await mutate(entity, entityId, patch)
+  return true
+}
+
+/** Fold the pending appends a note still holds (rule 5), such as one received before this app knew them (hupo/strayAppends.ts). */
+async function foldPending(rt: RichText, entity: Entity, row: AppendRow & { id?: string }): Promise<boolean> {
+  const folded = rt.foldAppends(rt, row, undefined, docCap(), projectionFits(entity))
+  if (!folded || !row.id) return false
+  hlcSeed(Math.max(0, ...Object.values(row._clock ?? {}).map((c) => c.ts)))
+  await mutate(entity, row.id, folded)
   return true
 }
 

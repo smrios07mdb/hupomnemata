@@ -236,15 +236,11 @@ func TestProjectNoteTool(t *testing.T) {
 	c := agent("u1")
 	f.put("u1", "project", "client", map[string]any{"name": "Client X", "position": 1, "created_at": 1, "description": "", "notes_doc": ""})
 	f.mustCall(c, "update_project", map[string]any{"id": "client", "append_description": "## 2026-10-28\nKick-off."})
-	if got := f.entity("u1", "project", "client").String("description"); got != "## 2026-10-28\nKick-off." {
-		t.Fatalf("append to empty = %q", got)
-	}
 	f.mustCall(c, "update_project", map[string]any{"id": "client", "append_description": "## 2026-10-29\nCall notes: budget approved."})
-	p := f.entity("u1", "project", "client")
-	if got := p.String("description"); got != "## 2026-10-28\nKick-off.\n\n## 2026-10-29\nCall notes: budget approved." {
+	if got := f.shownNote("u1", "project", "client"); got != "## 2026-10-28\nKick-off.\n\n## 2026-10-29\nCall notes: budget approved." {
 		t.Fatalf("append = %q", got)
 	}
-	f.mustCall(c, "update_project", map[string]any{"id": "client", "description": "Budget approved."})
+	f.mustCall(c, "update_project", map[string]any{"id": "client", "description": "Budget approved.", "base_version": f.bodyVersion("u1", "project", "client")})
 	if got := f.entity("u1", "project", "client").String("description"); got != "Budget approved." {
 		t.Fatalf("replace = %q", got)
 	}
@@ -283,25 +279,26 @@ func TestProjectNoteEncrypted(t *testing.T) {
 	if _, err := f.call(c, "update_project", map[string]any{"id": "p", "append_description": "More."}); toolCode(err) != "encryption_enabled" {
 		t.Fatalf("append without a device: %v", err)
 	}
-	if _, err := f.call(c, "update_project", map[string]any{"id": "p", "append_description": envelope("A")}); toolCode(err) != "encryption_enabled" {
-		t.Fatalf("append ciphertext without a device: %v", err)
+	if _, err := f.call(c, "update_project", map[string]any{"id": "p", "append_description": envelope("A")}); !isArgErr(err) || !strings.Contains(err.Error(), "append_id") {
+		t.Fatalf("append ciphertext without the id it is sealed for: %v", err)
 	}
+	f.mustCall(c, "update_project", map[string]any{"id": "p", "append_description": envelope("A"), "append_id": "a1"})
 	if _, err := f.call(c, "update_project", map[string]any{"id": "p", "description": "plain"}); toolCode(err) != "encryption_enabled" {
 		t.Fatalf("plain description: %v", err)
 	}
-	f.mustCall(c, "update_project", map[string]any{"id": "p", "description": envelope("B")})
+	f.mustCall(c, "update_project", map[string]any{"id": "p", "description": envelope("B"), "base_version": f.bodyVersion("u1", "project", "p")})
 	// Reminders and archiving carry no content.
 	f.task("u1", "t", fakeSeal("task", "t", "title", "Secret"), nil)
 	f.mustCall(c, "add_reminders", map[string]any{"items": []any{map[string]any{"task_id": "t", "kind": "absolute", "at": map[string]any{"date": "2026-11-02", "time": "08:00"}}}})
 	f.mustCall(c, "start_timer", map[string]any{"task_id": "t"})
 	f.mustCall(c, "archive_projects", map[string]any{"id": "p", "archived": true})
-	// Through an opted-in device the append is made on the plaintext and sealed there.
+	// Through an opted-in device the append is sealed there, for its own field.
 	f.put("u1", "project", "q", map[string]any{"name": fakeSeal("project", "q", "name", "Q"), "position": 2, "created_at": 1,
 		"description": fakeSeal("project", "q", "description", "First line.")})
 	fr := &fakeRelay{}
 	c.Relay = fr
-	f.mustCall(c, "update_project", map[string]any{"id": "q", "append_description": "Second line."})
-	if got := f.entity("u1", "project", "q").String("description"); got != fakeSeal("project", "q", "description", "First line.\n\nSecond line.") {
+	f.mustCall(c, "update_project", map[string]any{"id": "q", "append_description": "Second line.", "append_id": "a2"})
+	if got := f.entity("u1", "project", "q").String("appends.a2"); got != fakeSeal("project", "q", "appends.a2", "Second line.") {
 		t.Fatalf("relayed append stored %q", got)
 	}
 	var n int

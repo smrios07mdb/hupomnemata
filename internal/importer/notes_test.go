@@ -15,7 +15,7 @@ func TestOwnExportNotes(t *testing.T) {
 	ctx := context.Background()
 	file := `{"format":"opentodo-export","version":1,
 	"labels":[{"id":"l1","name":"ideas","color":"#64748b","position":1,"created_at":1}],
-	"projects":[{"id":"p1","name":"Trip","position":1,"created_at":1,"role":"owner"}],
+	"projects":[{"id":"p1","name":"Trip","position":1,"created_at":1,"role":"owner","appends":[{"id":"c1","text":"- book the ferry"}]}],
 	"tasks":[{"id":"t1","title":"Pack","project_id":"p1","created_at":1,"appends":[{"id":"a1","text":"- socks"},{"id":"a2","text":""}]}],
 	"notes":[
 		{"id":"n1","title":"Packing list","description":"- passport","notes_doc":"","project_id":"p1","labels":["l1"],"position":5,"created_at":2,"deleted_at":null,"appends":[{"id":"b1","text":"- charger"}]},
@@ -44,6 +44,9 @@ func TestOwnExportNotes(t *testing.T) {
 	task, _ := h.sync.Get(ctx, h.uid, "task", "t1")
 	if task.String("appends.a1") != "- socks" {
 		t.Fatalf("task = %v", task)
+	}
+	if p, _ := h.sync.Get(ctx, h.uid, "project", "p1"); p.String("appends.c1") != "- book the ferry" {
+		t.Fatalf("project = %v", p)
 	}
 	if _, has := task["appends.a2"]; has {
 		t.Fatalf("an empty append was written: %v", task)

@@ -350,11 +350,11 @@ function appendNote(st: RunState, s: RoutineStep, inputs: Inputs, at: number): E
   const of = st.entityIn(s, inputs, 'of')
   const text = st.textIn(s, inputs, 'text') ?? ''
   if (!text.trim()) return [none(), 'skipped']
+  const aid = ('r' + ids2('routine-append', st.runId, String(at), String(st.seq)).slice(0, 20)).replaceAll('-', '')
   if (of?.type === 'project') {
-    st.tool('update_project', { id: of.id, append_description: text })
+    st.tool('update_project', { id: of.id, append_description: text, append_id: aid })
     return [none(), '']
   }
-  const aid = ('r' + ids2('routine-append', st.runId, String(at), String(st.seq)).slice(0, 20)).replaceAll('-', '')
   if (of?.type === 'note') {
     const n = st.liveNote(of.id ?? '')
     if (!n) throw fail('not_found', `note ${of.id ?? ''} not found`)

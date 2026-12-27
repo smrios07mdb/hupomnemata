@@ -190,7 +190,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 		p := fmt.Sprintf("updates[%d].", i)
 		if err := it.only(p, "id", "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin",
 			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "blocked_by", "location", "rotation", "assignee", "billable", "billing_text",
-			"request_status", "habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_ask", "reopen_subtasks"); err != nil {
+			"request_status", "habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_ask", "reopen_subtasks", "base_version"); err != nil {
 			return Plan{}, err
 		}
 		id, err := it.str("id")
@@ -213,10 +213,9 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 			}
 			patch["title"] = raw(strings.TrimSpace(v))
 		}
-		if v, has, err := it.contentText(c, "description", false, 20000); err != nil {
-			return Plan{}, argErr(p + err.Error())
-		} else if has {
-			patch["description"] = raw(v)
+		version, err := taskRewrite(c, id, p, it, overlay, patch)
+		if err != nil {
+			return Plan{}, err
 		}
 		if it.present("priority") {
 			patch["priority"] = it["priority"]
@@ -298,7 +297,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 				break
 			}
 		}
-		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch)})
+		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch), bodyVersion: version})
 		out = append(out, map[string]any{"id": id, "status": "updated"})
 	}
 	if len(missing) > 0 {
@@ -306,6 +305,9 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	}
 	if len(refused) > 0 {
 		return Plan{}, forbidden(refused)
+	}
+	if err := r.checkRewrites(ctx, c, "task", cs); err != nil {
+		return Plan{}, err
 	}
 	if err := r.checkBlockers(ctx, c, snap, blockers, nil); err != nil {
 		return Plan{}, err

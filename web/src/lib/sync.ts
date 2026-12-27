@@ -455,6 +455,9 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // the next round of this loop.
       await normalizeOnSight(incoming)
       alive()
+      // Loaded on demand (first-load budget); without the file, the next exchange tries again.
+      await import('./hupo/strayAppends').then((m) => m.foldStrayAppends(), () => undefined)
+      alive()
       const restored = await generationChanged(res.generation)
       alive()
       if (restored) {

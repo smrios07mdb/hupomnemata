@@ -74,8 +74,8 @@ func TestAgentRestProjectsSectionsLabels(t *testing.T) {
 		t.Fatalf("section: %d %v", st, out)
 	}
 	sec := out["id"].(string)
-	st, out = agentDo(t, c, secret, "PATCH", "/api/v1/projects/"+p, map[string]any{"description": "Budget approved."})
-	if st != 200 || out["description"] != "Budget approved." {
+	resp, out = c.do("PATCH", "/api/v1/projects/"+p, map[string]any{"description": "Budget approved."}, append(bearer(secret), "If-Match", `"0"`)...)
+	if st = resp.StatusCode; st != 200 || out["description"] != "Budget approved." {
 		t.Fatalf("note: %d %v", st, out)
 	}
 	st, out = agentDo(t, c, secret, "PATCH", "/api/v1/sections/"+sec, map[string]any{"name": "In progress", "icon": "rocket"})

@@ -872,7 +872,7 @@ func TestProjectNoteInListProjects(t *testing.T) {
 		t.Fatalf("encrypted = %+v", enc)
 	}
 	// update_project writes the note (agent-tools-complete D3) but never archives.
-	if _, err := f.reg.Plan(context.Background(), c, "update_project", json.RawMessage(`{"id":"p1","description":"x"}`), nil); err != nil {
+	if _, err := f.reg.Plan(context.Background(), c, "update_project", json.RawMessage(`{"id":"p1","description":"x","base_version":"`+f.bodyVersion("u1", "project", "p1")+`"}`), nil); err != nil {
 		t.Fatalf("update_project with description = %v", err)
 	}
 	if _, err := f.reg.Plan(context.Background(), c, "update_project", json.RawMessage(`{"id":"p1","archived":true}`), nil); !isArgErr(err) {

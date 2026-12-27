@@ -68,7 +68,7 @@ func applyError(err error) error {
 	var changed *opsync.BodyChangedError
 	switch {
 	case errors.As(err, &changed):
-		return bodyChanged(changed.Current)
+		return rewriteChanged(changed.Entity, changed.ID, changed.Current)
 	case errors.As(err, &rej):
 		item := map[string]any{"entity": rej.Op.Entity, "id": rej.Op.EntityID, "reason": rej.Reason}
 		msg := "the change was refused and nothing was applied"

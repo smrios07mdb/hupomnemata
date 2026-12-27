@@ -43,6 +43,7 @@ var CompactFields = []CompactField{
 	// writes once the text is in the document, which carries it from then on.
 	{Entity: "task", Field: AppendPrefix, Family: true},
 	{Entity: "note", Field: AppendPrefix, Family: true},
+	{Entity: "project", Field: AppendPrefix, Family: true},
 }
 
 // CompactGrace is how long after the server received it a superseded value

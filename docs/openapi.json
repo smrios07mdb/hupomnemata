@@ -32065,6 +32065,7 @@
                   "projects": [
                     {
                       "aisles": false,
+                      "appends": [],
                       "body_version": "0",
                       "color": "#3b82f6",
                       "created_at": 1794906000006,
@@ -32088,6 +32089,21 @@
                           },
                           {
                             "properties": {
+                              "appends": {
+                                "description": "Appends not yet merged into the body, oldest first.",
+                                "items": {
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
                               "body_version": {
                                 "type": "string"
                               }
@@ -32216,6 +32232,7 @@
               "application/json": {
                 "example": {
                   "aisles": false,
+                  "appends": [],
                   "body_version": "0",
                   "color": "#3b82f6",
                   "created_at": 1794906000006,
@@ -32234,6 +32251,21 @@
                     },
                     {
                       "properties": {
+                        "appends": {
+                          "description": "Appends not yet merged into the body, oldest first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "body_version": {
                           "type": "string"
                         }
@@ -32316,6 +32348,7 @@
               "application/json": {
                 "example": {
                   "aisles": false,
+                  "appends": [],
                   "body_version": "0",
                   "color": "#3b82f6",
                   "created_at": 1794906000006,
@@ -32334,6 +32367,21 @@
                     },
                     {
                       "properties": {
+                        "appends": {
+                          "description": "Appends not yet merged into the body, oldest first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "body_version": {
                           "type": "string"
                         }
@@ -32463,6 +32511,7 @@
               "application/json": {
                 "example": {
                   "aisles": false,
+                  "appends": [],
                   "body_version": "0",
                   "color": "#3b82f6",
                   "created_at": 1794906000006,
@@ -32481,6 +32530,21 @@
                     },
                     {
                       "properties": {
+                        "appends": {
+                          "description": "Appends not yet merged into the body, oldest first.",
+                          "items": {
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "body_version": {
                           "type": "string"
                         }

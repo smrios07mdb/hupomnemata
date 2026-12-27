@@ -76,8 +76,9 @@ const Placeholder = "Encrypted item"
 // web/src/lib/e2ee.ts. ContentFields is generated from sync.Schema (contentfields.go).
 var ContentPrefixes = map[string][]string{
 	// Pending appends `appends.<id>` (notes-overview D13) are note text.
-	"task": {"fields.", "appends."},
-	"note": {"appends."},
+	"task":    {"fields.", "appends."},
+	"note":    {"appends."},
+	"project": {"appends."},
 }
 
 // AllContentFields is ContentFields plus the prefixes of ContentPrefixes (each

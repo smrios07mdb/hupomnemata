@@ -43,7 +43,7 @@ var contentArgs = map[string]struct {
 	"create_project": {entity: "project", fields: []string{"name"}, create: true},
 	"update_project": {entity: "project", fields: []string{"name", "description"}},
 	// agent-tools-complete: label names and time entry notes; a project note's
-	// append_description becomes a description first (projectAppend).
+	// append_description is sealed as a pending append (projectAppend).
 	"update_labels":       {list: "updates", entity: "label", fields: []string{"name"}},
 	"start_timer":         {entity: "time_entry", fields: []string{"note"}, create: true},
 	"log_time":            {list: "items", entity: "time_entry", fields: []string{"note"}, create: true},
@@ -98,7 +98,9 @@ func (d *decrypter) before(ctx context.Context, message []byte) ([]byte, string,
 	}
 	tool, _ := params["name"].(string)
 	if tool == "update_project" {
-		d.projectAppend(ctx, params)
+		if err := d.projectAppend(params); err != nil {
+			return nil, "", "", false, err
+		}
 	}
 	if err := d.encryptCall(params); err != nil {
 		return nil, "", "", false, err

@@ -1,0 +1,1 @@
+- **An assistant no longer wipes what you type in a note.** A line it adds to a project note stays beside yours, also when your phone was offline. When it rewrites a whole task or project note that changed since it read it, the rewrite is refused and it is told to read the note again.

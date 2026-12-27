@@ -69,7 +69,7 @@ func init() {
 	})
 	register(tool{
 		def: readDef("get_note", "Get a note",
-			"Get one note: its title, its Markdown text, the text appended to it that no device has merged yet (oldest first), project, labels, body_version (pass it to update_note as base_version) and when it last changed."+linkDescription,
+			"Get one note: its title, its Markdown text, the text appended to it that no device has merged yet (oldest first), project, labels, body_version (pass it to update_note, update_tasks or update_project as base_version) and when it last changed."+linkDescription,
 			object([]string{"id"}, map[string]any{
 				"id":   map[string]any{"type": "string", "description": "Note id (or the task or project id with kind)."},
 				"kind": noteKindProp,

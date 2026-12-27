@@ -33,7 +33,7 @@ var (
 func init() {
 	register(tool{def: func(Caller) Definition {
 		return writeDef("update_project", "Update a project",
-			"Rename, recolour or give an icon to a project, set its flow or status (maintenance), mark it as needing no next action (no_next_action), make it a reusable list (reusable, aisles), move it under another project (parent_id, null for the top level) or change its position. Replace the project's note with description, or add a block at its end with append_description (prefer appending: nothing written before is replaced). Archive with archive_projects; deleting is not available."+linkHowTo,
+			"Rename, recolour or give an icon to a project, set its flow or status (maintenance), mark it as needing no next action (no_next_action), make it a reusable list (reusable, aisles), move it under another project (parent_id, null for the top level) or change its position. Replace the project's note with description and the base_version get_note returned (kind project): when the note changed since, the call is refused with body_changed; read it again and retry. Or add a block at its end with append_description (prefer appending: nothing written before is replaced). Archive with archive_projects; deleting is not available."+linkHowTo,
 			object([]string{"id"}, map[string]any{
 				"id":                 map[string]any{"type": "string", "description": "Project id."},
 				"name":               map[string]any{"type": "string", "minLength": 1, "maxLength": 200, "description": "New name."},
@@ -48,7 +48,9 @@ func init() {
 				"aisles":             map[string]any{"type": "boolean", "description": "In a reusable list, sort new items into aisle sections (produce, dairy, …) in the app."},
 				"no_next_action":     map[string]any{"type": "boolean", "description": "true when the project needs no next action (a family list, a reference project): it is never marked stalled or without a next action. Its tasks and health are unchanged."},
 				"description":        projectNoteProp,
+				"base_version":       bodyVersionProp("get_note (kind project)"),
 				"append_description": projectAppendProp,
+				"append_id":          projectAppendIDProp,
 			}), false, true, []string{"name", "description", "append_description"}, false)
 	}, plan: (*Registry).planUpdateProject})
 
@@ -179,7 +181,7 @@ func (r *Registry) claimIDs(ctx context.Context, c Caller, cs ChangeSet, chosen 
 // ---- update_project ----
 
 func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "color", "icon", "parent_id", "position", "workspace_id", "flow_mode", "status", "reusable", "aisles", "no_next_action", "description", "append_description"); err != nil {
+	if err := a.only("", "id", "name", "color", "icon", "parent_id", "position", "workspace_id", "flow_mode", "status", "reusable", "aisles", "no_next_action", "description", "base_version", "append_description", "append_id"); err != nil {
 		return Plan{}, err
 	}
 	if a.present("description") && a.present("append_description") {
@@ -248,10 +250,9 @@ func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, over
 		}
 		patch["parent_id"] = parent
 	}
-	if v, has, err := r.projectNote(ctx, c, a, p, snap.role(id)); err != nil {
+	bodyVersion, err := r.projectNote(ctx, c, a, p, snap.role(id), overlay, patch)
+	if err != nil {
 		return Plan{}, err
-	} else if has {
-		patch["description"] = v
 	}
 	if v, has, err := snap.workspaceValue(a); err != nil {
 		return Plan{}, err
@@ -285,7 +286,7 @@ func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, over
 	if len(patch) == 0 {
 		return Plan{Result: result("update_project", []map[string]any{{"id": id, "status": "unchanged"}}, 0)}, nil
 	}
-	cs := ChangeSet{{Entity: "project", EntityID: id, Patch: patch, Base: base(p, patch)}}
+	cs := ChangeSet{{Entity: "project", EntityID: id, Patch: patch, Base: base(p, patch), bodyVersion: bodyVersion}}
 	return Plan{Result: result("update_project", []map[string]any{{"id": id, "status": "updated"}}, 1), Changes: cs, Count: 1}, nil
 }
 

@@ -25,6 +25,9 @@ func (r *Registry) ProjectsResource(ctx context.Context, userID string) (map[str
 	if err != nil {
 		return nil, err
 	}
+	if err := r.showPendingAppends(ctx, userID, snap); err != nil {
+		return nil, err
+	}
 	return noticed(r.projectsPayload(snap, false, "")), nil
 }
 
@@ -33,6 +36,9 @@ func (r *Registry) ProjectsResource(ctx context.Context, userID string) (map[str
 func (r *Registry) ProjectResource(ctx context.Context, userID, id string, loc *time.Location) (map[string]any, bool, error) {
 	snap, err := r.load(ctx, userID)
 	if err != nil {
+		return nil, false, err
+	}
+	if err := r.showPendingAppends(ctx, userID, snap); err != nil {
 		return nil, false, err
 	}
 	proj, ok := snap.projects[id]

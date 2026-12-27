@@ -187,6 +187,8 @@ var planCalls = []struct {
 	{"update planning fields", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t1", "priority": 1, "labels": []string{}, "deadline": "2026-10-20", "start": "someday", "evening": true, "estimate_minutes": 45}}}},
 	{"update labels by name and blockers", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t3", "title": "  Buy oat milk ", "labels": []string{"URGENT"}, "blocked_by": []string{"t2", "t2"}}}}},
 	{"update unknown label", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t3", "labels": []string{"later"}}}}},
+	{"rewrite without the version read", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t1", "description": "New text"}}}},
+	{"a version without a rewrite", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t1", "title": "New title", "base_version": "0"}}}},
 	{"update nothing", "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "t3"}}}},
 	{"create", "create_tasks", map[string]any{"items": []any{
 		map[string]any{"id": "0b7c6f1e-2f43-4c55-9b7a-3f1f1e1a2b3c", "title": "Plan trip", "project_id": "p2", "due": map[string]any{"date": "2026-10-13", "time": "18:30"}, "labels": []string{"urgent"}, "estimate_minutes": 30, "priority": 2, "start": "2026-10-13", "blocked_by": []string{"t2"}},

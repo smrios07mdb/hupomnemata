@@ -109,7 +109,7 @@ export function canWrite(role: string, entity: string, field: string): boolean {
   switch (role) {
     case 'owner': return true
     case 'admin': return ['task', 'section', 'field', 'note'].includes(entity) || (entity === 'project' && field !== 'deleted_at' && field !== 'workspace_id')
-    case 'editor': return ['task', 'section', 'field', 'note'].includes(entity) || (entity === 'project' && (field === 'description' || field === 'notes_doc'))
+    case 'editor': return ['task', 'section', 'field', 'note'].includes(entity) || (entity === 'project' && (field === 'description' || field === 'notes_doc' || field.startsWith('appends.')))
   }
   return false
 }
@@ -260,12 +260,6 @@ function createProject(s: ToolSnapshot, a: Args): ToolPlan {
   return { changes: [{ entity: 'project', entityId: id, create: true, patch }] }
 }
 
-/** AppendBlock: Markdown added at the end of a note after a blank line. */
-export function appendBlock(note: string, add: string): string {
-  const n = note.replace(/[ \t\r\n]+$/, '')
-  return n ? `${n}\n\n${add}` : add
-}
-
 function updateProject(s: ToolSnapshot, a: Args): ToolPlan {
   const id = typeof a.id === 'string' ? a.id : ''
   if (!id) throw new ArgError('id: the project id is required')
@@ -281,9 +275,8 @@ function updateProject(s: ToolSnapshot, a: Args): ToolPlan {
   if (!p) throw notFound('project')
   const role = roleIn(s, id)
   if (a.append_description !== undefined) {
-    if (!canWrite(role, 'project', 'description')) throw forbidden()
     const add = text(a, 'append_description', true, 20000)!
-    patch.description = appendBlock(str(p, 'description'), add)
+    patch[appendField(p, a)] = add
   }
   if (!Object.keys(patch).length) throw new ArgError('nothing to change: give name, color, icon, parent_id, position, workspace_id, flow_mode, status, description or append_description')
   for (const f of Object.keys(patch)) if (!canWrite(role, 'project', f)) throw forbidden()
@@ -386,24 +379,30 @@ function setFavourite(s: ToolSnapshot, a: Args): ToolPlan {
   return { changes: [{ entity: 'user_prefs', entityId: 'me', patch: { favourites: next.join(',') } }] }
 }
 
+/** The op field of a new pending append on row, its id append_id or a new one. */
+function appendField(row: Row, a: Args): string {
+  const aid = typeof a.append_id === 'string' && a.append_id ? a.append_id : uuid()
+  if (!APPEND_ID.test(aid)) throw new ArgError('append_id: 1 to 64 letters, digits, - or _')
+  const field = `appends.${aid}`
+  const pending = Object.entries(row).filter(([f, v]) => f.startsWith('appends.') && v !== '').length
+  if (field in row) throw new ToolError('append_taken', 'this append id was used already; nothing was changed')
+  if (pending >= MAX_PENDING_APPENDS) throw new ToolError('too_many_appends', 'the note has too many appends waiting; nothing was changed')
+  return field
+}
+
 function appendToNote(s: ToolSnapshot, a: Args): ToolPlan {
   const taskId = typeof a.task_id === 'string' ? a.task_id : ''
   const noteId = typeof a.note_id === 'string' ? a.note_id : ''
   if (!taskId === !noteId) throw new ArgError('give exactly one of note_id and task_id')
   const txt = text(a, 'text', true, 20000)!
-  const aid = typeof a.append_id === 'string' && a.append_id ? a.append_id : uuid()
-  if (!APPEND_ID.test(aid)) throw new ArgError('append_id: 1 to 64 letters, digits, - or _')
   const entity = noteId ? 'note' : 'task'
   const id = noteId || taskId
   const t = noteId ? liveNote(s, noteId) : liveTask(s, taskId)
   const pid = t ? str(t, 'project_id') : ''
   // A task of a project the caller cannot see (or one in the Trash) is not found.
   if (!t || (pid && !liveProject(s, pid))) throw notFound(entity)
-  const field = `appends.${aid}`
+  const field = appendField(t, a)
   if (!canWrite(roleIn(s, pid), entity, field)) throw forbidden()
-  const pending = Object.entries(t).filter(([f, v]) => f.startsWith('appends.') && v !== '').length
-  if (field in t) throw new ToolError('append_taken', 'this append id was used already; nothing was changed')
-  if (pending >= MAX_PENDING_APPENDS) throw new ToolError('too_many_appends', 'the note has too many appends waiting; nothing was changed')
   return { changes: [{ entity, entityId: id, patch: { [field]: txt } }] }
 }
 

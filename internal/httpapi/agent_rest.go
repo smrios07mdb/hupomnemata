@@ -145,6 +145,10 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 	if (route == agentCreateTask || route == agentPatchTask) && !taskBodyOK(w, body) {
 		return
 	}
+	if msg := agentBaseVersion(r, route, body); msg != "" {
+		writeError(w, http.StatusBadRequest, "invalid_input", msg)
+		return
+	}
 	id := r.PathValue("id")
 	var calls []agenttools.ToolCall
 	var refusal string
@@ -427,7 +431,7 @@ func agentPatchTaskCalls(id string, body map[string]json.RawMessage, existing op
 	for k, v := range body {
 		switch k {
 		case "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "origin",
-			"deadline", "start", "evening", "span", "day_part", "blocked_by", "location", "energy", "sector", "flow_mode", "billable", "billing_text", "fields":
+			"deadline", "start", "evening", "span", "day_part", "blocked_by", "location", "energy", "sector", "flow_mode", "billable", "billing_text", "fields", "base_version":
 			update[k] = v
 		case "project_id", "section_id":
 			if move == nil {
@@ -515,7 +519,7 @@ func (s *Server) writeAgentError(w http.ResponseWriter, err error) {
 			status, code = http.StatusForbidden, "insufficient_scope"
 		case "not_found":
 			status = http.StatusNotFound
-		case "encryption_enabled", "timer_running", "conflict", opsync.ReasonSeriesDateTaken:
+		case "encryption_enabled", "timer_running", "conflict", opsync.ReasonSeriesDateTaken, "body_changed", opsync.ReasonNoteAhead:
 			status = http.StatusConflict
 		case "rate_limited", "write_limit":
 			status = http.StatusTooManyRequests

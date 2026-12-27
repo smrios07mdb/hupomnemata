@@ -73,7 +73,7 @@ func (s *Service) apply(ctx context.Context, userID string, ops []Op, strict boo
 	defer b.rs.releaseHolds()
 	// A plain-text replacement's version check (notes-overview D13), in the
 	// same transaction as the write.
-	if err := checkBodyVersion(ctx, tx, b.acc); err != nil {
+	if err := checkBodyVersion(ctx, tx, b.acc, ops); err != nil {
 		return ApplyResult{}, err
 	}
 	for _, op := range hupoOriginalsFirst(b.rs, ops) {

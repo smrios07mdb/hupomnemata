@@ -13,6 +13,7 @@ import { descendants } from '../tree'
 import { ArgError, ToolError, calendarDate, forbidden, idList, items, notFound, only, present, str, text, zone, type Args } from './args'
 import { canWriteTask, isOpen, list, roleIn, scopeKey, str as field, type Row, type Snapshot } from './data'
 import { todayIn } from './read'
+import { checkRewrites, readRewrite, type Rewrite } from '../hupo/noteVersion'
 
 export interface Plan {
   result: Record<string, unknown>
@@ -260,6 +261,7 @@ export function updateTasks(ctx: PlanContext, a: Args): Plan {
   const { snap } = ctx
   only(a, '', 'updates')
   const list0 = items(a, 'updates')
+  const rewrites: Rewrite[] = []
   const changes: ProposedChange[] = []
   const out: Record<string, unknown>[] = []
   const missing: string[] = []
@@ -268,7 +270,7 @@ export function updateTasks(ctx: PlanContext, a: Args): Plan {
   const blockers: BlockerEntry[] = []
   list0.forEach((it, i) => {
     const p = `updates[${i}].`
-    only(it, p, 'id', 'title', 'description', 'priority', 'labels', 'estimate_minutes', 'deadline', 'start', 'evening', 'span', 'blocked_by')
+    only(it, p, 'id', 'title', 'description', 'priority', 'labels', 'estimate_minutes', 'deadline', 'start', 'evening', 'span', 'blocked_by', 'base_version')
     const id = typeof it.id === 'string' ? it.id : ''
     if (!id) throw new ArgError(`${p}id: the task id is required`)
     if (seen.has(id)) throw new ArgError(`${p}id: each task may appear only once per call`)
@@ -285,6 +287,7 @@ export function updateTasks(ctx: PlanContext, a: Args): Plan {
     } catch (e) {
       throw new ArgError(p + (e as Error).message)
     }
+    const version = readRewrite(id, p, it, ctx.overlay)
     if (present(it, 'priority')) patch.priority = it.priority
     if ('estimate_minutes' in it) patch.estimate_minutes = it.estimate_minutes
     if (present(it, 'labels')) patch.labels = labelIds(snap, p, it.labels)
@@ -296,11 +299,13 @@ export function updateTasks(ctx: PlanContext, a: Args): Plan {
     if (Array.isArray(patch.blocked_by)) blockers.push({ prefix: p, taskId: id, project: field(t, 'project_id'), list: patch.blocked_by as string[] })
     const role = roleIn(snap, field(t, 'project_id'))
     if (!canWriteTask(role)) refused.push({ id, reason: 'forbidden', role })
+    if (version) rewrites.push({ task: t, version })
     changes.push({ entity: 'task', entityId: id, patch, base: base(t, patch) })
     out.push({ id, status: 'updated' })
   })
   if (missing.length) throw notFound('task', missing)
   if (refused.length) throw forbidden(refused)
+  checkRewrites(rewrites)
   checkBlockers(snap, blockers, new Map())
   return { result: result('update_tasks', out, changes.length), changes }
 }

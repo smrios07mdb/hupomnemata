@@ -491,6 +491,9 @@
     "note": [
       "appends."
     ],
+    "project": [
+      "appends."
+    ],
     "task": [
       "fields.",
       "appends."
@@ -597,6 +600,9 @@
   },
   "content_prefixes": {
     "note": [
+      "appends."
+    ],
+    "project": [
       "appends."
     ],
     "task": [

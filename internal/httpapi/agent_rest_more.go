@@ -28,7 +28,7 @@ func agentPatchProjectCalls(id string, body map[string]json.RawMessage) ([]agent
 		switch k {
 		case "icon", "parent_id":
 			args[k] = v
-		case "name", "color", "description":
+		case "name", "color", "description", "base_version":
 			if string(v) != "null" {
 				args[k] = v
 			}

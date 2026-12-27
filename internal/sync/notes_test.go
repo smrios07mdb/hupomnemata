@@ -186,8 +186,8 @@ func TestPendingAppendReceiptRules(t *testing.T) {
 		t.Fatalf("the projection it would make is refused too: %v", err)
 	}
 	// Appends on other entities are unknown fields.
-	if err := Validate(Op{ID: "y", Entity: "project", EntityID: "p", Field: "appends.a", Value: []byte(`"x"`), TS: 1, Device: "A"}); err == nil {
-		t.Fatal("project appends accepted")
+	if err := Validate(Op{ID: "y", Entity: "section", EntityID: "s", Field: "appends.a", Value: []byte(`"x"`), TS: 1, Device: "A"}); err == nil {
+		t.Fatal("section appends accepted")
 	}
 }
 
