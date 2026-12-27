@@ -373,3 +373,43 @@ func TestGetTaskShowsWaitingLines(t *testing.T) {
 		t.Fatalf("note = %q", got)
 	}
 }
+
+// A call of more than one batch: the lines a rewrite clears in the first batch
+// must not take the place of the ops of the next one, which shares its array.
+func TestRewriteAcrossBatchesStoresEveryOp(t *testing.T) {
+	f := newFixture(t)
+	c := agent("u1")
+	const tasks = 400 // three fields each: more than one batch
+	id := func(i int) string { return fmt.Sprintf("t%03d", i) }
+	for i := range tasks {
+		f.task("u1", id(i), "Task", map[string]any{"description": "first"})
+	}
+	for _, a := range []string{"a1", "a2"} {
+		if err := f.addLine(c, "task", id(0), "line "+a, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := opsync.WithBodyVersion(context.Background(), "task", id(0), f.bodyVersion("u1", "task", id(0)))
+	var ops []opsync.Op
+	ts := f.reg.opTS()
+	for i := range tasks {
+		for field, v := range map[string]any{"title": "New " + id(i), "description": "text " + id(i), "priority": 2} {
+			ops = append(ops, opsync.Op{ID: ids.New(), Entity: "task", EntityID: id(i), Field: field, Value: raw(v), TS: ts, Device: c.Device()})
+		}
+	}
+	if len(ops) <= opsync.MaxOpsPerRequest {
+		t.Fatalf("one batch only: %d ops", len(ops))
+	}
+	if _, err := f.reg.applyOps(ctx, "u1", ops); err != nil {
+		t.Fatal(err)
+	}
+	for i := range tasks {
+		got := f.entity("u1", "task", id(i))
+		if got.String("title") != "New "+id(i) || got.String("description") != "text "+id(i) || string(got["priority"]) != "2" {
+			t.Fatalf("task %s: %q, %q, priority %s", id(i), got.String("title"), got.String("description"), got["priority"])
+		}
+	}
+	if got := f.shownNote("u1", "task", id(0)); got != "text "+id(0) {
+		t.Fatalf("note = %q", got)
+	}
+}
