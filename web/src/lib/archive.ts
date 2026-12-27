@@ -55,11 +55,11 @@ export function archiveCandidates(
     if (p.deleted_at || p.archived || skip.has(p.id) || ongoing(p)) continue
     if (!canEditProject(roleOf(p.id, memberships))) continue
     const s = stats.get(p.id)
-    if (!s || s.total === 0 || s.open > 0) continue
+    if (!s || s.total === 0) continue
     // hupo: sub-projects are archived with it, so their open and recent tasks count.
-    const under = hiddenWith(p.id, all).map((c) => stats.get(c.id))
-    if (under.some((u) => u?.open)) continue
-    if (now - Math.max(s.last, ...under.map((u) => u?.last ?? 0)) >= AUTO_ARCHIVE_DAYS * DAY_MS) out.push(p)
+    const tree = [s, ...hiddenWith(p.id, all).map((c) => stats.get(c.id))]
+    if (tree.some((u) => u?.open)) continue
+    if (now - Math.max(...tree.map((u) => u?.last ?? 0)) >= AUTO_ARCHIVE_DAYS * DAY_MS) out.push(p)
   }
   return out
 }

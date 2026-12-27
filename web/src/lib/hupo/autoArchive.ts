@@ -21,8 +21,8 @@ async function freshSync(): Promise<boolean> {
   return (state === 'idle' || state === 'limited') && (lastSyncedAt ?? 0) >= asked
 }
 
-/** Tries the daily pass after each good sync, never without one. Returns the unsubscribe. */
-export function watchAutoArchive(onArchived: (run: AutoArchived) => void): () => void {
+/** Tries the daily pass after each good sync, never without one, and adds what it archived to the notice. Returns the unsubscribe. */
+export function watchAutoArchive(setRun: (add: (prev: AutoArchived) => AutoArchived) => void): () => void {
   let seen: number | null = null
   let busy = false
   const check = () => {
@@ -32,7 +32,9 @@ export function watchAutoArchive(onArchived: (run: AutoArchived) => void): () =>
     busy = true
     const taken = new Set<string>()
     void runAutoArchive(Date.now(), undefined, { ready: freshSync, taken })
-      .then((named) => { if (named.length > 0) onArchived({ named, taken: [...taken] }) }, () => undefined)
+      .then((named) => {
+        if (named.length > 0) setRun((prev) => ({ named: [...prev.named, ...named], taken: [...prev.taken, ...taken] }))
+      }, () => undefined)
       .finally(() => { busy = false })
   }
   check()

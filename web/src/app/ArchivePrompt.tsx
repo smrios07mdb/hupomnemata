@@ -44,12 +44,13 @@ export function ArchivePrompt() {
   // The daily pass (runAutoArchive runs at most once a day per device, after a good sync).
   useEffect(() => {
     let stop: (() => void) | undefined
-    let alive = true
+    let gone = false
     void autoArchive().then((m) => {
-      if (alive) stop = m.watchAutoArchive((more) => setRun((prev) => ({ named: [...prev.named, ...more.named], taken: [...prev.taken, ...more.taken] })))
+      stop = m.watchAutoArchive(setRun)
+      if (gone) stop()
     }, () => undefined)
     return () => {
-      alive = false
+      gone = true
       stop?.()
     }
   }, [])
