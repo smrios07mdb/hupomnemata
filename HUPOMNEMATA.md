@@ -138,7 +138,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
 - Automatic archive keeps open tasks (`openspec/changes/archive/2026-12-27-hupo-archive-open-tasks/`), new code in `web/src/lib/hupo/`, with a changed requirement in `openspec/specs/trash-and-history/`:
   - `web/src/lib/archive.ts`: two imports, the sub-project check in `archiveCandidates` and `projectFinishedBy`, and the `hupo` argument of `runAutoArchive` with its two uses.
-  - `web/src/app/ArchivePrompt.tsx`: `watchAutoArchive` in place of the hourly `runAutoArchive`, the state it fills and the Undo and Dismiss handlers.
+  - `web/src/app/ArchivePrompt.tsx`: a lazy `watchAutoArchive` in place of the hourly `runAutoArchive`, the state it fills and the Undo and Dismiss handlers.
 - Repeats on the right day (`openspec/changes/archive/2026-12-26-repeats-on-the-right-day/`). Offer it upstream; drop these when upstream has its own fix:
   - The user's day for a server completion: `completionDay` in `internal/httpapi/away.go`, used in place of `localToday(s.now())` in `collections.go`, `occurrences.go`, `occurrence_actions.go`, `series_split.go`, `publiclinks.go` and `taskpages_public.go` beside it, and as `Today` in `server.go` and `internal/httpapi/davroutes/` (`davroutes.go`, `view.go`, `write.go`, `occurrences.go`).
   - `internal/agenttools/registry.go`, `internal/httpapi/mcp.go` and `routines.go`: no `LocalToday`. `internal/agenttools/write_tasks.go`: `habitToday` in its place. `write.go` there: the `timezone` text of `complete_tasks`, with its golden files and `web/src/lib/assistantDevice/manifest.json`.
