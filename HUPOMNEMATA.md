@@ -214,7 +214,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - Sync keeps every change (`openspec/changes/archive/2026-12-27-sync-keeps-every-change/`), new code in `internal/sync/hupo_past_kinds.go`, `web/src/lib/hupo/pastKinds.ts` and `commentWait.ts` beside it, with changed requirements in `openspec/specs/offline-first-sync/`:
   - `internal/httpapi/sync_handlers.go`: `PastKinds` in `syncRequest` and its answer in `handleSync`. `internal/sync/apply.go`: `over` in `allowComment`.
   - `web/src/lib/sync.ts`: `commentTimer` with `armCommentTimer`, `outboxToSend`, and in `exchange` the `holdBehindComments`, `past` and `RATE_LIMITED` lines.
-  - `web/src/lib/limits.ts`: `HELD_KEY` exported, `COMMENT_WAIT_MS`, `RATE_LIMITED` and its use in `isHeldReason`, `creations` in `requeueHeld` and `fateOf`. `web/src/lib/api.ts` and `types.ts`: `pastKinds`. `web/src/lib/clockSkew.test.ts`: the number of arguments of `api.sync`.
+  - `web/src/lib/limits.ts`: `HELD_KEY` exported, `COMMENT_WAIT_MS`, `RATE_LIMITED` and its use in `isHeldReason`, `creationsOf`, `heldCreations` and `creations` in `requeueHeld` and `fateOf`. `web/src/lib/attachments.ts`: an import and the `held` lines in `uploadPass`. `web/src/lib/api.ts` and `types.ts`: `pastKinds`. `web/src/lib/clockSkew.test.ts`: the number of arguments of `api.sync`.
   - `docs/sync.md`, `docs/api.md`. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`.
   - When a merge brings new kinds, change nothing: `SINCE_FIRST_BUILD` in `pastKinds.ts` is only for devices from before this change.
 

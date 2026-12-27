@@ -59,6 +59,10 @@ The server SHALL accept 60 new comments a minute from one account and refuse fur
 - **WHEN** a waiting comment is edited and gets a file
 - **THEN** the comment arrives in its turn with the edited text and the file
 
+#### Scenario: Newer file while a comment waits
+- **WHEN** a waiting comment has a file and the user adds a newer photo to a task
+- **THEN** the photo is uploaded at once, and the comment's file is sent only after its comment
+
 #### Scenario: Answer lost
 - **WHEN** the server stored comments but its answer did not arrive, and the device sends them again
 - **THEN** each comment is stored once

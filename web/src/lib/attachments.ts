@@ -13,6 +13,7 @@ import { platform } from './platform'
 import { decryptFile, encryptFile } from './crypto'
 import { currentKey, isEnabled, personalProjects, publishEncryption } from './e2ee'
 import { currentUserId } from './sharing'
+import { heldCreations } from './limits'
 import { applyBatch } from './undo'
 import type { Attachment, AttachmentLimits } from './types'
 import { t } from './i18n'
@@ -378,6 +379,7 @@ async function uploadPass(): Promise<void> {
   // A blob without a row: the creation was refused or purged; nothing will want it.
   const orphans = blobs.filter((b) => !rows.has(b.id)).map((b) => b.id)
   if (orphans.length) await db.attachmentBlobs.bulkDelete(orphans)
+  const held = await heldCreations()
   let uploaded = false
   const retry = retryWaiting
   retryWaiting = false
@@ -388,6 +390,8 @@ async function uploadPass(): Promise<void> {
       await db.attachmentBlobs.delete(b.id)
       continue
     }
+    // Its row still waits on this device (hupo/commentWait): the server would answer 404.
+    if (held.has(`attachment:${b.id}`)) continue
     let res
     try {
       setProgress(b.id, 0)

@@ -8,7 +8,7 @@ import type { Op, Rejection } from '../types'
 const MINUTE = 60_000
 const server = {
   log: [] as Op[], ids: new Set<string>(), comments: [] as string[], windowStart: -Infinity, count: 0,
-  knowsPastKinds: true, pageSize: 1000, asked: [] as unknown[], cursors: [] as number[], loseAnswer: false,
+  knowsPastKinds: true, pageSize: 1000, asked: [] as unknown[], cursors: [] as number[], loseAnswer: false, uploads: [] as string[],
 }
 
 function allowComment(): boolean {
@@ -59,6 +59,11 @@ vi.mock('../api', async (orig) => ({
     calendarFeedsSwitch: { get: async () => ({ enabled: true }) },
     calendarSyncSwitch: { get: async () => ({ enabled: false }) },
     listNotifications: async () => ({ notifications: [], unread: 0 }),
+    me: async () => ({}),
+    uploadAttachment: async (id: string) => {
+      server.uploads.push(id)
+      return { status: server.log.some((o) => o.entity === 'attachment' && o.entityId === id) ? 204 : 404 }
+    },
   },
 }))
 
@@ -81,7 +86,7 @@ let n = 0
 beforeEach(() => {
   useDatabase(`keeps-${Date.now()}-${n++}`)
   resetDeviceId()
-  Object.assign(server, { log: [], ids: new Set(), comments: [], windowStart: -Infinity, count: 0, knowsPastKinds: true, pageSize: 1000, asked: [], cursors: [], loseAnswer: false })
+  Object.assign(server, { log: [], ids: new Set(), comments: [], windowStart: -Infinity, count: 0, knowsPastKinds: true, pageSize: 1000, asked: [], cursors: [], loseAnswer: false, uploads: [] })
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
   vi.stubGlobal('navigator', { onLine: true })
@@ -141,6 +146,28 @@ describe('comments over the limit wait on the device', () => {
     expect(last(c(62), 'deleted_at')).toEqual(expect.any(Number))
     expect(last('a1', 'comment_id')).toBe(c(62))
     expect([await heldCount(), await db.outbox.count(), syncSnapshot().rejected]).toEqual([0, 0, null])
+  })
+
+  it('uploads a newer file on a task while the file of a waiting comment waits', async () => {
+    const file = async (id: string, comment_id: string | null) => {
+      await mutate('attachment', id, { task_id: 't1', comment_id, author_id: 'me', name: `${id}.png`, created_at: Date.now(), uploaded_at: null } as never)
+      await db.attachmentBlobs.put({ id, blob: new Blob([id]), name: `${id}.png`, size: 2 })
+    }
+    await write(1, 61)
+    startSync()
+    await tick(300)
+    await file('on-comment', c(61))
+    vi.setSystemTime(Date.now() + 10)
+    await file('on-task', null)
+    await tick(300)
+    await settle()
+    expect(server.uploads).toEqual(['on-task'])
+    await tick(5_000)
+    expect(server.uploads).toEqual(['on-task'])
+    await tick(61_000)
+    await settle()
+    expect(server.uploads).toEqual(['on-task', 'on-comment'])
+    expect(await db.attachmentBlobs.count()).toBe(0)
   })
 
   it('sends the waiting comments once when an answer is lost, and after a restart', async () => {

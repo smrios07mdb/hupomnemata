@@ -74,6 +74,13 @@ export async function holdOps(sent: Op[], limited: Rejection[]): Promise<number>
   })
 }
 
+const creationsOf = (held: Op[]) => new Set(held.filter((o) => o.field === 'author_id').map((o) => `${o.entity}:${o.entityId}`))
+
+/** The held items the server has never received, as `entity:id`. */
+export async function heldCreations(): Promise<Set<string>> {
+  return creationsOf(await getMeta<Op[]>(HELD_KEY, []))
+}
+
 export async function heldCount(): Promise<number> {
   return (await getMeta<Op[]>(HELD_KEY, [])).length
 }
@@ -99,7 +106,7 @@ export async function requeueHeld(): Promise<number> {
     const live: Op[] = []
     const kept: Op[] = []
     const locked = new Set(before.map((o) => o.entity))
-    const creations = new Set(held.filter((o) => o.field === 'author_id').map((o) => `${o.entity}:${o.entityId}`))
+    const creations = creationsOf(held)
     for (const op of held) {
       const fate = await fateOf(op, locked, creations)
       if (fate === 'send') live.push(op)
