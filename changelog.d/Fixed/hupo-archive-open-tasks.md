@@ -1,0 +1,1 @@
+- **The automatic archive no longer hides open tasks.** A project stays while a sub-project has one, nothing is archived before a sync gets through, and Undo brings back everything it archived.
