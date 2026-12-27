@@ -23,7 +23,7 @@ describe('op schema fixture (test-integrity)', () => {
       const keys = Object.keys(DEFAULTS[entity]).filter((k) => !families.includes(k)).sort()
       expect(keys, entity).toEqual([...fixture.entities[entity as keyof typeof fixture.entities]].sort())
     }
-    expect(prefixes).toEqual({ task: [FIELD_VALUE_PREFIX, APPEND_PREFIX], comment: [REACTION_PREFIX], note: [APPEND_PREFIX] })
+    expect(prefixes).toEqual({ task: [FIELD_VALUE_PREFIX, APPEND_PREFIX], comment: [REACTION_PREFIX], note: [APPEND_PREFIX], project: [APPEND_PREFIX] })
     expect(Object.keys(DEFAULTS.task)).toContain('fields')
   })
 
