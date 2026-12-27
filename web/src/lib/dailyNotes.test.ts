@@ -7,7 +7,7 @@ import { logicalToday, setDateTime, setDayStart } from './dates'
 import { db, useDatabase } from './db'
 import { dailyDraft, dailyNoteId, dailyTemplateOf, ensureDailyNote, planDailyNote, shiftDay } from './dailyNotes'
 import { createNote } from './noteOps'
-import { createProject, mutate, resetDeviceId } from './ops'
+import { applyOps, createProject, foldNote, mutate, mutateMany, resetDeviceId } from './ops'
 import { setCurrentUserId } from './sharing'
 import type { Note } from './types'
 
@@ -142,5 +142,94 @@ describe('one note per day', () => {
     await mutate('project', gone, { deleted_at: Date.now() })
     const plan = await planDailyNote('u1', '2026-11-12', { daily_notes_project: gone }, { title: 'x', description: '', labels: [] })
     expect(plan[0].patch.project_id).toBeNull()
+  })
+})
+
+// Fork (daily-note-both-sides): the note is created from the template alone, and what was typed is an edit after it.
+describe('both sides of a day', () => {
+  const none = { daily_notes: true, daily_notes_template: 'none' }
+
+  /** The document of 2026-11-12 on a device of its own where `text` was typed into the draft, from a template. */
+  const typedOn = async (name: string, at: number, template: string, text: string) => {
+    useDatabase(name)
+    resetDeviceId()
+    await setCurrentUserId('u1')
+    const tpl = await createNote({ title: 'Day', description: template })
+    await mutate('note', tpl, { template: true })
+    const id = await ensureDailyNote('2026-11-12', { daily_notes: true, daily_notes_template: tpl }, at, () => text)
+    return (await db.notes.get(id!))!.notes_doc!
+  }
+
+  it('"Two devices offline": the first letters typed on each both show, the template once', async () => {
+    const template = '## Plan\n\n## Log'
+    const laptop = await typedOn(`both-laptop-${run}`, 1_000, template, 'Call the bank')
+    const phone = await typedOn(`both-phone-${run}`, 9_000, template, 'Ferry at 9')
+    const rt = await import('./richtext')
+    const text = rt.projectDoc(rt.mergeDocs(laptop, phone))
+    expect(text.match(/## Plan/g)).toHaveLength(1)
+    expect(text).toContain('Call the bank')
+    expect(text).toContain('Ferry at 9')
+    // Each on a line of its own.
+    expect(text).not.toMatch(/Call the bank[^\n]*Ferry|Ferry at 9[^\n]*Call/)
+  })
+
+  it('with no template, a later empty creation of the day keeps the typed words, whichever device receives the other', async () => {
+    /** What a device sends after it creates the day: with words typed into the draft, or empty (a `[[Today]]` link, the REST route). */
+    const create = async (name: string, typed?: string) => {
+      useDatabase(name)
+      resetDeviceId()
+      await setCurrentUserId('u1')
+      await ensureDailyNote('2026-11-12', none, Date.now(), typed === undefined ? undefined : () => typed)
+      return db.outbox.toArray()
+    }
+    const typist = await create(`none-typist-${run}`, 'a long day')
+    const empty = await create(`none-empty-${run}`)
+    for (const [device, incoming] of [[`none-typist-${run}`, empty], [`none-empty-${run}`, typist]] as const) {
+      useDatabase(device)
+      resetDeviceId()
+      await applyOps(incoming)
+      await foldNote('note', dailyNoteId('u1', '2026-11-12')) // what opening the note does
+      const note = (await db.notes.get(dailyNoteId('u1', '2026-11-12')))!
+      expect(note.description, device).toBe('a long day')
+      const rt = await import('./richtext')
+      expect(rt.projectDoc(note.notes_doc!), device).toBe('a long day')
+    }
+  })
+
+  it('keys typed while the note is written go on the same line, spaces and all', async () => {
+    let read = 0
+    const keys = ['Slept ', 'Slept badly']
+    const id = await ensureDailyNote('2026-11-12', none, Date.now(), () => keys[Math.min(read++, 1)])
+    expect((await db.notes.get(id!))!.description).toBe('Slept badly')
+  })
+
+  it('"Deleted and opened again": the files removed with the note come back with it', async () => {
+    const id = (await ensureDailyNote('2026-11-10', none))!
+    const file = { note_id: id, task_id: null, name: 'a.pdf', size: 1, type: 'application/pdf', sha256: 'x', created_at: 1 }
+    await mutate('attachment', 'f1', { ...file, deleted_at: null })
+    await mutate('attachment', 'f2', { ...file, deleted_at: 5 }) // removed on its own, before
+    await mutateMany([{ entity: 'note', entityId: id, patch: { deleted_at: 9 } }, { entity: 'attachment', entityId: 'f1', patch: { deleted_at: 9 } }])
+    await ensureDailyNote('2026-11-10', none)
+    expect((await db.notes.get(id))!.deleted_at).toBeNull()
+    expect((await db.attachments.get('f1'))!.deleted_at).toBeNull()
+    expect((await db.attachments.get('f2'))!.deleted_at).toBe(5)
+  })
+
+  it('a note that already has two bodies keeps both, typed into, trashed and opened again', async () => {
+    const rt = await import('./richtext')
+    // What two devices built when the first letters were part of the creation text.
+    const one = rt.foldDaily('', '## Log\nCall the bank', '2026-11-12')
+    const two = rt.foldDaily('', '## Log\nFerry at 9', '2026-11-12')
+    const merged = rt.mergeDocs(one, two)
+    const bodies = (value: string) => {
+      const doc = rt.decodeDoc(value)!
+      return [...doc.share.keys()].filter((k) => k.startsWith('b:')).map((k) => JSON.stringify(rt.toModel(doc.getXmlFragment(k)))).join()
+    }
+    const id = dailyNoteId('u1', '2026-11-12')
+    await mutate('note', id, { title: 'x', day: '2026-11-12', description: rt.projectDoc(merged), notes_doc: merged, deleted_at: 9 })
+    await ensureDailyNote('2026-11-12', none, Date.now(), () => 'Slept badly')
+    const note = (await db.notes.get(id))!
+    for (const words of ['Call the bank', 'Ferry at 9', 'Slept badly']) expect(bodies(note.notes_doc!)).toContain(words)
+    expect(note.description).toContain('Slept badly')
   })
 })

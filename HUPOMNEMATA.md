@@ -158,6 +158,11 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/app/notes/NoteEditor.tsx`: `titleFocus` in `NoteForm`.
   - Tests: `noteAttachments.test.ts`, `noteTitle.test.tsx`.
 - An overnight entry's end out of the future (`openspec/changes/archive/2026-12-26-overnight-entry-future-end/`): one sentence and one scenario in `openspec/specs/time-tracking/spec.md`, one phrase in `docs/time-tracking.md`.
+- Both sides of a daily note (`openspec/changes/archive/2026-12-27-daily-note-both-sides/`), with `web/src/lib/hupo/dailyTyping.ts` and `planNoteRestore` in `noteRestore.ts`, and the changed requirement in `openspec/specs/daily-notes/`:
+  - `web/src/lib/dailyNotes.ts`: the body of `ensureDailyNote` (no `wrote` argument, typed text through `writeTyped`), the trashed case of `planDailyNote`, two imports.
+  - `web/src/lib/richtext.ts`: the empty-text line in `foldDaily`.
+  - `web/src/app/notes/DailyNote.tsx`: `shown` and the `ensureDailyNote` call in `DraftBody`, and the `key` of `DailyContent`.
+  - Tests: `dailyNotes.test.ts`, `notes/dailyNote.test.tsx`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 
