@@ -84,7 +84,7 @@ func (s *Service) apply(ctx context.Context, userID string, ops []Op, strict boo
 	if err := b.checkSeriesMoves(); err != nil {
 		return b.res, err
 	}
-	if err := b.hupoRehome(ops); err != nil {
+	if err := b.hupoAfterOps(ops); err != nil {
 		return b.res, err
 	}
 	b.refused = append(b.refused, pre...)

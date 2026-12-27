@@ -548,6 +548,9 @@ func (s *Service) purgeTx(ctx context.Context, actor string, pick func(tx *sql.T
 	if err != nil {
 		return res, err
 	}
+	if err := s.hupoMarkMoved(ctx, tx, all); err != nil {
+		return res, fmt.Errorf("mark moved completions: %w", err)
+	}
 	now := s.now().UnixMilli()
 	touched := map[string]bool{}
 	var purgedFiles []string

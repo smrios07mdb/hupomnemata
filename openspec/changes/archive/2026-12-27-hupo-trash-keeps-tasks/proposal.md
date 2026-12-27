@@ -4,8 +4,8 @@ Cleaning up a trashed project erased tasks nobody had deleted. A task added on a
 
 ## What Changes
 
-- Before a project is purged, by hand, by Empty Trash or after the retention period, the tasks that reached it after it was trashed move to the Inbox.
-- Past completions of a repeating task that still exists move with that task. A subtask of a task that stays moves with its parent.
+- Before a project is purged, by hand, by Empty Trash or after the retention period, the tasks that reached it after it was trashed, or that the trashing device had not received, move to the Inbox.
+- Past completions of a repeating task that still exists move with that task, or to the Inbox when it moved into another sharing scope. A subtask of a task that stays moves with its parent.
 - A device that syncs after the clean-up and puts a task into the erased project gets it moved the same way.
 - In a shared project, where a task cannot change its sharing scope, the owner's Inbox gets a copy.
 - The web app keeps a purged project's live tasks until the server says where they went.
