@@ -1,0 +1,1 @@
+- **A title you are typing is no longer lost.** Closing or hiding the app, going Back or opening another task now saves it, and Escape drops it.

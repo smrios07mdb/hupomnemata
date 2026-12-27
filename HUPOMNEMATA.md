@@ -186,6 +186,14 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/outboxBatches.ts`: `file_id` in `PARENTS`, and its comment.
   - `web/src/test-setup.ts`: the missing-file `HEAD` is answered before the network guard records it.
   - `web/src/locales/`: "Not on the server" and "This file is not on the server. You may need to add it again." in each catalog.
+- A title being typed is saved when the app closes (`openspec/changes/archive/2026-12-27-save-title-on-leave/`). The new files are `web/src/lib/hupo/titleLeave.ts`, `titleJournal.ts` and `web/src/app/hupoNotedTitles.ts`. Offer it upstream; drop these when upstream has its own fix:
+  - `web/src/app/TitleField.tsx`: three imports, `gone` on `onCommit`, the `dirty` and `vim` refs and the `dirty` marks, the `useSaveOnLeave` call, the Escape branches, `cancels` and `data-claims-escape`.
+  - `web/src/app/task-detail/useTaskDetail.ts`: `gone` in `commitTitle`, so a field that went away does not open a moved copy.
+  - `web/src/app/TriageView.tsx`: `key={task.id}` on `TriageTitle`.
+  - `web/src/ui/overlay/index.ts`: `escapeTop` in the export from `./stack`.
+  - `web/src/app/titleEdit.ts`: an import and the `whileNoted` wrapper in `commitTitleEdit`.
+  - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
+  - `web/src/app/Shell.tsx`: an import and the `useNotedTitles()` call.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 
