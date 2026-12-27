@@ -87,6 +87,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res.Rejected = append(invalid, res.Rejected...)
+	s.hupoClaimFiles(r.Context(), uid, in.Ops) // before the pull, which then carries the mark
 	if res.Applied > 0 {
 		// Wake the other devices of everyone who can see the change; this one
 		// learns the cursor from the response.

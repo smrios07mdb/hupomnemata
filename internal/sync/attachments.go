@@ -195,7 +195,7 @@ func (r *resolver) storedAttachmentNote(scope, id string) string {
 // file of its own (not itself a copy) with the same digest, and, for a copy
 // that says it is uploaded, the file is stored.
 func (r *resolver) checkSharedFile(b *batchAttachment) (string, error) {
-	src, err := r.childHome(r.attachments, "attachment", "author_id", b.file)
+	src, err := r.hupoSharedSource(b.file)
 	if err != nil {
 		return "", err
 	}

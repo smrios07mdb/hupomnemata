@@ -12671,6 +12671,9 @@
     "web/src/app/focus/BreakReminder.tsx",
     "web/src/app/menus/ListModeStep.tsx"
   ],
+  "Not on the server": [
+    "web/src/app/task-detail/AttachmentsRow.tsx"
+  ],
   "Not run": [
     "web/src/app/routines/RunHistory.tsx"
   ],
@@ -21050,6 +21053,7 @@
     "web/src/lib/i18n/errors.ts"
   ],
   "This file is missing on the server.": [
+    "web/src/app/task-detail/AttachmentsRow.tsx",
     "web/src/lib/attachmentOpen.ts"
   ],
   "This file is not a VS Code colour theme: it has no colors.": [
@@ -21057,6 +21061,9 @@
   ],
   "This file is not encrypted. Anyone who has it can read your tasks and notes.": [
     "web/src/app/DataSettings.tsx"
+  ],
+  "This file is not on the server. You may need to add it again.": [
+    "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
   "This file is still uploading from another device.": [
     "web/src/app/task-detail/AttachmentsRow.tsx"

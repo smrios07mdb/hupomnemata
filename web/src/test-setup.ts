@@ -52,6 +52,9 @@ function describeRequest(input: RequestInfo | URL, init?: RequestInit): string {
 
 export const unexpectedFetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const request = describeRequest(input, init)
+  // Hupomnemata: an uploaded file's row asks whether the server still has it
+  // (lib/hupo/missingFiles.ts). It does, unless the test mocks fetch itself.
+  if (/^HEAD \/api\/v1\/attachments\/[^/]+\/content$/.test(request)) return Promise.resolve(new Response(null))
   unexpected.push(request)
   return Promise.reject(new TypeError(`Unexpected network request in a test: ${request}. Mock fetch in this test.`))
 }) as typeof fetch

@@ -76,7 +76,7 @@ func (s *Service) apply(ctx context.Context, userID string, ops []Op, strict boo
 	if err := checkBodyVersion(ctx, tx, b.acc); err != nil {
 		return ApplyResult{}, err
 	}
-	for _, op := range ops {
+	for _, op := range hupoOriginalsFirst(b.rs, ops) {
 		if err := b.applyOne(op); err != nil {
 			return b.res, err
 		}
