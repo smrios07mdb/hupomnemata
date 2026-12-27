@@ -950,6 +950,8 @@ Every read of a task, a project or a note carries `body_version`, an opaque stri
 
 **Replacing the text.** A `PATCH` that writes `description` replaces the note's text; the next device that opens it turns the Markdown into formatted content. Send `If-Match: "<body_version>"` with the version you read: when the note changed since (someone typed in it on a phone), the write is refused 409 `body_changed`, nothing is written, and the error carries the current `body_version`. A `PATCH` without `If-Match` replaces the text whatever happened, except from an `agent` token, which must send it (400 `invalid_input`). A note too long for its plain text to sync holds newer text than `description` shows: a replacement is then refused 409 `note_ahead` with or without `If-Match`; edit it in the app, or append.
 
+Pending `appends` stay through a `PATCH`, and devices add them after the new `description`, so leave them out of it. An `agent` token's `PATCH` of a task or project is different: its text takes their place, as with the [MCP tools](mcp.md#rewriting-a-note), so it keeps in `description` what should stay.
+
 ```sh
 curl -sS -X POST "$OT/api/v1/notes" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"Wi-Fi","description":"- network: home"}'

@@ -265,7 +265,7 @@ func bodyInfos(ctx context.Context, q querier, scopes []string, entity string, i
 		}
 	}
 	for eid, info := range out {
-		info.Version = FormatBodyVersion(top[eid].ts, top[eid].dev)
+		info.Version = FormatBodyVersion(top[eid].ts, top[eid].dev) + waitingMark(info.Appends)
 		sort.Slice(info.Appends, func(i, j int) bool {
 			a, b := info.Appends[i], info.Appends[j]
 			return Wins(b.ts, b.dev, a.ts, a.dev) || (a.ts == b.ts && a.dev == b.dev && a.ID < b.ID)

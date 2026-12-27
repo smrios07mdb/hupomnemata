@@ -100,7 +100,7 @@ func init() {
 			props["origin_url"] = originURLClearProp
 			desc = fmt.Sprintf("Change the title, description, priority, labels, estimate, recurrence, deadline, start (a date or someday), evening, span, day part, energy, how its subtasks flow, time sector, blockers, location, the assignee, the people who take turns, origin or custom field values of up to %d tasks", PerCall)
 		}
-		desc += ". Every field is written as sent: parking with start someday keeps the due date. Use schedule_tasks for due dates, move_tasks for projects and complete_tasks to complete. A desk request's title, description and status are not changed here: its requester sees them. description replaces the whole text and needs base_version, the body_version get_task returned: when the text changed since, the call is refused with body_changed; read it again and retry. To add text at the end use append_to_note." + linkHowTo
+		desc += ". Every field is written as sent: parking with start someday keeps the due date. Use schedule_tasks for due dates, move_tasks for projects and complete_tasks to complete. A desk request's title, description and status are not changed here: its requester sees them. description replaces the whole text, the lines get_task shows under appended included (keep in it what should stay), and needs base_version, the body_version get_task returned: when the text changed since, the call is refused with body_changed; read it again and retry. To add text at the end use append_to_note." + linkHowTo
 		return writeDef("update_tasks", "Update tasks", desc,
 			object([]string{"updates"}, map[string]any{
 				"updates": map[string]any{"type": "array", "minItems": 1, "maxItems": PerCall, "items": object([]string{"id"}, props)},

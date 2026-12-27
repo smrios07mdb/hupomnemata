@@ -315,6 +315,7 @@ func TestMCPBridgeDecrypts(t *testing.T) {
 	h.putExact("comment", "c1", map[string]any{"created_at": fixedNow.UnixMilli(), "task_id": "t1", "body": s("comment", "c1", "body", "Use the blue pots"), "author_id": h.ownerID(), "parent_id": nil, "mentions": []string{}, "edited_at": nil, "deleted_at": nil})
 	h.putExact("time_entry", "e1", map[string]any{"created_at": fixedNow.UnixMilli(), "task_id": "t1", "user_id": h.ownerID(), "started_at": fixedNow.Add(-time.Hour).UnixMilli(), "ended_at": fixedNow.Add(-30 * time.Minute).UnixMilli(),
 		"device_id": "seed", "note": s("time_entry", "e1", "note", "Dug the bed"), "deleted_at": nil})
+	h.put("task", "t1", map[string]any{"appends.a1": s("task", "t1", "appends.a1", "Stake them")})
 	h.mustRun("encryption", "unlock", "--passphrase-file", h.passphraseFile())
 
 	code, lines, errb := h.bridge([]string{"--decrypt"},
@@ -336,7 +337,7 @@ func TestMCPBridgeDecrypts(t *testing.T) {
 	if bytes.Contains(all, []byte(e2ee.Placeholder)) || bytes.Contains(all, []byte("[encrypted]")) || bytes.Contains(all, []byte("enc:v1:")) || bytes.Contains(all, []byte("ciphertext only")) {
 		t.Fatalf("placeholder or ciphertext left: %s", all)
 	}
-	for _, want := range []string{"Plant tomatoes", "Before the rain", "Garden", "Gate code 4711", "To plant", "outdoors", "Supplier", "Globex", "Acme", "Use the blue pots", "Dug the bed", "Allotment", "Via Po 3"} {
+	for _, want := range []string{"Plant tomatoes", "Before the rain", "Garden", "Gate code 4711", "To plant", "outdoors", "Supplier", "Globex", "Acme", "Use the blue pots", "Dug the bed", "Allotment", "Via Po 3", "Stake them"} {
 		if !bytes.Contains(all, []byte(want)) {
 			t.Fatalf("%q not decrypted: %s", want, all)
 		}
@@ -405,6 +406,18 @@ func TestMCPBridgeDecrypts(t *testing.T) {
 		if !found {
 			t.Fatalf("logged entry %s not listed: %v", eid, entry)
 		}
+	}
+
+	// A rewrite takes the waiting line's place: the server clears it.
+	_, lines, _ = h.bridge([]string{"--decrypt"}, toolCall("get_task", map[string]any{"id": "t1"}))
+	version := structured(t, lines[0])["task"].(map[string]any)["body_version"]
+	_, lines, _ = h.bridge([]string{"--decrypt"}, toolCall("update_tasks", map[string]any{"updates": []any{
+		map[string]any{"id": "t1", "description": "Before the rain. Stake them", "base_version": version}}}))
+	if res := structured(t, lines[0]); res["changed"] != float64(1) {
+		t.Fatalf("rewrite: %v", lines[0])
+	}
+	if list, _ := h.task("t1")["appends"].([]any); len(list) != 0 {
+		t.Fatalf("waiting lines left: %v", list)
 	}
 
 	// The owner turns writes off: the server's refusal comes back unchanged.

@@ -19,7 +19,7 @@ const MaxProjectNote = 20000
 
 var (
 	projectNoteProp = map[string]any{"type": "string", "maxLength": MaxProjectNote,
-		"description": "The project's whole note (Markdown); replaces what is there and needs base_version. Prefer append_description to add to it."}
+		"description": "The project's whole note (Markdown); replaces what is there, the lines get_note shows under appended included (keep in it what should stay), and needs base_version. Prefer append_description to add to it."}
 	projectAppendProp = map[string]any{"type": "string", "minLength": 1, "maxLength": MaxProjectNote,
 		"description": "Markdown added at the end of the project's note, after a blank line; nothing written before changes, also while someone types in it."}
 	projectAppendIDProp = map[string]any{"type": "string", "maxLength": 64,
