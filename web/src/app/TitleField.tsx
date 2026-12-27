@@ -18,6 +18,9 @@ import { energyLevelsOn } from '../lib/energy'
 import { useUserPrefsRow } from '../lib/localData'
 import { ParseChips } from './ParseChips'
 import { useTokenSuggest } from './TokenSuggest'
+import { escapeTop, overlayDepth } from '../ui'
+import { useSaveOnLeave } from '../lib/hupo/titleLeave'
+import { useVimEnabled } from './vim/prefs'
 
 export interface TitleFieldProps {
   /** The stored title. */
@@ -27,8 +30,8 @@ export interface TitleFieldProps {
   /** The draft shown in the field (the caller keeps it across remote changes). */
   value: string
   onChange: (next: string) => void
-  /** The edit is done (Enter or leaving the field): the plan of what it set. */
-  onCommit: (plan: EditPlan) => void
+  /** The plan of what the edit set: on Enter, on leaving the field, as the page hides, and with `gone` as the field goes away. */
+  onCommit: (plan: EditPlan, gone?: boolean) => void
   /** Esc: the caller reverts or cancels. */
   onCancel?: () => void
   projects: readonly ProjectRef[]
@@ -58,6 +61,9 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
   const root = useRef<HTMLDivElement>(null)
   // From the field's focus until the edit ends; focus moving to its own chips is still the edit.
   const editing = useRef(false)
+  // Typed since the edit began or was last saved: only that is saved, and only once.
+  const dirty = useRef(false)
+  const vim = useVimEnabled()
   useImperativeHandle(fieldRef, () => input.current as HTMLInputElement | HTMLTextAreaElement, [])
   const [focused, setFocused] = useState(false)
   // The title the edit began with: only what differs from it is read.
@@ -86,20 +92,36 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
   }, [parsing, focused, value, settings, dtPrefs, resolved, projects, dismissed, dayParts, energy, signedIn, due])
 
   const change = (next: string) => {
+    dirty.current = true
     const clean = multiline ? next.replace(/\n/g, ' ') : next
     setDismissed((d) => rebaseDismissed(value, clean, d))
     onChange(clean)
   }
   const suggest = useTokenSuggest({ input, value, setValue: change, projects, labels, enabled: parsing && focused, energy })
 
-  const commit = () => {
+  const commit = (gone?: boolean) => {
     const text = value.trim()
-    if (!text || (text === title && !parsed)) return onCommit({ patch: {}, labels: [], reminders: [] })
+    const typed = dirty.current
+    dirty.current = false
+    if (!typed || !text || (text === title && !parsed)) return onCommit({ patch: {}, labels: [], reminders: [] })
     const plan = parsed ? editPlan({ title, project_id: null }, parsed) : { patch: text !== title ? { title: text } : {}, labels: [], reminders: [] }
     // editPlan compares the project with the stored task's; the caller knows it, so pass every project token through.
     if (parsed?.projectId) plan.patch.project_id = parsed.projectId
-    onCommit(plan)
+    onCommit(plan, gone)
+    return plan
   }
+
+  // Not left first: an unchanged or empty title stays as it is, and the field with it.
+  useSaveOnLeave((gone) => {
+    const text = value.trim()
+    if (!dirty.current || !text || (text === title && !parsed)) return
+    const plan = commit(gone)
+    if (gone || !plan) return
+    // The edit goes on from what was saved, so leaving the field saves nothing again.
+    base.current = plan.patch.title ?? title
+    setDismissed([])
+    onChange(base.current)
+  })
 
   // A field that mounts focused starts with the caret where the caller asked (the click's place).
   useEffect(() => {
@@ -115,13 +137,25 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
     if (suggest.onKeyDown(e)) return
     if (onKeyDownFirst?.(e)) return
     if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLElement).blur() }
-    else if (e.key === 'Escape' && onCancel) { e.preventDefault(); e.stopPropagation(); onCancel() }
+    else if (e.key === 'Escape' && onCancel) { e.preventDefault(); e.stopPropagation(); dirty.current = false; onCancel() }
+    else if (e.key === 'Escape' && cancels && (!vim || overlayDepth() > 0)) {
+      // Drop what was typed; a dialog around the field still closes. With Vim keys, Escape leaves and keeps it.
+      e.preventDefault()
+      e.stopPropagation()
+      dirty.current = false
+      setDismissed([])
+      onChange(title)
+      escapeTop()
+    }
   }
 
+  const cancels = !onCancel && value !== title
   const chips: Chip[] = parsed?.chips ?? []
   const misses = parsed?.unmatched ?? []
   const common = {
     ...suggest.fieldProps,
+    // A changed title takes Escape before a dialog around it does.
+    'data-claims-escape': suggest.fieldProps['data-claims-escape'] ?? (cancels ? '' : undefined),
     className,
     value,
     readOnly,
@@ -133,7 +167,7 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
     onChange: (e: { target: { value: string } }) => change(e.target.value),
     onFocus: () => {
       // Focus back from a chip's × goes on with the same edit and its dismissals (issue 1463).
-      if (!editing.current) { base.current = title; setDismissed([]) }
+      if (!editing.current) { base.current = title; dirty.current = false; setDismissed([]) }
       editing.current = true
       setFocused(true)
       suggest.fieldProps.onFocus()
@@ -159,7 +193,7 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
         ? <textarea ref={(el) => { input.current = el }} rows={1} {...common} />
         : <input ref={(el) => { input.current = el }} {...common} />}
       {suggest.list}
-      {actions?.(commit)}
+      {actions?.(() => commit())}
       {focused && (chips.length > 0 || misses.length > 0) && (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-meta" role="status" aria-live="polite" data-title-chips>
           <ParseChips chips={chips} misses={misses} projects={projects} labels={labels}

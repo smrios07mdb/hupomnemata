@@ -40,6 +40,7 @@ export const ACCOUNT_KEYS = [
   'ot.quickAddDraft.list', // quick add's unsent line and notes (#2707)
   'ot.quickAddDraft.sheet',
   'ot.quickAddDraft.palette',
+  'opentodo.hupo.unsavedTitles', // a title whose write a closing page cut off (save-title-on-leave)
 ] as const
 
 /** Session storage prefixes of the account's text: comment drafts per task. */

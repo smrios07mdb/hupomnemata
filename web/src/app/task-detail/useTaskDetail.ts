@@ -141,12 +141,12 @@ export function useTaskDetail({ taskId, initial, readOnly, projects, labelMap, o
 
   // A committed title (smart-title-tokens D5): a plain rename as before; what the edit typed
   // (a date, a priority, #project, @label…) applied as one undoable change.
-  const commitTitle = (plan: EditPlan) => {
+  const commitTitle = (plan: EditPlan, gone?: boolean) => {
     if (!task) return
     const next = plan.patch.title ?? task.title
     titleBase.current = next
     setTitle(next)
-    act(commitTitleEdit(task, plan, labelList, (id) => projects.find((p) => p.id === id)?.name ?? t('the project')).then((id) => { if (id !== task.id) onOpen?.(id) }))
+    act(commitTitleEdit(task, plan, labelList, (id) => projects.find((p) => p.id === id)?.name ?? t('the project')).then((id) => { if (id !== task.id && !gone) onOpen?.(id) }))
   }
   const toggle = (tk: Task) => (onToggleComplete ? onToggleComplete(tk) : act(completeWithUndo(tk.id, !tk.completed_at)))
   const remove = () => { if (task) { act(deleteWithUndo(task.id)); onClose() } }

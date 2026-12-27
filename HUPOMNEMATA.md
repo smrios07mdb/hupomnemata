@@ -150,6 +150,8 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/calsync/cycle.go`: the `calendars` field, `inPlace`, `stray`, the loop of `loadLinks` one condition in `write`, and `remove` with `removeEvent`. `internal/calsync/run.go`: `calendars` in `Cycle`.
   - `internal/calsync/remote.go`: `cutShort`, `syncCollection` in pages with `syncPage`, and the `cutShort` checks in `etagListing`, `multigetBatch`, `windowRead.read` and `byETag`.
   - `internal/calsync/calsynctest/server.go`: `Limit` and `NoNextPage`, used in four places, and the read-only check of DELETE. `docs/calendar-sync.md`: two sentences.
+- No doubled events after a read-only password (`openspec/changes/archive/2026-12-27-calsync-refused-old-calendar/`), new code in `internal/calsync/hupo_old_calendar.go`, with a changed requirement in the `calendar-sync` spec. Offer it upstream with the entry above:
+  - `internal/calsync/cycle.go`: the `elsewhere` and `hupo` fields, `elsewhere` in `loadTasks` and `loadLinks`, the order and the `Partial` line of the delete loop in `push`, `hupoLeave` and `hupoWrote` in `write`, the cases of `remove`, and `hupoWrote` in `removeEvent`. `internal/calsync/run.go`: `writes` and `hupoSettle` in `Cycle`. `docs/calendar-sync.md`: two sentences.
 - Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
   - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.
   - `web/src/app/calendar/EventEditor.tsx`: the timed part of `editorPatch`.
@@ -184,6 +186,15 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/outboxBatches.ts`: `file_id` in `PARENTS`, and its comment.
   - `web/src/test-setup.ts`: the missing-file `HEAD` is answered before the network guard records it.
   - `web/src/locales/`: "Not on the server" and "This file is not on the server. You may need to add it again." in each catalog.
+- A title being typed is saved when the app closes (`openspec/changes/archive/2026-12-27-save-title-on-leave/`). The new files are `web/src/lib/hupo/titleLeave.ts`, `titleJournal.ts` and `web/src/app/hupoNotedTitles.ts`. Offer it upstream; drop these when upstream has its own fix:
+  - `web/src/app/TitleField.tsx`: three imports, `gone` on `onCommit`, the `dirty` and `vim` refs and the `dirty` marks, the `useSaveOnLeave` call, the Escape branches, `cancels` and `data-claims-escape`.
+  - `web/src/app/task-detail/useTaskDetail.ts`: `gone` in `commitTitle`, so a field that went away does not open a moved copy.
+  - `web/src/app/TriageView.tsx`: `key={task.id}` on `TriageTitle`.
+  - `web/src/ui/overlay/index.ts`: `escapeTop` in the export from `./stack`.
+  - `web/src/app/titleEdit.ts`: an import and the `whileNoted` wrapper in `commitTitleEdit`.
+  - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
+  - `web/src/app/Shell.tsx`: an import and the `useNotedTitles()` call.
+  - `web/bundle-budget.json`: `initialGzipKB` 595 to 597 and the sentence that says why. Keep the higher of the two at a merge.
 - The whole export comes back (`openspec/changes/archive/2026-12-27-hupo-import-everything/`). New code in `internal/importer/hupo_ownkinds.go`, `internal/importer/hupo_dailynotes.go`, `web/src/lib/hupo/dailyNoteImport.ts`, `internal/httpapi/hupo_export_files.go` and `web/src/lib/hupo/importKinds.ts`; a changed requirement in `openspec/specs/data-import/`. Offer it upstream:
   - `internal/importer/`: the embedded `hupoOwnDoc` and `hupoReadOwn` in `profile_opentodo.go`; `hupo` in `State`, `fileNotes`, `dailyNotes` and `dailyKept` in `planner`, and the `hupoIndex` and `hupoDailyNote` calls (`plan.go`); `hupoOwnFields` and the dropped `file_id` in `plan_own.go`; `hupoOwnAuthor`, `hupoReauthor` and `hupoNoteCommentSkip` in `plan_own_comments.go`; `hupoLoadState` and `hupoUndoKinds` in `service.go`.
   - `internal/httpapi/attachments.go`: `hupoNoFile` in the file loop of `writeExportZip`.
