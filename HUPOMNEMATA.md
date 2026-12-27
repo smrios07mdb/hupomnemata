@@ -194,6 +194,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/app/titleEdit.ts`: an import and the `whileNoted` wrapper in `commitTitleEdit`.
   - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
   - `web/src/app/Shell.tsx`: an import and the `useNotedTitles()` call.
+  - `web/bundle-budget.json`: `initialGzipKB` 595 to 597 and the sentence that says why. Keep the higher of the two at a merge.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 
