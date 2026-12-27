@@ -7,7 +7,7 @@ import { logicalToday, setDateTime, setDayStart } from './dates'
 import { db, useDatabase } from './db'
 import { dailyDraft, dailyNoteId, dailyTemplateOf, ensureDailyNote, planDailyNote, shiftDay } from './dailyNotes'
 import { createNote } from './noteOps'
-import { createProject, mutate, mutateMany, resetDeviceId } from './ops'
+import { applyOps, createProject, foldNote, mutate, mutateMany, resetDeviceId } from './ops'
 import { setCurrentUserId } from './sharing'
 import type { Note } from './types'
 
@@ -171,6 +171,29 @@ describe('both sides of a day', () => {
     expect(text).toContain('Ferry at 9')
     // Each on a line of its own.
     expect(text).not.toMatch(/Call the bank[^\n]*Ferry|Ferry at 9[^\n]*Call/)
+  })
+
+  it('with no template, a later empty creation of the day keeps the typed words, whichever device receives the other', async () => {
+    /** What a device sends after it creates the day: with words typed into the draft, or empty (a `[[Today]]` link, the REST route). */
+    const create = async (name: string, typed?: string) => {
+      useDatabase(name)
+      resetDeviceId()
+      await setCurrentUserId('u1')
+      await ensureDailyNote('2026-11-12', none, Date.now(), typed === undefined ? undefined : () => typed)
+      return db.outbox.toArray()
+    }
+    const typist = await create(`none-typist-${run}`, 'a long day')
+    const empty = await create(`none-empty-${run}`)
+    for (const [device, incoming] of [[`none-typist-${run}`, empty], [`none-empty-${run}`, typist]] as const) {
+      useDatabase(device)
+      resetDeviceId()
+      await applyOps(incoming)
+      await foldNote('note', dailyNoteId('u1', '2026-11-12')) // what opening the note does
+      const note = (await db.notes.get(dailyNoteId('u1', '2026-11-12')))!
+      expect(note.description, device).toBe('a long day')
+      const rt = await import('./richtext')
+      expect(rt.projectDoc(note.notes_doc!), device).toBe('a long day')
+    }
   })
 
   it('keys typed while the note is written go on the same line, spaces and all', async () => {

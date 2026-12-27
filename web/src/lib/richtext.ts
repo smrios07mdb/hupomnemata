@@ -194,6 +194,8 @@ export function activeBody(doc: Y.Doc): Y.XmlFragment {
  * filled at another minute) builds another body, never the same one twice.
  */
 export function foldDaily(value: string, text: string, day: string): string {
+  // Fork (daily-note-both-sides): an empty creation has nothing to write, and its body name sorts after the body a first word goes in, which it would clear.
+  if (!text) return value
   return foldText(value, text, 0, `daily-note:${day}:${foldClient(text).toString(16)}`)
 }
 
