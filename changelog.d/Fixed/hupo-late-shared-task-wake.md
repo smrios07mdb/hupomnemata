@@ -1,0 +1,1 @@
+- **A member's late task shows in your Inbox right away.** A task added offline to a shared project you had already emptied from the Trash could wait for the next timed sync.
