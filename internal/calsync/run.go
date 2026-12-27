@@ -40,8 +40,9 @@ func (w *Worker) Cycle(ctx context.Context, c *Connection) (RunCounts, error) {
 	// (calsync-project-calendars D2), the connection's own target first.
 	var total RunCounts
 	var own *cycle
-	for _, url := range c.targetCalendars(targets) {
-		r := &cycle{w: w, c: c, target: url, targetOf: c.targetFunc(targets)}
+	calendars := c.targetCalendars(targets)
+	for _, url := range calendars {
+		r := &cycle{w: w, c: c, target: url, targetOf: c.targetFunc(targets), calendars: calendars}
 		if url != c.TargetURL {
 			tc := *c
 			if tc.SyncToken, tc.CTag, err = w.Store.TargetState(ctx, c.ID, url); err != nil {

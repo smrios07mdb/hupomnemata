@@ -1,0 +1,1 @@
+- **Tasks keep their dates when a project gets another calendar.** The events now move to the new calendar. A calendar server that sends only part of a long list no longer clears dates either.
