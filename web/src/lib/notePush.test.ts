@@ -18,6 +18,7 @@ vi.mock('./api', async (orig) => ({
   },
 }))
 
+import { until } from '../test/hupoUntil'
 import { db, useDatabase } from './db'
 import { createTask, mutate, onLocalMutation, resetDeviceId } from './ops'
 import { activeBody, encodeDoc, newDoc, updateBody } from './richtext'
@@ -38,13 +39,6 @@ class FakeEventSource {
 const { setImmediate: nextTask } = globalThis as unknown as { setImmediate: (fn: () => void) => void }
 async function settle(rounds = 25): Promise<void> {
   for (let i = 0; i < rounds; i++) await new Promise<void>((r) => nextTask(r))
-}
-async function until(cond: () => boolean, what: string): Promise<void> {
-  for (let i = 0; i < 400; i++) {
-    if (cond()) return
-    await new Promise<void>((r) => nextTask(r))
-  }
-  throw new Error(`timed out waiting for ${what}`)
 }
 async function tick(ms: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms)
