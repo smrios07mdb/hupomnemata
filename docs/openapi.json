@@ -47510,6 +47510,27 @@
                     },
                     "type": "array"
                   },
+                  "pastKinds": {
+                    "properties": {
+                      "after": {
+                        "type": "number"
+                      },
+                      "kinds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "after",
+                      "kinds"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "tzOffset": {
                     "type": [
                       "number",
@@ -47725,6 +47746,66 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "pastKinds": {
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "more": {
+                          "type": "boolean"
+                        },
+                        "ops": {
+                          "items": {
+                            "properties": {
+                              "actor": {
+                                "type": "string"
+                              },
+                              "device": {
+                                "type": "string"
+                              },
+                              "entity": {
+                                "type": "string"
+                              },
+                              "entityId": {
+                                "type": "string"
+                              },
+                              "field": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "seq": {
+                                "type": "number"
+                              },
+                              "ts": {
+                                "type": "number"
+                              },
+                              "value": {
+                                "description": "The field's value: any JSON value of the field's kind (docs/sync.md \"Schema (v1)\")."
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "entity",
+                              "entityId",
+                              "field",
+                              "id",
+                              "ts",
+                              "value"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "after",
+                        "more",
+                        "ops"
+                      ],
+                      "type": "object"
                     },
                     "purged": {
                       "items": {

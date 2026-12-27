@@ -23,7 +23,7 @@ import { sweepInbox } from './shareInbox'
 import { refreshEvents } from './calendarFeeds'
 import { ENTITIES, type Clock, type Op, type RowEncryption, type SyncResponse, type SyncState } from './types'
 import { isEnabled, loadEncryptionState, refreshFromServer, syncBlocked } from './e2ee'
-import { HELD_RETRY_MS, heldCount, holdOps, limitMessage, UNKNOWN_FIELD_REASON, requeueHeld, splitRejected } from './limits'
+import { HELD_KEY, HELD_RETRY_MS, heldCount, holdOps, limitMessage, UNKNOWN_FIELD_REASON, requeueHeld, splitRejected } from './limits'
 import { catchUpEncryption, decryptIncoming, holdSealedIncoming, LockedError, markSent, normalizeOnSight, prepareOutgoing, reconcileMode, runMigration } from './e2eeSync'
 import { t } from './i18n'
 import { uuid } from './ids'
@@ -35,6 +35,8 @@ import { createStore } from './store'
 import { holdLiveSnapshots } from './liveSnapshot'
 import { markFirstSyncIdle, perfMarkAfterPaint, REMOTE_APPLIED } from './perfMarks'
 import { planBatches } from './outboxBatches'
+import { COMMENT_WAIT_MS, holdBehindComments, outboxToSend, RATE_LIMITED } from './hupo/commentWait'
+import { isPastKindsPage, pastKindsApplied, pastKindsWanted } from './hupo/pastKinds'
 import { quiet, registerStream } from './quietStreams'
 
 /** Poll interval while the live channel is disconnected (the historical default). */
@@ -75,6 +77,8 @@ let needNotifications = true
 let lastHeldRetry = 0
 /** The last server limit that held ops back in this session. */
 let heldReason: string | null = null
+/** Sends the comments over the server's limit once its minute is over (sync-keeps-every-change). */
+let commentTimer: ReturnType<typeof setTimeout> | null = null
 
 /** The exchange running now (syncNow), so a sign-out can wait for it to stop. */
 let current: Promise<void> | null = null
@@ -232,7 +236,7 @@ function isSyncResponse(v: unknown): v is SyncResponse {
     && typeof r.cursor === 'number' && Number.isFinite(r.cursor) && typeof r.hasMore === 'boolean'
     && (r.serverTime === undefined || typeof r.serverTime === 'number')
     && (r.backfillSeq === undefined || typeof r.backfillSeq === 'number')
-    && list(r.rejected) && list(r.memberships) && list(r.purged) && list(r.workspaces)
+    && isPastKindsPage(r.pastKinds) && list(r.rejected) && list(r.memberships) && list(r.purged) && list(r.workspaces)
     && ((r.rejected ?? []) as unknown[]).every((x) => typeof x === 'object' && x !== null && typeof (x as { id?: unknown }).id === 'string' && typeof (x as { reason?: unknown }).reason === 'string')
 }
 
@@ -327,6 +331,8 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
     const sinceRetry = Date.now() - lastHeldRetry
     if (sinceRetry >= HELD_RETRY_MS || sinceRetry < 0) {
       lastHeldRetry = Date.now()
+      // Comments written since go behind the ones that wait, then all are queued in order.
+      await holdBehindComments(HELD_KEY)
       await requeueHeld()
       alive()
     }
@@ -341,7 +347,7 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
     let planned: number[][] = []
     for (;;) {
       const cursor = await getMeta<number>('cursor', 0)
-      if (planned.length === 0) planned = planBatches(await db.outbox.orderBy('local').toArray()).map((b) => b.map((o) => o.local as number))
+      if (planned.length === 0) planned = planBatches(await outboxToSend(HELD_KEY)).map((b) => b.map((o) => o.local as number))
       const batch = (await db.outbox.bulkGet(planned.shift() ?? [])).filter((o): o is OutboxOp => o !== undefined)
       // A re-seed re-sends each field with the clock it was last written with. A field
       // written through REST, an AI assistant, CalDAV, a rule … carries a device the
@@ -357,12 +363,15 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // (notes-compaction-at-scale D3); kept across reloads until it ends.
       if (cursor === 0 && !(await getMeta<boolean>(FIRST_COPY_META, false))) await setMeta(FIRST_COPY_META, true)
       const firstCopy = await getMeta<boolean>(FIRST_COPY_META, false)
+      const pastKinds = await pastKindsWanted(cursor)
       alive()
-      const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy)
+      const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy, pastKinds)
       alive()
       // A proxy or captive portal can answer 200 with a page of its own: nothing
       // was synced, so the outbox stays as it is (client-data-safety).
       if (!isSyncResponse(res)) throw new Error(t('The server sent an answer this app does not understand. Your changes stay on this device.'))
+      // Past ops of kinds this app did not know before its update take the same path.
+      if (res.pastKinds) res.ops = [...res.pastKinds.ops, ...res.ops]
       // A long pull (more pages follow) holds the screen's live data, read
       // every few seconds instead of after every page (performance-10k D6).
       if (res.hasMore) {
@@ -400,6 +409,11 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // Restamped ops are queued again as new rows; held and forgotten ones left
       // with the sent batch. Plan again only for the restamped, which go next.
       if (skewed.length > 0) planned = []
+      // After a comment over the limit too: what must wait behind it is taken out first.
+      if (limited.some((r) => r.reason === RATE_LIMITED)) {
+        planned = []
+        armCommentTimer()
+      }
       if (limited.length > 0) heldReason = limited.find((r) => r.reason === UNKNOWN_FIELD_REASON)?.reason ?? limited[0].reason
       if (notice) addRejected(notice)
       const incoming = await decryptIncoming(res.ops)
@@ -496,12 +510,13 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       }
       alive()
       await setMeta('cursor', res.cursor)
+      await pastKindsApplied(pastKinds, res.pastKinds)
       if (firstCopy && !res.hasMore) await setMeta(FIRST_COPY_META, false)
       // Confirms a page of a joined project's history once it was applied (sync-convergence).
       await setMeta('backfillAck', res.backfillSeq ?? 0)
       const left = await db.outbox.count()
       publish({ pending: left })
-      if (!res.hasMore && left === 0) break
+      if (!res.hasMore && !res.pastKinds?.more && left === 0) break
     }
     await afterPull(alive, received)
   } catch (err) {
@@ -683,6 +698,16 @@ function scheduleRetry(): void {
     retryTimer = null
     requestSync(0)
   }, delay)
+}
+
+/** The live poll is five minutes apart, so waiting comments get their own timer. */
+function armCommentTimer(): void {
+  if (!started || commentTimer) return
+  commentTimer = setTimeout(() => {
+    commentTimer = null
+    lastHeldRetry = 0
+    requestSync(0)
+  }, COMMENT_WAIT_MS)
 }
 
 function armTimer(): void {
@@ -905,6 +930,8 @@ export function stopSync(): void {
   clearNotePush()
   if (retryTimer) clearTimeout(retryTimer)
   retryTimer = null
+  if (commentTimer) clearTimeout(commentTimer)
+  commentTimer = null
   failures = 0
   removeListeners?.()
   removeListeners = null

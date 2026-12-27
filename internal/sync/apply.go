@@ -156,7 +156,13 @@ func (s *Service) newApplyBatch(ctx context.Context, tx *sql.Tx, userID string, 
 	}
 	rs := newResolver(ctx, tx, acc, ops)
 	if ctx.Value(commentLimitKey{}) == nil {
-		rs.allowComment = func() bool { return s.commentLimiter.allow(userID) }
+		// Once one is refused, the rest of the batch waits with it, so comments keep
+		// their order when the window ends midway (sync-keeps-every-change D2).
+		over := false
+		rs.allowComment = func() bool {
+			over = over || !s.commentLimiter.allow(userID)
+			return !over
+		}
 	}
 	rs.attachmentLimit = attachmentLimit
 	b := &applyBatch{s: s, ctx: ctx, tx: tx, userID: userID, strict: strict, nowMs: nowMs,

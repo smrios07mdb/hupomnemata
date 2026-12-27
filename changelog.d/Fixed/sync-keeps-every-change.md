@@ -1,0 +1,1 @@
+- **Nothing goes missing after an app update or a long time offline.** A device that ran the old app now fetches the items of kinds it did not know before. When you send more than 60 comments in a minute, the rest wait on the device and follow in order.
