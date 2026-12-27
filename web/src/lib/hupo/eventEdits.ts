@@ -3,6 +3,7 @@
 // got no answer, and the server is asked what became of them; Undo of a delete puts back what
 // was on screen, and finds out by writing the event again when the delete may have arrived.
 import { api } from '../api'
+import { cachedWindow, MAX_DAYS, requestRanges } from '../calendarFeeds'
 import { addDaysISO, eventPointIn } from '../dates'
 import { db } from '../db'
 import { resettable } from '../moduleState'
@@ -66,8 +67,16 @@ export async function commandFor(key: string, ev: CalendarEvent): Promise<KeptCo
 /** A title as the server keeps it. */
 const clean = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]/gu, '').trim()
 /** A start or end as something two ways of writing one time agree on. */
-const moment = (w: CalendarWhen) =>
-  JSON.stringify(w.tz && w.time ? eventPointIn('UTC', { date: w.date, time: w.time }, w.tz) : [w.date, w.time ?? ''])
+function moment(w: CalendarWhen): string {
+  if (w.tz && w.time) {
+    try {
+      return JSON.stringify(eventPointIn('UTC', { date: w.date, time: w.time }, w.tz))
+    } catch {
+      // A zone this browser does not know: compare what is written.
+    }
+  }
+  return JSON.stringify([w.date, w.time ?? '', w.tz ?? ''])
+}
 
 /** Does the event already hold everything `patch` names? */
 function holds(ev: CalendarEvent, patch: CalendarEventPatch): boolean {
@@ -85,22 +94,36 @@ function unmet(ev: CalendarEvent, patch: CalendarEventPatch): CalendarEventPatch
 
 const timesOf = (ev: CalendarEvent) => ({ start: ev.start, end: ev.end, allDay: ev.allDay })
 
-type Fate = { at: 'unknown' } | { at: 'gone' } | { at: 'unsent' | 'arrived' | 'changed'; event: CalendarEvent }
+type Fate = { at: 'unknown' } | { at: 'missing' } | { at: 'unsent' | 'arrived' | 'changed'; event: CalendarEvent }
+
+/** Days before a known date that a wide request starts; with the days after, the route's limit. */
+const BEFORE = 45
+
+/**
+ * The event as the server lists it: looked for on the days it was last known on, then as far
+ * around them as one request reaches, then in what this device shows (someone may have moved it).
+ */
+async function listed(base: CalendarEvent, days: string[]): Promise<CalendarEvent | undefined> {
+  const around = (before: number, after: number) => days.map((d) => ({ from: addDaysISO(d, -before), to: addDaysISO(d, after) }))
+  const shown = await cachedWindow()
+  for (const range of [...around(1, 1), ...around(BEFORE, MAX_DAYS - 1 - BEFORE), ...(shown ? requestRanges(shown) : [])]) {
+    const res = await api.calendarEvents(range.from, range.to)
+    const found = res.events.find((e) => e.subscriptionId === base.subscriptionId && e.uid === base.uid)
+    if (found) return found
+  }
+}
 
 /** Ask the server what became of a command's unanswered requests. */
 export async function fateOf(cmd: KeptCommand): Promise<Fate> {
   const sent = [...(cmd.tried ?? []), cmd.patch].filter((p): p is CalendarEventPatch => !('delete' in p))
   let found: CalendarEvent | undefined
   try {
-    for (const day of new Set([cmd.base, ...sent].flatMap((p) => (p.start ? [p.start.date] : [])))) {
-      const res = await api.calendarEvents(addDaysISO(day, -1), addDaysISO(day, 1))
-      found = res.events.find((e) => e.subscriptionId === cmd.base.subscriptionId && e.uid === cmd.base.uid)
-      if (found) break
-    }
+    found = await listed(cmd.base, [...new Set([cmd.base, ...sent].flatMap((p) => (p.start ? [p.start.date] : [])))])
   } catch {
     return { at: 'unknown' }
   }
-  if (!found) return { at: 'gone' }
+  // Not listed is no proof it was deleted: it may have moved further than was looked.
+  if (!found) return { at: 'missing' }
   if (found.rev === cmd.rev) return { at: 'unsent', event: found }
   const before = { summary: cmd.base.summary, ...timesOf(cmd.base) }
   const arrived = sent.some((p) => holds(found, { ...before, ...p }))

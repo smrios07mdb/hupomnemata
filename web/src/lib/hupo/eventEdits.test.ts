@@ -106,7 +106,10 @@ function fakeCalendar() {
       check(eventId, rev)
       real = cache = null
     }, () => { check(eventId, rev); real = null }))
-  server.list.mockImplementation(async () => ({ events: cache ? [served(cache)] : [], subscriptions: [sub] }))
+  server.list.mockImplementation(async (from: string, to: string) => ({
+    events: cache && cache.start.date >= from && cache.start.date <= to ? [served(cache)] : [],
+    subscriptions: [sub],
+  }))
   return {
     writes,
     fate: (...f: Fate[]) => fates.push(...f),
@@ -445,5 +448,88 @@ describe('Undo of a delete, after it arrived', () => {
     expect(await shown()).toEqual(['09:00 Standup'])
     online = true
     await gone()
+  })
+})
+
+/** The event at 12:00 on another day, as someone moved it in their calendar app. */
+const movedTo = (date: string) => ({ start: { ...when('12:00'), date }, end: { ...when('12:30'), date } })
+const CHANGED = 'Standup changed in your calendar; your edit was not applied'
+/** Send what is due, lose it on the way, and let someone move the event before that is noticed. */
+async function lostAndMoved(date: string, send: () => Promise<unknown>) {
+  const release = calendar.slow()
+  calendar.fate('lose-request')
+  await send()
+  void flushEventEdits()
+  await requests(1)
+  calendar.someoneElse(movedTo(date))
+  release()
+}
+
+describe('someone else moves the event while a request is lost', () => {
+  it('a week away after an edit: it is found, not called gone', async () => {
+    await lostAndMoved('2026-11-19', () => editEvent(ev, at('10:00', '10:30')))
+    await idle()
+    expect(notices).toEqual([CHANGED])
+    await vi.waitFor(async () => expect(await shown()).toEqual(['12:00 Standup']))
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('a week away after a delete: the event is shown and the message says why', async () => {
+    await lostAndMoved('2026-11-19', deleteDue)
+    await idle()
+    expect(notices).toEqual([CHANGED])
+    await vi.waitFor(async () => expect(await shown()).toEqual(['12:00 Standup']))
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('a week away after a delete that was undone: never "already deleted"', async () => {
+    await lostAndMoved('2026-11-19', async () => { await deleteDue() })
+    expect(await cancelEventDelete(ev)).toBe(true)
+    await idle()
+    expect(notices).toEqual([CHANGED])
+    await vi.waitFor(async () => expect(await shown()).toEqual(['12:00 Standup']))
+  })
+
+  it('out of reach after an edit: says it changed, not that it is gone', async () => {
+    await lostAndMoved('2027-06-01', () => editEvent(ev, at('10:00', '10:30')))
+    await idle()
+    expect(notices).toEqual([CHANGED])
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('out of reach after a delete: the list is fetched again', async () => {
+    await lostAndMoved('2027-06-01', deleteDue)
+    await idle()
+    expect(notices).toEqual([])
+    await vi.waitFor(() => expect(server.list).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'))
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+})
+
+describe('an event in a zone this browser does not know', () => {
+  const odd = (time: string): CalendarWhen => ({ date: '2026-11-12', time, tz: 'Mars/Olympus' })
+  beforeEach(async () => {
+    calendar.someoneElse({ start: odd('09:00'), end: odd('09:30') })
+    ev = calendar.served()
+    await db.calendarEvents.clear()
+    await db.calendarEvents.put(ev)
+  })
+
+  it('comes back with Undo, and the delete is not sent', async () => {
+    await editEvent(ev, { delete: true })
+    expect(await cancelEventDelete(ev)).toBe(true)
+    expect(await shown()).toEqual(['09:00 Standup'])
+    expect(await db.eventOutbox.count()).toBe(0)
+    expect(calendar.writes).toEqual([])
+  })
+
+  it('counts an edit whose answer was lost as saved', async () => {
+    calendar.fate('lose-answer')
+    await editEvent(ev, { start: odd('10:00'), end: odd('10:30'), allDay: false })
+    await idle()
+    expect(inCalendar()).toBe('10:00 Standup')
+    expect(await shown()).toEqual(['10:00 Standup'])
+    expect(await db.eventOutbox.count()).toBe(0)
+    expect(notices).toEqual([])
   })
 })

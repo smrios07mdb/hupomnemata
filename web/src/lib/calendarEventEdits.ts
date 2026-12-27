@@ -295,7 +295,10 @@ async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
     return
   }
   if (fate.at === 'unsent') return refuse(cmd, err as ApiError)
+  // Only a write answered with a 404 says the event is gone.
+  const gone = status === 404 || cmd.failed === 'not_found' || cmd.failed === 'event_gone'
   let text = ''
+  let dropped = false
   await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
     const latest = await claimed(cmd)
     if (!latest) return
@@ -304,18 +307,19 @@ async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
       return
     }
     await db.eventOutbox.delete(cmd.key)
+    dropped = true
     if (fate.at === 'changed') {
       await showOnly(fate.event)
       text = changedText(cmd.base)
     } else {
       await hide(cmd.base)
-      if (latest.undone) text = deletedText(cmd.base)
-      else if (!('delete' in latest.patch)) text = status === 409 ? changedText(cmd.base) : goneText(cmd.base)
+      if (latest.undone) text = gone ? deletedText(cmd.base) : changedText(cmd.base)
+      else if (!('delete' in latest.patch)) text = gone ? goneText(cmd.base) : changedText(cmd.base)
     }
   })
-  if (!text) return
-  notice(text)
-  void refreshEvents()
+  if (text) notice(text)
+  // A delete goes without a word, but the event may be somewhere else: fetch the list again.
+  if (dropped) void refreshEvents()
 }
 
 /** Failed commands whose request may have arrived: what the server lists now can settle them. */
