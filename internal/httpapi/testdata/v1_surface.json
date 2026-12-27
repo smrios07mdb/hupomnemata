@@ -6874,6 +6874,7 @@
       "response": {
         "projects": "array",
         "projects[].aisles": "bool",
+        "projects[].appends": "array",
         "projects[].archived": "bool",
         "projects[].billable": "bool",
         "projects[].body_version": "string",
@@ -6899,6 +6900,7 @@
       "policy": "signed-in",
       "response": {
         "aisles": "bool",
+        "appends": "array",
         "archived": "bool",
         "billable": "bool",
         "body_version": "string",
@@ -9180,6 +9182,7 @@
       },
       "response": {
         "aisles": "bool",
+        "appends": "array",
         "archived": "bool",
         "billable": "bool",
         "body_version": "string",
@@ -11837,6 +11840,7 @@
       },
       "response": {
         "aisles": "bool",
+        "appends": "array",
         "archived": "bool",
         "billable": "bool",
         "body_version": "string",

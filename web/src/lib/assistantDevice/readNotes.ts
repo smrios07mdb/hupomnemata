@@ -45,7 +45,7 @@ const shown = (v: string) => (isCiphertext(v) ? PLACEHOLDER : v)
 const plain = (v: string) => (isCiphertext(v) ? '' : v)
 
 /** The body clock: the latest clock among the note fields and the appends, as "ts:device" ("0" when none). */
-function bodyVersion(clock: Clock | undefined): { ts: number; version: string } {
+export function bodyVersion(clock: Clock | undefined): { ts: number; version: string } {
   let best: { ts: number; device: string } | null = null
   for (const [f, c] of Object.entries(clock ?? {})) {
     if (f !== 'description' && f !== 'notes_doc' && !f.startsWith('appends.')) continue

@@ -5,9 +5,11 @@ import { isInboxTask, type InboxFields } from '../inbox'
 import { localDate } from '../dates'
 import { isCiphertext, PREFIX as CIPHERTEXT_PREFIX } from '../crypto'
 import { db } from '../db'
-import type { Due } from '../types'
+import type { Clock, Due } from '../types'
+import { noteText } from '../noteList'
 import { ArgError, ToolError, bool, date, int, limit, only, str, zone, type Args } from './args'
 import { isOpen, list, num, str as field, type Row, type Snapshot } from './data'
+import { bodyVersion } from './readNotes'
 import { labelFilterMatches, labelSearchMatches } from './labelMatch'
 import { keptIds, type KeptRow } from '../subtasks'
 
@@ -118,7 +120,7 @@ export function listProjects(snap: Snapshot, a: Args, maxItems: number) {
       const id = field(p, 'id')
       const shared = snap.memberships.get(id)
       return {
-        id, untrusted_text: { name: field(p, 'name'), description: field(p, 'description') }, encrypted: isCiphertext(p.name), color: field(p, 'color'),
+        id, untrusted_text: { name: field(p, 'name'), description: isCiphertext(p.description) ? field(p, 'description') : noteText(p as Parameters<typeof noteText>[0]) }, encrypted: isCiphertext(p.name), color: field(p, 'color'),
         archived: p.archived === true, ...(field(p, 'parent_id') ? { parent_id: field(p, 'parent_id') } : {}),
         shared: !!shared, ...(shared ? { role: shared.role } : {}), open_count: counts.get(id) ?? 0,
         ...(sections.has(id) ? { sections: sections.get(id) } : {}),
@@ -194,7 +196,7 @@ export async function getTask(snap: Snapshot, a: Args, now: number, maxItems: nu
     id: field(c, 'id'), untrusted_text: { body: field(c, 'body') }, ...(field(c, 'parent_id') ? { parent_id: field(c, 'parent_id') } : {}),
     author_id: field(c, 'author_id'), author_is_you: field(c, 'author_id') === snap.userId, created_at: iso(num(c, 'created_at')),
   }))
-  return { task: render(snap, task, tz, today, true), subtasks, comments, timezone: tz, today }
+  return { task: { ...render(snap, task, tz, today, true), body_version: bodyVersion(task._clock as Clock | undefined).version }, subtasks, comments, timezone: tz, today }
 }
 
 export function searchTasks(snap: Snapshot, a: Args, now: number, maxItems: number) {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +137,7 @@ func FormatBodyVersion(ts int64, device string) string {
 var ErrBodyChanged = errors.New("body_changed")
 
 // BodyChangedError is ErrBodyChanged with the current version.
-type BodyChangedError struct{ Current string }
+type BodyChangedError struct{ Entity, ID, Current string }
 
 func (e *BodyChangedError) Error() string {
 	return "the note changed since it was read (version " + e.Current + ")"
@@ -151,27 +152,32 @@ type bodyCheck struct{ entity, id, version string }
 
 // WithBodyVersion makes the next Apply or ApplyStrict on ctx check, inside
 // its transaction, that entity/id still has body version version, and refuse
-// the whole batch with a *BodyChangedError otherwise (design D13).
+// the whole batch with a *BodyChangedError otherwise (design D13). Calls add
+// up: a batch that replaces several notes checks each of them.
 func WithBodyVersion(ctx context.Context, entity, id, version string) context.Context {
-	return context.WithValue(ctx, bodyVersionKey{}, bodyCheck{entity, id, strings.TrimSpace(version)})
+	prev, _ := ctx.Value(bodyVersionKey{}).([]bodyCheck)
+	return context.WithValue(ctx, bodyVersionKey{}, append(slices.Clone(prev), bodyCheck{entity, id, strings.TrimSpace(version)}))
 }
 
-// checkBodyVersion runs the check of WithBodyVersion, if any, in the batch.
-func checkBodyVersion(ctx context.Context, q querier, acc *access) error {
-	c, ok := ctx.Value(bodyVersionKey{}).(bodyCheck)
-	if !ok {
-		return nil
-	}
-	infos, err := bodyInfos(ctx, q, acc.scopes(), c.entity, []string{c.id})
-	if err != nil {
-		return err
-	}
-	current := "0"
-	if info, ok := infos[c.id]; ok {
-		current = info.Version
-	}
-	if current != c.version {
-		return &BodyChangedError{Current: current}
+// checkBodyVersion runs the checks of WithBodyVersion on the entities the batch
+// writes: a call split into several batches checks each entity in its own.
+func checkBodyVersion(ctx context.Context, q querier, acc *access, ops []Op) error {
+	checks, _ := ctx.Value(bodyVersionKey{}).([]bodyCheck)
+	for _, c := range checks {
+		if !slices.ContainsFunc(ops, func(op Op) bool { return op.Entity == c.entity && op.EntityID == c.id }) {
+			continue
+		}
+		infos, err := bodyInfos(ctx, q, acc.scopes(), c.entity, []string{c.id})
+		if err != nil {
+			return err
+		}
+		current := "0"
+		if info, ok := infos[c.id]; ok {
+			current = info.Version
+		}
+		if current != c.version {
+			return &BodyChangedError{Entity: c.entity, ID: c.id, Current: current}
+		}
 	}
 	return nil
 }

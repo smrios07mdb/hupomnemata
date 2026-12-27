@@ -462,7 +462,7 @@ func (s *Server) annotateProjects(ctx context.Context, entity string, list ...op
 // write body, so a client can PATCH back what it read.
 func stripAnnotations(entity string, body map[string]json.RawMessage) {
 	delete(body, "body_version")
-	if entity == "task" || entity == "note" {
+	if entity == "task" || entity == "note" || entity == "project" {
 		delete(body, "appends")
 	}
 	if entity == "task" {

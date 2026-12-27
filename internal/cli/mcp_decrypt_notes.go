@@ -343,28 +343,24 @@ func updatedOf(n map[string]any) int64 {
 	return t.UnixMilli()
 }
 
-// projectAppend turns update_project's append_description into the whole new
-// description on this machine (agent-tools-complete D3): the server cannot read
-// the note it would append to, so the bridge decrypts it, adds the block after a
-// blank line, and encryptCall seals the result. A note that does not open here
-// leaves the call as it is, and the server refuses it with encryption_enabled.
-func (d *decrypter) projectAppend(ctx context.Context, params map[string]any) {
+// projectAppend seals update_project's append_description for the pending
+// append it becomes, appends.<append_id>, with an append id chosen here.
+func (d *decrypter) projectAppend(params map[string]any) error {
 	args, _ := params["arguments"].(map[string]any)
 	text, _ := args["append_description"].(string)
 	id, _ := args["id"].(string)
 	if text == "" || id == "" || e2ee.IsCiphertext(text) {
-		return
+		return nil
 	}
-	if _, both := args["description"]; both {
-		return
+	aid, _ := args["append_id"].(string)
+	if aid == "" {
+		aid = ids.New()
+		args["append_id"] = aid
 	}
-	note, ok := d.plain(ctx, "project", id, "description")
-	if !ok {
-		return
+	sealed, err := crypt.Seal(d.key, "project", id, "appends."+aid, text)
+	if err != nil {
+		return err
 	}
-	if note = strings.TrimRight(note, " \t\r\n"); note != "" {
-		text = note + "\n\n" + text
-	}
-	args["description"] = text
-	delete(args, "append_description")
+	args["append_description"] = sealed
+	return nil
 }

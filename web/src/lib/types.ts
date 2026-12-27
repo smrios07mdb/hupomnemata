@@ -55,6 +55,8 @@ export interface Project extends ProjectFields {
   description?: string
   /** The mergeable note document (an envelope), or '' / absent. */
   notes_doc?: string
+  /** Pending appends (rule 5), as on tasks. */
+  appends?: Record<string, string>
   /** Workspace id (OpenSpec change `workspaces`), null or absent for the default workspace. Read with `Partition` from lib/workspaces.ts. */
   workspace_id?: string | null
   /** The stored flow (project-flow-modes), kept as received; read it with `projectFlowOf` from lib/flow.ts. */

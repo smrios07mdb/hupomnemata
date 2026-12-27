@@ -133,7 +133,9 @@ describe('routine use cases on the device planner (shared with internal/rules)',
       for (const p of w.projects) {
         const row = after.projects.get(p.id as string)!
         const d = (row.description as string) ?? ''
-        if (d !== p.description) appended[p.id as string] = [d.slice((p.description as string).length).trim()]
+        expect(d, 'an append leaves the text as it is').toBe(p.description)
+        const a = Object.entries(row).filter(([f, v]) => f.startsWith('appends.') && typeof v === 'string' && v).map(([, v]) => (v as string).trim()).sort()
+        if (a.length) appended[p.id as string] = a
       }
       created.sort((a, b) => (String(a.title) < String(b.title) ? -1 : String(a.title) > String(b.title) ? 1 : 0))
       // Standalone notes (notes-in-routines): created ones, changed fields, appends.

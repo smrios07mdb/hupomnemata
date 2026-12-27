@@ -105,7 +105,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		_ = json.Unmarshal(e["title"], &title)
 		taskTitles[id] = title
 	}
-	for _, list := range [][]map[string]json.RawMessage{doc.Tasks, doc.Notes} {
+	for _, list := range [][]map[string]json.RawMessage{doc.Tasks, doc.Notes, doc.Projects} {
 		for _, e := range list {
 			unfoldAppends(e)
 		}

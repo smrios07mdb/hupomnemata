@@ -773,12 +773,12 @@ func (st *runState) appendNote(s *ruleval.Step, in map[string]ruleval.Value, at 
 	if strings.TrimSpace(text) == "" {
 		return none(), StepSkipped, nil
 	}
-	if of.Type == ruleval.TProject {
-		_, err := st.tool("update_project", map[string]any{"id": of.ID, "append_description": text})
-		return none(), "", err
-	}
 	aid := "r" + ids2("routine-append", st.runID, strconv.Itoa(at), strconv.Itoa(st.seq))[:20]
 	aid = strings.ReplaceAll(aid, "-", "")
+	if of.Type == ruleval.TProject {
+		_, err := st.tool("update_project", map[string]any{"id": of.ID, "append_description": text, "append_id": aid})
+		return none(), "", err
+	}
 	key := "task_id"
 	if of.Type == ruleval.TNote {
 		n, ok := st.liveNote(of.ID)

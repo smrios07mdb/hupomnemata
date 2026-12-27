@@ -86,7 +86,7 @@ func init() {
 	})
 	register(tool{
 		def: readDef("get_task", "Get a task",
-			"Get one task with its description, project, section, labels, subtasks and comments."+linkDescription,
+			"Get one task with its description, project, section, labels, subtasks and comments, and its body_version (pass it to update_tasks as base_version to replace the description)."+linkDescription,
 			object([]string{"id"}, map[string]any{
 				"id":       map[string]any{"type": "string", "description": "Task id."},
 				"timezone": timezoneProp,
@@ -262,6 +262,9 @@ func (r *Registry) listProjects(ctx context.Context, userID string, a args) (map
 	}
 	ws, err := snap.resolveWorkspace("workspace", arg)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.showPendingAppends(ctx, userID, snap); err != nil {
 		return nil, err
 	}
 	return r.projectsPayload(snap, includeArchived, ws), nil
@@ -606,6 +609,13 @@ func (r *Registry) taskDetail(ctx context.Context, userID, id string, loc *time.
 	}
 	today := r.today(loc)
 	out := snap.render(task, loc, today, true)
+	infos, err := r.sync.BodyInfos(ctx, userID, "task", id)
+	if err != nil {
+		return nil, err
+	}
+	if out.BodyVersion = infos[id].Version; out.BodyVersion == "" {
+		out.BodyVersion = opsync.FormatBodyVersion(0, "")
+	}
 	subs := []keyed[taskOut]{}
 	for _, t := range snap.tasks {
 		if str(t, "parent_id") == id {

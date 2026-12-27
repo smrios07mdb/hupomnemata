@@ -44,6 +44,7 @@ export const CONTENT_PREFIXES: Partial<Record<Entity, readonly string[]>> = {
   // Pending appends `appends.<id>` (notes-overview D13) are note text.
   task: ['fields.', 'appends.'],
   note: ['appends.'],
+  project: ['appends.'],
 }
 
 export function isContentField(entity: Entity, field: string): boolean {

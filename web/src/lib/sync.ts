@@ -36,6 +36,7 @@ import { holdLiveSnapshots } from './liveSnapshot'
 import { markFirstSyncIdle, perfMarkAfterPaint, REMOTE_APPLIED } from './perfMarks'
 import { planBatches } from './outboxBatches'
 import { quiet, registerStream } from './quietStreams'
+import { foldStrayAppends } from './hupo/strayAppends'
 
 /** Poll interval while the live channel is disconnected (the historical default). */
 const INTERVAL_MS = 30_000
@@ -454,6 +455,8 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // Encrypt-on-sight (OpenSpec e2ee, design D7): queued re-writes upload in
       // the next round of this loop.
       await normalizeOnSight(incoming)
+      alive()
+      await foldStrayAppends()
       alive()
       const restored = await generationChanged(res.generation)
       alive()

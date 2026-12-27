@@ -373,8 +373,15 @@ func TestMCPBridgeDecrypts(t *testing.T) {
 	if pt, err := crypt.Open(dek, "project", "p1", "name", proj["name"].(string)); err != nil || pt != "Vegetable garden" || proj["color"] != "#22c55e" {
 		t.Fatalf("project: %v %q %v", proj, pt, err)
 	}
-	if pt, err := crypt.Open(dek, "project", "p1", "description", proj["description"].(string)); err != nil || pt != "Gate code 4711\n\nWater on Sundays" {
+	if pt, err := crypt.Open(dek, "project", "p1", "description", proj["description"].(string)); err != nil || pt != "Gate code 4711" {
 		t.Fatalf("project note: %q %v", pt, err)
+	}
+	if list := proj["appends"].([]any); len(list) != 1 {
+		t.Fatalf("project appends: %v", list)
+	} else if ap := list[0].(map[string]any); true {
+		if pt, err := crypt.Open(dek, "project", "p1", "appends."+ap["id"].(string), ap["text"].(string)); err != nil || pt != "Water on Sundays" {
+			t.Fatalf("project append: %q %v", pt, err)
+		}
 	}
 	lab := h.apiJSON("GET", "/api/v1/labels/l1", nil)
 	if pt, err := crypt.Open(dek, "label", "l1", "name", lab["name"].(string)); err != nil || pt != "garden" {

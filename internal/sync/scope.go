@@ -137,7 +137,7 @@ func CanWrite(role, entity, field string) bool {
 		// (desk-forms D4): only those who publish its link set those.
 		return entity == "task" || entity == "section" || entity == "field" || entity == "note" || entity == "rule" ||
 			(entity == "form" && !formPublishField[field]) ||
-			(entity == "project" && (field == "description" || field == "notes_doc" || field == "reusable" || field == "aisles"))
+			(entity == "project" && (field == "description" || field == "notes_doc" || strings.HasPrefix(field, AppendPrefix) || field == "reusable" || field == "aisles"))
 	}
 	return false
 }
