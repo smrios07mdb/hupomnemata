@@ -444,9 +444,17 @@ func TestLateSyncAfterASharedCleanUpReachesTheOwnersInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	seen := cursorOf(t, s) // the owner's web app has synced the clean-up
+	owner := s.Notifier().Subscribe("u1", "A")
+	defer s.Notifier().Unsubscribe(owner)
 	res := mustApply(t, s, "bob", taskOps("Bobs", `"P"`, 200, "B")...)
 	if !slices.Contains(res.Audience, "u1") {
 		t.Errorf("audience = %v, want the owner woken", res.Audience)
+	}
+	s.NotifyApplied(res, "B")
+	// A device skips a wake-up whose cursor is not newer than its own.
+	if seq, ok := recv(t, owner, time.Second); !ok || (seq != MembershipWake && seq <= seen) {
+		t.Errorf("owner's wake-up = %d, %v; want no cursor, or one after %d", seq, ok, seen)
 	}
 	tasks, err := s.List(ctx, "u1", "task", false)
 	if err != nil {

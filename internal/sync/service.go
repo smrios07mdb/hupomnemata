@@ -209,6 +209,8 @@ type ApplyResult struct {
 	// Audience is every user who can see a scope this batch changed: the users whose
 	// devices should be woken (see NotifyApplied).
 	Audience []string `json:"-"`
+
+	hupoErasedFor []string // owners to wake with no cursor (hupoErase)
 }
 
 // Rejection is one refused op of a batch.
@@ -384,7 +386,7 @@ func writeOp(ctx context.Context, tx *sql.Tx, userID string, op Op, scope string
 // except the device that sent it. Call it after a successful Apply with Applied > 0.
 func (s *Service) NotifyApplied(res ApplyResult, originDevice string) {
 	for _, uid := range res.Audience {
-		s.notifier.Notify(uid, originDevice, res.Seq)
+		s.notifier.Notify(uid, originDevice, res.hupoCursorFor(uid))
 	}
 }
 

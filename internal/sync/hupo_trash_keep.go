@@ -743,7 +743,18 @@ func (b *applyBatch) hupoErase(project purgeTarget, owner string) error {
 		b.touched[t.scope] = true
 	}
 	b.touched[PersonalScope(owner)] = true
+	b.res.hupoErasedFor = append(b.res.hupoErasedFor, owner)
 	return nil
+}
+
+// hupoCursorFor is the cursor of uid's wake-up. Seq counts only the author's
+// scopes, without purge markers, so the owner hupoErase wakes may already be past
+// it and would skip the exchange: their wake-up carries no cursor.
+func (r ApplyResult) hupoCursorFor(uid string) int64 {
+	if slices.Contains(r.hupoErasedFor, uid) {
+		return MembershipWake
+	}
+	return r.Seq
 }
 
 // hupoAfterOps runs the clean-up rule over a batch a device sent.
