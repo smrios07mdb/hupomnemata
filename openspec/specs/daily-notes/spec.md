@@ -17,7 +17,7 @@ Each user SHALL have the preferences Daily notes (off by default), a project for
 - **THEN** the next daily note is created from the built-in Daily, and the setting still names the trashed template
 
 ### Requirement: One note per day
-A daily note SHALL be a standalone note with an additive field `day` (`YYYY-MM-DD`) and the name-based id derived from the user's id and the day, so every device of the user that creates the note of a day creates the same note. It SHALL be created with the day's date in the user's date format as its title, the setting's project, the template's labels, and the filled template written as the note's plain-text text only, from which the document is built once by the fold-back of plain-text writes, named after the day and the text rather than the write's clock, whether a device or the routine step creates the note, so every creator builds the same document. The server SHALL refuse, changing nothing, an operation that sets `day` on a note whose id is not the name-based id of the operation's author and that day. `day` SHALL never change after creation. Creating the note of a day whose note is in the Trash SHALL restore it.
+A daily note SHALL be a standalone note with an additive field `day` (`YYYY-MM-DD`) and the name-based id derived from the user's id and the day, so every device of the user that creates the note of a day creates the same note. It SHALL be created with the day's date in the user's date format as its title, the setting's project, the template's labels, and the filled template written as the note's plain-text text only, from which the document is built once by the fold-back of plain-text writes, named after the day and the text rather than the write's clock, whether a device or the routine step creates the note, so every creator builds the same document. The server SHALL refuse, changing nothing, an operation that sets `day` on a note whose id is not the name-based id of the operation's author and that day. `day` SHALL never change after creation. What the user types or pastes into a draft SHALL NOT be part of the creation text: it SHALL be written after the creation, as an edit of the note's document on a line of its own, in the note of the day it was typed for, also when another day is on screen by then. Creating the note of a day whose note is in the Trash SHALL restore it, with the files removed with it.
 
 #### Scenario: Two devices offline
 - **WHEN** the laptop and the phone are both offline on 2026-11-12, the user writes "Call the bank" in today's note on the laptop and "Ferry at 9" on the phone, and both sync
@@ -30,6 +30,18 @@ A daily note SHALL be a standalone note with an additive field `day` (`YYYY-MM-D
 #### Scenario: Deleted and opened again
 - **WHEN** the user moves the note of 2026-11-10 to the Trash and then opens that day and types
 - **THEN** the note comes back from the Trash with the new text, and there is still one note for that day
+
+#### Scenario: First letters on two devices
+- **WHEN** the laptop and the phone are both offline, each opens today's draft and types its first words there, and both sync
+- **THEN** every device shows the template once and both devices' words
+
+#### Scenario: The day changes while typing
+- **WHEN** the user types into the draft of 2026-11-12 and moves to 2026-11-11, which has a note, before the new note is written
+- **THEN** the letters are in the note of 2026-11-12, and the note of 2026-11-11 is unchanged
+
+#### Scenario: Trashed day with files
+- **WHEN** the note of a day is in the Trash with files removed with it, and the user opens that day and types
+- **THEN** the note comes back with those files, and a file removed at another time stays removed
 
 ### Requirement: Opening a daily note
 While Daily notes is on, `g j`, "Open today's note" in the command palette, a Today's note row under All notes in the Notes sidebar and an icon button in Today's header SHALL open the note of today, where today is the user's date after the day start. A day without a note SHALL open as a draft showing the filled template; the note SHALL be written only at the first change the user makes (typing, pasting, ticking, formatting), and a draft left unchanged SHALL write nothing. In a daily note, ‹ and › in its header, and `[` and `]` while no text field has focus, SHALL open the previous and next day. The note of a day SHALL be the same in every workspace: it SHALL open, and take typing, from whichever workspace is current, wherever it was written. It SHALL all work offline.

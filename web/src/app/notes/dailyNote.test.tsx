@@ -3,7 +3,7 @@
 // writing", "First keystroke", "Setting off" and "Turn on offline".
 import 'fake-indexeddb/auto'
 import { act } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dailyNoteId } from '../../lib/dailyNotes'
 import { setDateTime } from '../../lib/dates'
 import { db, useDatabase } from '../../lib/db'
@@ -19,6 +19,13 @@ import { installShortcutDispatcher, resetShortcutScopes } from '../shortcuts/dis
 import { NotesPage } from './NotesPage'
 import { commands, type PaletteContext } from '../palette/registry'
 import { TodayNoteAction } from '../task-list/ListChrome'
+
+// Holds the next write of a day's note, so the day can change on screen while it is in flight.
+const write = vi.hoisted(() => ({ hold: null as Promise<void> | null }))
+vi.mock('../../lib/dailyNotes', async (load) => {
+  const real = await load<typeof import('../../lib/dailyNotes')>()
+  return { ...real, ensureDailyNote: async (...args: Parameters<typeof real.ensureDailyNote>) => { await write.hold; return real.ensureDailyNote(...args) } }
+})
 
 const original = window.matchMedia
 let run = 0
@@ -90,6 +97,35 @@ describe('a daily note', () => {
     await waitFor(() => container.querySelector('.ProseMirror')!.textContent!.includes('Hi'), 'the typed text in the note')
     // In the note's first write, so no later fold of its document can drop it.
     expect((await db.notes.get(dailyNoteId('u1', '2026-11-12')))!.description).toContain('H')
+  })
+})
+
+describe('the day changes on screen while its note is written', () => {
+  const textbox = (c: HTMLElement, day: string) => c.querySelector(`[data-daily-draft="${day}"] [role="textbox"]`)
+  const text = async (day: string) => (await db.notes.get(dailyNoteId('u1', day)))?.description ?? ''
+
+  it('shows a day that has a note, so no letter typed there goes to the day before', async () => {
+    await mutate('user_prefs', USER_PREFS_ID, { daily_notes: true, daily_notes_template: 'none' })
+    const other = dailyNoteId('u1', '2026-11-11')
+    await mutate('note', other, { title: 'Wednesday', description: 'Ferry', day: '2026-11-11', project_id: null, created_at: 1, updated_at: 1, deleted_at: null })
+    await act(async () => navigate({ view: 'notes', day: '2026-11-12' }))
+    const { container } = await render(<Routed />)
+    await waitFor(() => !!textbox(container, '2026-11-12'), 'the draft')
+    let release = () => {}
+    write.hold = new Promise<void>((resolve) => { release = resolve })
+    await key(textbox(container, '2026-11-12')!, 'A')
+    await act(async () => navigate({ view: 'notes', day: '2026-11-11' }))
+    await flush()
+    // A fast next letter goes to whatever takes typing on the screen now.
+    const stray = textbox(container, '2026-11-11')
+    if (stray) await key(stray, 'B')
+    write.hold = null
+    await act(async () => release())
+    await waitFor(async () => (await text('2026-11-12')).includes('A'), 'the first day written')
+    expect(await text('2026-11-12')).toBe('A')
+    expect(stray).toBeFalsy()
+    await waitFor(() => !!container.querySelector(`[data-note-form="${other}"] .ProseMirror`), "the other day's note")
+    expect(container.querySelector('.ProseMirror')!.textContent).toBe('Ferry')
   })
 })
 
