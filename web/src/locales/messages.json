@@ -28625,6 +28625,9 @@
     "web/src/app/calendar/eventActions.ts",
     "web/src/lib/calendarEventEdits.ts"
   ],
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": [
+    "web/src/lib/calendarEventEdits.ts"
+  ],
   "{title} is already on the list": [
     "web/src/app/reuseList.ts"
   ],

@@ -2,13 +2,15 @@
 // design D6). Events are server data, never ops: an edit patches the cached row at once and
 // queues one command per event in `eventOutbox`; commands go to the server one at a time,
 // which answers with the event as the calendar now holds it. A refusal restores the event and
-// says why; a failure while online stays visible with Retry and Discard. Loaded with the
-// calendar view (and by refreshEvents when a command is queued), never on the first load.
+// says why; a failure while online stays visible with Retry and Discard. A request that got no
+// answer is checked with the server first (lib/hupo/eventEdits.ts). Loaded with the calendar
+// view (and by refreshEvents when a command is queued), never on the first load.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { api, ApiError, isNetworkError } from './api'
 import { db } from './db'
 import { resettable } from './moduleState'
 import { refreshEvents } from './calendarFeeds'
+import { carryOn, commandFor, currentEvent, fateOf, hide, showOnly, undoDelete, type KeptCommand } from './hupo/eventEdits'
 import { t } from './i18n'
 import type { CalendarEvent, CalendarEventAccess, CalendarEventPatch, EventCommand } from './types'
 
@@ -52,22 +54,28 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
   let inverse: CalendarEventPatch | null = null
   await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
-    const current = (await db.calendarEvents.get(ev.id)) ?? ev
+    const current = await currentEvent(ev)
     if (!sub?.connectionId || !current.rev) throw new Error('event_not_editable')
-    const key = commandKey(sub.connectionId, current.id)
-    const existing = await db.eventOutbox.get(key)
+    const existing = await commandFor(commandKey(sub.connectionId, current.id), current)
+    const key = existing?.key ?? commandKey(sub.connectionId, current.id)
     const del = 'delete' in change
     if (!del) inverse = inverseOf(current, change)
     if (existing?.sending) {
       // In flight: the change waits and goes out against the id the server answers with.
       const next = del ? undefined : { ...(existing.next ?? {}), ...change }
-      await db.eventOutbox.put({ ...existing, next, ...(del ? { patch: { delete: true }, next: undefined } : {}) })
+      const cmd: KeptCommand = { ...existing, next, ...(del ? { patch: { delete: true }, shown: current, undone: false, notBefore: now + DELETE_DELAY_MS } : {}) }
+      await db.eventOutbox.put(cmd)
     } else {
       const base = existing?.base ?? current
       const patch: EventChange = del ? { delete: true } : { ...(existing && !('delete' in existing.patch) ? existing.patch : {}), ...change }
-      if (!del && returnsTo(base, patch as CalendarEventPatch)) await db.eventOutbox.delete(key)
-      else await db.eventOutbox.put({ key, connectionId: sub.connectionId, eventId: current.id, rev: existing?.rev ?? current.rev, base, patch, notBefore: del ? now + DELETE_DELAY_MS : now + settle })
+      // After an unanswered request, going back to the start is still a change to send.
+      if (!del && !existing?.tried?.length && returnsTo(base, patch as CalendarEventPatch)) await db.eventOutbox.delete(key)
+      else {
+        const cmd: KeptCommand = { key, connectionId: sub.connectionId, eventId: existing?.eventId ?? current.id, rev: existing?.rev ?? current.rev, base, patch, tried: existing?.tried, shown: del ? current : undefined, notBefore: del ? now + DELETE_DELAY_MS : now + settle }
+        await db.eventOutbox.put(cmd)
+      }
     }
+    if (ev.id !== current.id) await db.calendarEvents.delete(ev.id)
     if (del) await db.calendarEvents.delete(current.id)
     else await db.calendarEvents.put({ ...current, ...change })
   })
@@ -105,25 +113,25 @@ export async function undoAssistantEdit(ev: CalendarEvent): Promise<void> {
   })
 }
 
-/** Undo of a delete that was not sent yet: the command goes and the event comes back. */
+/** Undo of a delete: the event comes back, or a message says why it cannot. */
 export async function cancelEventDelete(ev: CalendarEvent): Promise<boolean> {
-  return db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
-    const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
-    if (!sub?.connectionId) return false
-    const cmd = await db.eventOutbox.get(commandKey(sub.connectionId, ev.id))
-    if (!cmd || cmd.sending || !('delete' in cmd.patch)) return false
-    await db.eventOutbox.delete(cmd.key)
-    await db.calendarEvents.put(cmd.base)
-    return true
-  })
+  const state = await db.transaction('rw', [db.calendarEvents, db.eventOutbox], () => undoDelete(ev, Date.now() - STALE_SEND_MS))
+  if (state === 'gone') notice(deletedText(ev))
+  if (state === 'send') void flushEventEdits()
+  return state !== 'gone'
 }
+
+const titleOf = (ev: CalendarEvent) => ev.summary || t('Busy')
+const changedText = (ev: CalendarEvent) => t('{title} changed in your calendar; your edit was not applied', { title: titleOf(ev) })
+const goneText = (ev: CalendarEvent) => t('{title} is no longer in your calendar', { title: titleOf(ev) })
+const deletedText = (ev: CalendarEvent) =>
+  t('{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.', { title: titleOf(ev) })
 
 /** Refusals that drop the command and restore the event, with what the toast says. */
 export function refusalText(err: ApiError, ev: CalendarEvent): string {
-  const title = ev.summary || t('Busy')
   switch (err.code) {
-    case 'event_changed': return t('{title} changed in your calendar; your edit was not applied', { title })
-    case 'event_gone': return t('{title} is no longer in your calendar', { title })
+    case 'event_changed': return changedText(ev)
+    case 'event_gone': return goneText(ev)
     case 'event_edits_off': return t('Editing events is off for this connection')
     case 'calendar_read_only': return t('This calendar is read-only')
     case 'event_not_editable': return eventAccessText(err.serverMessage.split(': ').pop() as CalendarEventAccess['reason'])
@@ -164,6 +172,8 @@ resettable('calendarEventEdits', () => { flushing = null; again = false; notice 
 export const STALE_SEND_MS = 2 * 60_000
 
 async function sendDue(): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  await settleFailed()
   for (;;) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
     const cmd = await claimDue()
@@ -177,64 +187,147 @@ async function sendDue(): Promise<void> {
  * tabs never send the same command (IndexedDB runs read-write transactions on a store one at
  * a time, across tabs). A command marked sending long ago is due again.
  */
-function claimDue(): Promise<EventCommand | null> {
+function claimDue(): Promise<KeptCommand | null> {
   return db.transaction('rw', [db.eventOutbox], async () => {
     const now = Date.now()
-    const due = (await db.eventOutbox.where('notBefore').belowOrEqual(now).toArray())
+    const due = ((await db.eventOutbox.where('notBefore').belowOrEqual(now).toArray()) as KeptCommand[])
       .filter((c) => !c.failed && (!c.sending || (c.sentAt ?? 0) <= now - STALE_SEND_MS))
     if (!due.length) return null
-    const cmd = { ...due[0], sending: true, sentAt: now }
+    const patch = 'delete' in due[0].patch ? due[0].patch : { ...due[0].patch, ...due[0].next }
+    // Written down before it goes out: with no answer, it may still have arrived.
+    const cmd: KeptCommand = { ...due[0], patch, next: undefined, sending: true, sentAt: now, tried: [...(due[0].tried ?? []), patch] }
     await db.eventOutbox.put(cmd)
     return cmd
   })
 }
 
+/** Is the command still this send's? Not after Discard, sign-out, or another tab taking it over. */
+async function claimed(cmd: KeptCommand): Promise<KeptCommand | undefined> {
+  const latest: KeptCommand | undefined = await db.eventOutbox.get(cmd.key)
+  return latest?.sentAt === cmd.sentAt ? latest : undefined
+}
+
 /** One command this tab claimed; false stops the loop (offline). */
-async function sendOne(cmd: EventCommand): Promise<boolean> {
+async function sendOne(cmd: KeptCommand): Promise<boolean> {
   try {
     if ('delete' in cmd.patch) {
       await api.deleteCalendarEvent(cmd.connectionId, cmd.eventId, cmd.rev)
-      await db.eventOutbox.delete(cmd.key)
+      const undone = await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+        const latest = await claimed(cmd)
+        if (!latest) return false
+        await db.eventOutbox.delete(cmd.key)
+        if (latest.undone) await hide(cmd.base)
+        return latest.undone
+      })
+      if (undone) notice(deletedText(cmd.base))
       return true
     }
     const res = await api.updateCalendarEvent(cmd.connectionId, cmd.eventId, { ...cmd.patch, rev: cmd.rev })
     await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
-      const latest = await db.eventOutbox.get(cmd.key)
-      await db.eventOutbox.delete(cmd.key)
+      const latest = await claimed(cmd)
+      if (!latest) return
       await db.calendarEvents.delete(res.replaces)
-      await db.calendarEvents.put(res.event)
-      if (latest && 'delete' in latest.patch) {
-        // Deleted while the edit was in flight: the delete follows against the new id.
-        await db.eventOutbox.put({ ...latest, key: commandKey(cmd.connectionId, res.event.id), eventId: res.event.id, rev: res.event.rev ?? '', base: res.event, sending: false })
-        await db.calendarEvents.delete(res.event.id)
-      } else if (latest?.next) {
-        await db.eventOutbox.put({ key: commandKey(cmd.connectionId, res.event.id), connectionId: cmd.connectionId, eventId: res.event.id, rev: res.event.rev ?? '', base: res.event, patch: latest.next, notBefore: Date.now() })
-        await db.calendarEvents.put({ ...res.event, ...latest.next })
-      }
+      await carryOn(latest, res.event, latest.next)
     })
     return true
   } catch (err) {
-    if (isNetworkError(err) && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      await db.eventOutbox.update(cmd.key, { sending: false })
-      return false
+    const latest = await claimed(cmd)
+    if (!latest) return true
+    // A 4xx says this request changed nothing; no answer, or a server fault, leaves it open.
+    const answered = err instanceof ApiError && err.status < 500
+    const tried = answered ? cmd.tried!.slice(0, -1) : cmd.tried!
+    const offline = isNetworkError(err) && typeof navigator !== 'undefined' && navigator.onLine === false
+    // Offline it waits. So does a delete Undo was pressed on: the rewrite that follows finds out.
+    if (offline || (latest.undone && 'delete' in cmd.patch)) {
+      await hold(cmd.key, tried)
+      return !offline
     }
-    if (err instanceof ApiError && REFUSED.has(err.status)) {
-      await restore(cmd)
-      notice(refusalText(err, cmd.base))
-      void refreshEvents()
-      return true
-    }
-    // A failure while online is not retried alone: Retry or Discard (review fixes).
-    await db.eventOutbox.update(cmd.key, { sending: false, failed: err instanceof ApiError ? err.code : 'unreachable' })
-    notice(t('{title} could not be saved to your calendar', { title: cmd.base.summary || t('Busy') }))
+    const refused = err instanceof ApiError && REFUSED.has(err.status)
+    if (refused && !tried.length) await refuse(cmd, err)
+    else if (answered && !refused) await fail(cmd, err, tried)
+    else await settle({ ...cmd, tried }, err)
     return true
   }
+}
+
+/** A request ended without success: keep the command, with what waited behind it. */
+async function hold(key: string, tried: KeptCommand['tried'], failed?: string): Promise<void> {
+  await db.transaction('rw', [db.eventOutbox], async () => {
+    const latest: KeptCommand | undefined = await db.eventOutbox.get(key)
+    if (!latest) return
+    const patch = 'delete' in latest.patch ? latest.patch : { ...latest.patch, ...latest.next }
+    const cmd: KeptCommand = { ...latest, patch, next: undefined, tried, sending: false, failed }
+    await db.eventOutbox.put(cmd)
+  })
+}
+
+/** A failure while online is not retried alone: Retry or Discard (review fixes). */
+async function fail(cmd: KeptCommand, err: unknown, tried: KeptCommand['tried']): Promise<void> {
+  await hold(cmd.key, tried, err instanceof ApiError ? err.code : 'unreachable')
+  notice(t('{title} could not be saved to your calendar', { title: titleOf(cmd.base) }))
+}
+
+/** The server said no: the command goes, the event is as it was and the message says why. */
+async function refuse(cmd: KeptCommand, err: ApiError): Promise<void> {
+  if (cmd.undone && err.status === 404) {
+    await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+      await db.eventOutbox.delete(cmd.key)
+      await hide(cmd.base)
+    })
+    notice(deletedText(cmd.base))
+  } else {
+    await restore(cmd)
+    notice(refusalText(err, cmd.base))
+  }
+  void refreshEvents()
+}
+
+/**
+ * Unanswered requests: ask the server what became of them before saying anything. `err` is the
+ * failure just met; without it a command that already failed is looked at again, quietly.
+ */
+async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
+  const fate = await fateOf(cmd)
+  const status = err instanceof ApiError ? err.status : 0
+  // A 409 while the server still lists the old version: it has not read the calendar again.
+  if (fate.at === 'unknown' || (fate.at === 'unsent' && (status === 409 || !REFUSED.has(status)))) {
+    if (err !== undefined) await fail(cmd, err, cmd.tried)
+    return
+  }
+  if (fate.at === 'unsent') return refuse(cmd, err as ApiError)
+  let text = ''
+  await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    const latest = await claimed(cmd)
+    if (!latest) return
+    if (fate.at === 'arrived') {
+      await carryOn(latest, fate.event, 'delete' in latest.patch ? undefined : { ...latest.patch, ...latest.next })
+      return
+    }
+    await db.eventOutbox.delete(cmd.key)
+    if (fate.at === 'changed') {
+      await showOnly(fate.event)
+      text = changedText(cmd.base)
+    } else {
+      await hide(cmd.base)
+      if (latest.undone) text = deletedText(cmd.base)
+      else if (!('delete' in latest.patch)) text = status === 409 ? changedText(cmd.base) : goneText(cmd.base)
+    }
+  })
+  if (!text) return
+  notice(text)
+  void refreshEvents()
+}
+
+/** Failed commands whose request may have arrived: what the server lists now can settle them. */
+async function settleFailed(): Promise<void> {
+  const open = ((await db.eventOutbox.toArray()) as KeptCommand[]).filter((c) => c.failed && c.tried?.length)
+  for (const cmd of open) await settle(cmd)
 }
 
 async function restore(cmd: EventCommand): Promise<void> {
   await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
     await db.eventOutbox.delete(cmd.key)
-    await db.calendarEvents.put(cmd.base)
+    await showOnly(cmd.base)
   })
 }
 
@@ -246,8 +339,11 @@ export async function retryEventEdit(key: string): Promise<void> {
 
 /** Drop a failed command and show the event as it was. */
 export async function discardEventEdit(key: string): Promise<void> {
-  const cmd = await db.eventOutbox.get(key)
-  if (cmd) await restore(cmd)
+  const cmd: KeptCommand | undefined = await db.eventOutbox.get(key)
+  if (!cmd) return
+  await restore(cmd)
+  // It may have arrived: show what the calendar holds.
+  if (cmd.tried?.length) void refreshEvents()
 }
 
 /** The queued commands by event id, live. */

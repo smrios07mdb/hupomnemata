@@ -1,0 +1,1 @@
+- **Quick edits and Undo keep your calendar events.** A second change made soon after the first could be lost or show the event twice, and Undo of a deleted event could do nothing. Both changes now arrive, and Undo brings the event back or says why it cannot.

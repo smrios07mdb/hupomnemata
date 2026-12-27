@@ -7818,6 +7818,7 @@
   "{name} (read-only)": "{name} (только чтение)",
   "{title} changed in your calendar; your edit was not applied": "{title} изменено в вашем календаре; ваше изменение не применено",
   "{title} could not be saved to your calendar": "Не удалось сохранить {title} в вашем календаре",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} уже удалено из вашего календаря. Отменить удаление нельзя; добавьте событие снова в приложении календаря.",
   "{title} is no longer in your calendar": "{title} больше нет в вашем календаре",
   "The event changed in your calendar; your edit was not applied.": "Событие изменено в вашем календаре; ваше изменение не применено.",
   "The event is no longer in your calendar.": "Этого события больше нет в вашем календаре.",

@@ -7818,6 +7818,7 @@
   "{name} (read-only)": "{name} (salt okunur)",
   "{title} changed in your calendar; your edit was not applied": "{title} takviminde değişti; değişikliğin uygulanmadı",
   "{title} could not be saved to your calendar": "{title} takvimine kaydedilemedi",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} takviminden zaten silindi. Geri al onu geri getiremez; takvim uygulamanda yeniden ekle.",
   "{title} is no longer in your calendar": "{title} artık takviminde değil",
   "The event changed in your calendar; your edit was not applied.": "Etkinlik takviminde değişti; değişikliğin uygulanmadı.",
   "The event is no longer in your calendar.": "Etkinlik artık takviminde değil.",

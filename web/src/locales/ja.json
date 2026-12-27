@@ -7811,6 +7811,7 @@
   "{name} (read-only)": "{name}（読み取り専用）",
   "{title} changed in your calendar; your edit was not applied": "カレンダーで {title} が変更されたため、あなたの編集は適用されませんでした",
   "{title} could not be saved to your calendar": "{title} をカレンダーに保存できませんでした",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} はすでにカレンダーから削除されています。「元に戻す」では復元できません。カレンダーアプリで追加し直してください。",
   "{title} is no longer in your calendar": "{title} はもうカレンダーにありません",
   "The event changed in your calendar; your edit was not applied.": "カレンダーで予定が変更されたため、あなたの編集は適用されませんでした。",
   "The event is no longer in your calendar.": "この予定はもうカレンダーにありません。",

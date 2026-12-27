@@ -85,7 +85,7 @@ describe('event outbox (calendar-event-edits 4.4)', () => {
     expect(inverse).toEqual({ start: ev.start, end: ev.end, allDay: false })
   })
 
-  it('a delete replaces queued edits, waits 8 seconds and Undo cancels it', async () => {
+  it('a delete replaces queued edits, waits 8 seconds and Undo cancels it, keeping the edit', async () => {
     await editEvent(ev, at('10:00', '10:30'))
     await editEvent(ev, { delete: true }, 1_000)
     const cmd = (await db.eventOutbox.toArray())[0]
@@ -93,8 +93,9 @@ describe('event outbox (calendar-event-edits 4.4)', () => {
     expect(cmd.notBefore).toBe(9_000)
     expect(await db.calendarEvents.get('e1')).toBeUndefined()
     expect(await cancelEventDelete(ev)).toBe(true)
-    expect(await db.eventOutbox.count()).toBe(0)
-    expect((await db.calendarEvents.get('e1'))!.start.time).toBe('09:00')
+    // Undo takes back the delete only: the move made before it is still to be sent.
+    expect((await db.eventOutbox.toArray()).map((c) => c.patch)).toEqual([at('10:00', '10:30')])
+    expect((await db.calendarEvents.get('e1'))!.start.time).toBe('10:00')
   })
 
   it('a refusal restores the event, drops the command and says why', async () => {
@@ -119,6 +120,7 @@ describe('event outbox (calendar-event-edits 4.4)', () => {
   it('a failure while online is not retried alone: Retry sends it, Discard restores', async () => {
     online = true
     updateCalendarEvent.mockRejectedValueOnce(new FakeApiError(502, 'calendar_unreachable', 'timeout'))
+    calendarEvents.mockReset() // the server cannot be asked what became of the failed requests
     await editEvent(ev, { summary: 'Planning' })
     await flushEventEdits()
     let cmd = (await db.eventOutbox.toArray())[0]

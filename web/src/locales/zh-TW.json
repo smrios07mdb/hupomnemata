@@ -8322,6 +8322,7 @@
   "{title} calendar": "{title} 行事曆",
   "{title} changed in your calendar; your edit was not applied": "{title} 在你的行事曆中已有變更；你的編輯未套用",
   "{title} could not be saved to your calendar": "{title} 無法儲存到你的行事曆",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} 已從你的行事曆中刪除。復原無法找回；請在行事曆 App 中重新新增。",
   "{title} is already on the list": "{title} 已經在清單上",
   "{title} is back on the list": "{title} 已回到清單上",
   "{title} is in the {slot} slot.": "{title} 在 {slot} 時段。",
