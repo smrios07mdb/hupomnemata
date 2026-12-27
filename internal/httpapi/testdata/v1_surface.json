@@ -3752,6 +3752,8 @@
       "arguments": {
         "aisles": "boolean?",
         "append_description": "string?",
+        "append_id": "string?",
+        "base_version": "string?",
         "color": "string?",
         "description": "string?",
         "flow_mode": "string?",
@@ -3817,6 +3819,7 @@
       "arguments": {
         "updates": "array",
         "updates[].assignee": "string|null?",
+        "updates[].base_version": "string?",
         "updates[].billable": "boolean?",
         "updates[].billing_text": "string?",
         "updates[].blocked_by": "array?",
