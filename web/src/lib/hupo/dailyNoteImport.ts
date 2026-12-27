@@ -12,10 +12,14 @@ export async function moveDailyNotes(doc: Row): Promise<Row> {
   const from = doc.userId
   const me = await currentUserId()
   if (typeof from !== 'string' || !from || !me || from === me || !Array.isArray(doc.notes)) return doc
+  const notes = doc.notes as (Row | null)[]
+  const named = new Set(notes.map((n) => n?.id)) // a day the file holds under both ids is left as it is
   const ids = new Map<string, string>()
-  for (const note of doc.notes as (Row | null)[]) {
+  for (const note of notes) {
     const { id, day } = note ?? {}
-    if (typeof id === 'string' && typeof day === 'string' && day && id === dailyNoteId(from, day)) ids.set(id, dailyNoteId(me, day))
+    if (typeof id === 'string' && typeof day === 'string' && day && id === dailyNoteId(from, day) && !named.has(dailyNoteId(me, day))) {
+      ids.set(id, dailyNoteId(me, day))
+    }
   }
   if (ids.size === 0) return doc
   const pattern = new RegExp([...ids.keys()].join('|'), 'g')
@@ -24,7 +28,8 @@ export async function moveDailyNotes(doc: Row): Promise<Row> {
     const next = text.replace(pattern, (id) => ids.get(id)!)
     if (next === text) return row
     const out = JSON.parse(next) as Row
-    delete out.notes_doc // still holds the old id; the editor builds it again from the text
+    // A text that held an old id: its notes_doc still does, so the editor builds it again from the text.
+    if (out.description !== (row as Row | null)?.description) delete out.notes_doc
     return out
   }
   return Object.fromEntries(Object.entries(doc).map(([key, value]) => [key, Array.isArray(value) ? value.map(move) : value]))

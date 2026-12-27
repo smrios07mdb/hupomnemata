@@ -103,7 +103,7 @@ func hupoSeedEverything(e *env, uid string) {
 	row("slot", "slo1", map[string]any{"title": "Admin", "date": day, "start": "16:00", "minutes": 45, "task_ids": []string{task}})
 	note := row("note", "not1", map[string]any{"title": "Soil", "project_id": project, "description": "Loam in the north bed."})
 	// A daily note, whose id is the account's and the day's, and what points at it.
-	daily := s.put("note", opsync.DailyNoteID(uid, day), map[string]any{"title": "Monday 1 March", "day": day, "description": "Sowed peas.", "created_at": now})
+	daily := s.put("note", opsync.DailyNoteID(uid, day), map[string]any{"title": "Monday 1 March", "day": day, "description": "Sowed peas.", "notes_doc": "ydoc:v1:AAAA", "created_at": now})
 	row("resurface", daily, map[string]any{"next_day": "2027-04-02", "step": 1, "seen_day": day})
 	row("comment", "com4", map[string]any{"note_id": daily, "author_id": uid, "body": "Two rows", "parent_id": nil})
 	row("task", "tas2", map[string]any{"title": "Water the peas", "description": "See [Monday](?note=" + daily + ")."})

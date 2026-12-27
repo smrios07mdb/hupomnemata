@@ -131,6 +131,59 @@ func TestHupoExporterDailyNote(t *testing.T) {
 	}
 }
 
+// An encrypted account's device moves the ids before the upload, so the file
+// already names your day's id and holds no text. Your note is still kept, also
+// on overwrite, and the preview counts theirs.
+func TestHupoExporterDailyNoteFromADevice(t *testing.T) {
+	h := newHarness(t)
+	day := "2027-03-01"
+	mine := opsync.DailyNoteID(h.uid, day)
+	own := fmt.Sprintf(`{"format":"opentodo-export","version":1,
+		"notes":[{"id":%q,"title":"Monday","day":%q,"description":"Mine"}]}`, mine, day)
+	if job := h.run(own, Options{}); job.Status != StatusDone {
+		t.Fatalf("job %+v", job)
+	}
+	upload := fmt.Sprintf(`{"format":"opentodo-export","version":1,"userId":"them",
+		"notes":[{"id":%q,"day":%q}]}`, mine, day)
+	opts := Options{Format: "opentodo", Content: ContentDevice, Existing: "overwrite"}
+	plan, err := h.svc.Preview(context.Background(), h.uid, []byte(upload), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Totals.Skip != 1 || plan.Totals.Update != 0 || plan.Rows[0].Reason != ReasonDailyNote {
+		t.Errorf("totals %+v, rows %+v", plan.Totals, plan.Rows)
+	}
+	if want := "1 daily note not imported: you already have a note for that day"; !slices.Contains(plan.Notes, want) {
+		t.Errorf("notes %v", plan.Notes)
+	}
+}
+
+// Only a text holding a moved link loses its document; a daily note that moves
+// keeps its own. A day the file holds under your id too is not moved onto it.
+func TestHupoExporterDailyNoteDocument(t *testing.T) {
+	h := newHarness(t)
+	day, both := "2027-03-01", "2027-03-02"
+	theirs, mine := opsync.DailyNoteID("them", day), opsync.DailyNoteID(h.uid, day)
+	file := fmt.Sprintf(`{"format":"opentodo-export","version":1,"userId":"them",
+		"notes":[{"id":%q,"title":"Monday","day":%q,"description":"Peas","notes_doc":"ydoc:v1:AAAA"},
+		{"id":%q,"title":"Theirs","day":%q,"description":"Theirs"},
+		{"id":%q,"title":"Yours","day":%q,"description":"Yours"}]}`,
+		theirs, day, opsync.DailyNoteID("them", both), both, opsync.DailyNoteID(h.uid, both), both)
+	if job := h.run(file, Options{}); job.Status != StatusDone {
+		t.Fatalf("job %+v", job)
+	}
+	notes := map[string]opsync.Entity{}
+	for _, n := range h.list("note", false) {
+		notes[n.String("id")] = n
+	}
+	if got := notes[mine].String("notes_doc"); got != "ydoc:v1:AAAA" {
+		t.Errorf("document %q", got)
+	}
+	if len(notes) != 3 || notes[opsync.DailyNoteID(h.uid, both)].String("description") != "Yours" {
+		t.Errorf("notes %v", notes)
+	}
+}
+
 // A habit's day count needs its habit.
 func TestHupoTallyWithoutHabit(t *testing.T) {
 	h := newHarness(t)

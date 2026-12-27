@@ -1193,6 +1193,7 @@ Importing an own export SHALL restore every collection the export writes, with t
 #### Scenario: A daily note in another account
 - **WHEN** an export holding a daily note with a comment, a file, a Resurface date and a link to it is imported into another account
 - **THEN** the note is that account's daily note for the day, and all four point at it
+- **AND** a note whose text holds no old daily-note id keeps its `notes_doc`
 
 #### Scenario: A day that already has a note
 - **WHEN** the importing account already has a daily note for that day, and the import overwrites existing items

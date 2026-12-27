@@ -60,7 +60,7 @@ The file from **Settings → Data → Download export** or `GET /api/v1/export`.
 
 Because ids are kept, nothing needs remapping: a task's `section_id`, a recurring series and its occurrence records (`series_id`, whose ids are derived from the series id), a reminder's `task_id`, a task's `blocked_by` and a dashboard's `panels` all point at the same entities as before. Every task field is carried: `recurrence` (stored in canonical form, for example `Every  Monday` becomes `every monday`), `series_id`, `section_id`, `notes_doc` (rich-text notes), `due` including a zoned `tz`, `estimate_minutes`, `ical_extra`, `origin` (where the task came from, unchanged) and every custom field value in `fields`, including values of definitions that were deleted or belong to another project. The preview counts the definitions it creates as `fields`.
 
-Daily notes are the exception, because their ids are made from the account and the day. In another account, the exporter's daily notes take that account's id for their day, and their comments, attachments, Resurface dates and note links follow. A text holding such a link is kept as plain Markdown, without its `notes_doc`. A day that already has a note keeps it, also when you overwrite, and the preview says how many daily notes that left out.
+Daily notes are the exception, because their ids are made from the account and the day. In another account, the exporter's daily notes take that account's id for their day, and their comments, attachments, Resurface dates and note links follow. A text holding such a link is kept as plain Markdown, without its `notes_doc`; every other text keeps it. A note too long for its Markdown copy to stay current can lose its newest text if that copy holds such a link. A day that already has a note keeps it, also when you overwrite, and the preview says how many daily notes that left out.
 
 What is handled differently, and why:
 
@@ -82,7 +82,7 @@ An own import does not bring back:
 
 - the end-to-end encryption key record: turn [encryption](e2ee.md) on again in the new account;
 - other people's comments, and guest replies through a task page that is not yours;
-- the day of another person's daily note, or of any daily note in an export made before 0.9 and imported into another account: its text comes back as an ordinary note;
+- the day of another person's daily note, or of any daily note in an export made before 0.9 and imported into another account: its text comes back as an ordinary note (so does the exporter's daily note when the file also holds yours for that day);
 - the text of the exporter's daily note for a day where you already have one;
 - other accounts' time entries;
 - a shared workspace's members and groups, and assignees who are not you;

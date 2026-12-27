@@ -19,19 +19,33 @@ const ReasonDailyNote = "you already have a daily note for that day"
 
 // hupoMoveDailyNotes rewrites the ids of the exporter's daily notes in every
 // row: comments, attachments, Resurface dates and `?note=` links. A row whose
-// text changes loses notes_doc, the encoded form of its text that still holds
-// the old id; the editor builds it again from the text.
+// text holds an old id loses notes_doc, the encoded form of that text; the
+// editor builds it again from the text. A note that already has the importing
+// account's id for its day counts as the exporter's too: an encrypted
+// account's device moves the ids before the upload. A day the file holds under
+// both ids is left as it is, so two rows never share one id.
 func (pl *planner) hupoMoveDailyNotes(rows []Row) {
 	from, to := pl.exportedBy, pl.st.UserID
 	pl.dailyNotes = map[string]bool{}
 	if from == "" || from == to {
 		return
 	}
+	named := map[string]bool{}
+	for _, row := range rows {
+		if row.Kind == KindNote {
+			named[row.SourceID] = true
+		}
+	}
 	var pairs []string
 	for _, row := range rows {
 		day := opsync.StringOf(row.Entity["day"])
-		if row.Kind == KindNote && day != "" && row.SourceID == opsync.DailyNoteID(from, day) {
-			id := opsync.DailyNoteID(to, day)
+		if row.Kind != KindNote || day == "" {
+			continue
+		}
+		switch id := opsync.DailyNoteID(to, day); {
+		case row.SourceID == id:
+			pl.dailyNotes[id] = true
+		case row.SourceID == opsync.DailyNoteID(from, day) && !named[id]:
 			pairs = append(pairs, row.SourceID, id)
 			pl.dailyNotes[id] = true
 		}
@@ -43,20 +57,20 @@ func (pl *planner) hupoMoveDailyNotes(rows []Row) {
 	for i := range rows {
 		row := &rows[i]
 		row.SourceID = ids.Replace(row.SourceID)
-		moved := false
 		for name, value := range row.Entity {
 			if next := ids.Replace(string(value)); next != string(value) {
-				row.Entity[name], moved = []byte(next), true
+				row.Entity[name] = []byte(next)
+				if name == "description" {
+					delete(row.Entity, "notes_doc")
+				}
 			}
-		}
-		if moved {
-			delete(row.Entity, "notes_doc")
 		}
 	}
 }
 
 // hupoKeepDailyNote leaves out an exporter's daily note whose day already has a
-// note here, and counts it when its text is not the one here.
+// note here, and counts it when its text is not the one here. A device-content
+// import carries no text to compare, so there every one is counted.
 func (pl *planner) hupoKeepDailyNote(row Row, res *RowResult) bool {
 	have := pl.byKind[KindNote][row.SourceID]
 	if !pl.dailyNotes[row.SourceID] || have == nil || have.Deleted() {
@@ -64,7 +78,8 @@ func (pl *planner) hupoKeepDailyNote(row Row, res *RowResult) bool {
 	}
 	res.Outcome, res.Reason = OutcomeSkip, ReasonDailyNote
 	text := opsync.StringOf(row.Entity["description"])
-	if text != "" && text != have.String("description") && opsync.IsNull(row.Entity["deleted_at"]) {
+	differs := pl.opts.Content == ContentDevice || text != "" && text != have.String("description")
+	if differs && opsync.IsNull(row.Entity["deleted_at"]) {
 		pl.dailyKept++
 	}
 	return true

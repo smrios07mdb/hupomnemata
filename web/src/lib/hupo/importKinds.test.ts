@@ -57,7 +57,7 @@ describe('an encrypted account', () => {
     const doc = {
       format: 'opentodo-export', version: 1, userId: 'them',
       notes: [
-        { id: theirs, day, description: 'Sowed peas.' },
+        { id: theirs, day, description: 'Sowed peas.', notes_doc: 'ydoc:v1:BBBB' },
         { id: 'n2', description: `[Monday](?note=${theirs})`, notes_doc: 'ydoc:v1:AAAA' },
       ],
       comments: [{ id: 'c1', note_id: theirs, body: 'Two rows' }],
@@ -68,7 +68,8 @@ describe('an encrypted account', () => {
     expect(split?.structure).toMatchObject({ notes: [{ id: mine, day }, { id: 'n2' }], comments: [{ note_id: mine }], resurface: [{ id: mine }] })
     expect(split?.values).toContainEqual({ entity: 'note', id: mine, field: 'description', value: 'Sowed peas.' })
     expect(split?.values).toContainEqual({ entity: 'note', id: 'n2', field: 'description', value: `[Monday](?note=${mine})` })
-    expect(split?.values.map((v) => v.field)).not.toContain('notes_doc')
+    // Only the text that held the old id loses its document.
+    expect(split?.values.filter((v) => v.field === 'notes_doc')).toEqual([{ entity: 'note', id: mine, field: 'notes_doc', value: 'ydoc:v1:BBBB' }])
   })
 
   it('reads goals back into the readable copy', async () => {
