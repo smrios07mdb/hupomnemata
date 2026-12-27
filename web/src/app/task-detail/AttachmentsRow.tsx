@@ -33,6 +33,9 @@ export function typeLabel(a: Pick<Attachment, 'mime' | 'name' | 'url'>): string 
   return ext ? ext[1].toUpperCase() : t('File')
 }
 
+/** A failed thumbnail counts for one uploaded_at: when the server marks the file anew, it loads again. */
+const thumbFailure = (a: Attachment) => `${a.id} ${a.uploaded_at}`
+
 const STATE_TEXT = translatedMap<AttachmentState>({
   link: '', available: '', uploading: msg('Uploading'), waiting: msg('Waiting'), pending: msg('Uploading on another device'),
 })
@@ -193,11 +196,11 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
       {rows.length > 0 && (
         <ul ref={listRef} aria-label={t('Attachments')} onKeyDown={onKeyDown} className="mb-2 space-y-0.5">
           {rows.map((a, i) => (
-            <AttachmentItem key={a.id} a={a} blob={blobs.get(a.id)} selected={i === active} missing={missing.has(a.id) || gone.has(a.id)} note={notes[a.id]}
+            <AttachmentItem key={a.id} a={a} blob={blobs.get(a.id)} selected={i === active} missing={missing.has(thumbFailure(a)) || gone.has(a.id)} note={notes[a.id]}
               renaming={renaming === a.id} canRename={canRename(a)} canRemove={canRemove(a)}
               onSelect={() => setActive(i)} onOpen={(download) => void open(a, download)} onRename={() => setRenaming(a.id)}
               onRenamed={async (name) => { setRenaming(null); if (name && name !== a.name) await renameAttachment(a.id, name); focusItem(i) }}
-              onRemove={() => setRemoving(a)} onMissing={() => setMissing((m) => new Set(m).add(a.id))} />
+              onRemove={() => setRemoving(a)} onMissing={() => setMissing((m) => new Set(m).add(thumbFailure(a)))} />
           ))}
         </ul>
       )}
@@ -283,7 +286,7 @@ export function AttachmentItem({ a, blob, selected, missing, note, renaming, can
     <li data-attachment={a.id} aria-current={selected || undefined} onFocus={onSelect}
       className={`group flex items-center gap-2 rounded-control px-1 py-1 ${selected ? 'bg-sunken dark:bg-raised' : 'hover:bg-sunken dark:hover:bg-raised'}`}>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-sunken text-faint">
-        {thumb ? <img src={thumb} alt="" className="h-full w-full object-cover" onError={() => { if (!local) onMissing() }} />
+        {thumb ? <img key={a.uploaded_at} src={thumb} alt="" className="h-full w-full object-cover" onError={() => { if (!local) onMissing() }} />
           : <Icon name={a.url ? 'link' : isImage(a.mime) ? 'image' : 'file'} />}
       </span>
       <div className="min-w-0 flex-1">
