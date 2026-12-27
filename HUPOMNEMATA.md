@@ -169,6 +169,10 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/httpapi/sync_handlers.go`: the `WithHupoCursor` lines in `handleSync`, after the clock-skew option.
   - `web/src/lib/trash.ts`: `removePurged` (pulls after a project), and in `removeLocally` the `tk.deleted_at` condition and the line that keeps a project with live tasks, with their comments.
   - `openspec/specs/trash-and-history/spec.md`: one sentence of "Permanent purge". `docs/sync.md` and `docs/api.md`: one clause each.
+- Files added after a restored backup (`openspec/changes/archive/2026-12-27-claim-files-after-restore/`), new code in `internal/httpapi/hupo_reclaim.go` and `web/src/lib/hupo/missingFiles.ts`, with a new and a changed requirement in `openspec/specs/attachments/`. Offer it upstream:
+  - `internal/httpapi/sync_handlers.go`: the `hupoClaimFiles` call after `res.Rejected`.
+  - `internal/httpapi/attachments.go`: two `hupoRefuseOtherFile` checks in `handleUploadAttachment`, and the comment beside one.
+  - `web/src/app/task-detail/AttachmentsRow.tsx`: an import, `useFilesGone`, the `gone` check in `open` and in `missing`, and the meta line of a missing file, which wraps.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

@@ -332,6 +332,9 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request) 
 			writeError(w, http.StatusNotFound, "not_found", "the shared file has not been uploaded yet")
 			return
 		}
+		if s.hupoRefuseOtherFile(w, a) {
+			return
+		}
 		if err := s.markUploaded(ctx, uid, id); err != nil {
 			s.internal(w, err)
 			return
@@ -348,9 +351,12 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if s.blobs.Exists(id) {
-		// The file is stored (its size and digest were checked when it was written)
-		// but the row reads not uploaded: mark it again, so such a row can always be
-		// repaired by its author (attachments D3). The body is not needed.
+		// The file is stored but the row reads not uploaded: when it is the row's
+		// file, mark it again, so such a row can always be repaired by its author
+		// (attachments D3). The body is not needed.
+		if s.hupoRefuseOtherFile(w, a) {
+			return
+		}
 		if err := s.markUploaded(ctx, uid, id); err != nil {
 			s.internal(w, err)
 			return

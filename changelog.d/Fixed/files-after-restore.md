@@ -1,0 +1,1 @@
+- **Files added after the backup you went back to open again.** They were listed but did not open, although they were still on the server. If a file is really gone, its item now says so.

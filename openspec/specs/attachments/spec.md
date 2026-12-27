@@ -93,7 +93,7 @@ File bytes SHALL be stored as one immutable file per attachment under the data d
 - **THEN** both transfers complete without the process memory growing with the file
 
 ### Requirement: Upload of file bytes
-`PUT /api/v1/attachments/{id}/content` SHALL accept the raw bytes of an attachment whose metadata the caller created, as a streamed request body, verify the byte count against the stored size and the digest against the stored digest, and store the file. It SHALL require authentication, SHALL refuse a second upload of an attachment that reads uploaded, SHALL mark an attachment uploaded again without reading the body when its file is already stored but it reads not uploaded, and SHALL enforce the per-file limit and the account quota before reading the body when the length is known.
+`PUT /api/v1/attachments/{id}/content` SHALL accept the raw bytes of an attachment whose metadata the caller created, as a streamed request body, verify the byte count against the stored size and the digest against the stored digest, and store the file. It SHALL require authentication, SHALL refuse a second upload of an attachment that reads uploaded, SHALL mark an attachment uploaded again without reading the body when its file is already stored, with its size and digest, but it reads not uploaded, SHALL answer 400 `attachment_mismatch` when the stored file has another size or digest, and SHALL enforce the per-file limit and the account quota before reading the body when the length is known.
 
 #### Scenario: Upload after sync
 - **WHEN** a device has synced an attachment's metadata and uploads matching bytes
@@ -112,12 +112,16 @@ File bytes SHALL be stored as one immutable file per attachment under the data d
 - **THEN** the response is 404 `not_found` and nothing is stored
 
 #### Scenario: Stored file, row not uploaded
-- **WHEN** the author uploads bytes for an attachment whose file is stored but which reads not uploaded
+- **WHEN** the author uploads bytes for an attachment whose file is stored, with its size and digest, but which reads not uploaded
 - **THEN** the response is 204 and the attachment, and every copy sharing its file, reads uploaded again
 
 #### Scenario: Already uploaded
 - **WHEN** bytes are uploaded for an attachment that already has its file
 - **THEN** the response is 409 `already_uploaded` and the stored file is unchanged
+
+#### Scenario: Stored file of another size or digest
+- **WHEN** the author uploads bytes for an attachment that reads not uploaded, and the file stored for it has another size or digest
+- **THEN** the response is 400 `attachment_mismatch` and the attachment stays not uploaded
 
 ### Requirement: Upload confirmation is server-authoritative
 `uploaded_at` SHALL be written only by the server, as an operation with device `server`, once the file is stored, so every device learns through ordinary sync that the bytes are available. The server's operation SHALL carry a timestamp greater than the field's current winning timestamp, so it wins whatever clock the device that created the row had; an upload whose confirmation could not be recorded SHALL NOT answer success. `/api/v1/sync` SHALL refuse submitted operations whose device is `server`, and the server SHALL reject any device-written `uploaded_at`, on an existing attachment whatever its value, except the author's repeat of `null` while the attachment is not uploaded. Until it is set, clients show the attachment as uploading and offer no download.
@@ -133,6 +137,25 @@ File bytes SHALL be stored as one immutable file per attachment under the data d
 #### Scenario: Forged confirmation
 - **WHEN** a device submits an `uploaded_at` operation, or any operation with device `server`
 - **THEN** the sync request is refused with 400 `invalid_op` or the operation is rejected, and the attachment stays not uploaded
+
+### Requirement: A sent entry claims its stored file
+A restore from a backup leaves files that the restored database does not know as stored, and devices send their entries again without `uploaded_at`. When an account's sync sends an entry of its own file attachment, with its digest, and the file the entry names is stored with the entry's size and digest, the server SHALL set `uploaded_at` in the same exchange. It SHALL NOT claim a file that differs in size or digest, nor for an entry that sync refused, such as one that takes another account's id or names a file its author cannot see. An entry whose file is gone SHALL stay not uploaded, and an item that a device holds as uploaded SHALL say that the file is missing on the server.
+
+#### Scenario: Restored database, file still stored
+- **WHEN** a file is added after a backup, the backup is restored, and the author's device syncs
+- **THEN** the attachment reads uploaded and the file opens, without the device sending its bytes
+
+#### Scenario: Stored file does not match
+- **WHEN** a sent entry states another size or digest than the file stored under its id
+- **THEN** the attachment stays not uploaded
+
+#### Scenario: Another account's file
+- **WHEN** an account sends an entry that takes another account's attachment id, or names its file, with the right size and digest
+- **THEN** the entry is refused and nothing is claimed
+
+#### Scenario: File is gone
+- **WHEN** the file is no longer stored and the author's device, which holds no copy, shows the attachment
+- **THEN** the item reads "Missing on the server" and opening it says the file is missing
 
 ### Requirement: Create through the API
 `POST /api/v1/tasks/{id}/attachments` SHALL create an attachment in one request: a multipart body with a `file` part (and an optional `comment_id` field) stores the bytes and writes the metadata operations as the caller with device `server`; a JSON body `{name?, url}` creates a link attachment. It SHALL require authentication, apply the same limits and permissions as the two-step path, honour `Idempotency-Key`, and return 201 with the attachment.

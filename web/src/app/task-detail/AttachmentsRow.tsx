@@ -19,6 +19,7 @@ import { showBulkToast } from '../bulk/toastStore'
 import { onAttachRequest } from './attachRequest'
 import { t, msg, translatedMap } from '../../lib/i18n'
 import { filesFrom } from '../../lib/pastedFiles'
+import { useFilesGone } from '../../lib/hupo/missingFiles'
 import { composing } from '../../lib/composeKey'
 
 /** "PDF", "PNG", or the name's extension; "Link" for links. */
@@ -55,6 +56,7 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
   const owner = noteId ? note : task
   const embedded = embeddedIds(owner?.description ?? '')
   const blobs = useAttachmentBlobs(rows)
+  const gone = useFilesGone(rows, blobs)
   const [error, setError] = useState<string | null>(null)
   const [active, setActive] = useState(0)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -127,6 +129,10 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
 
   async function open(a: Attachment, download = false) {
     const state = stateOf(a, blobs.get(a.id))
+    if (gone.has(a.id)) {
+      setNotes((n) => ({ ...n, [a.id]: t('This file is missing on the server.') }))
+      return
+    }
     if (state !== 'link' && !blobs.has(a.id)) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setNotes((n) => ({ ...n, [a.id]: t('Connect to the internet to open this file.') }))
@@ -186,7 +192,7 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
       {rows.length > 0 && (
         <ul ref={listRef} aria-label={t('Attachments')} onKeyDown={onKeyDown} className="mb-2 space-y-0.5">
           {rows.map((a, i) => (
-            <AttachmentItem key={a.id} a={a} blob={blobs.get(a.id)} selected={i === active} missing={missing.has(a.id)} note={notes[a.id]}
+            <AttachmentItem key={a.id} a={a} blob={blobs.get(a.id)} selected={i === active} missing={missing.has(a.id) || gone.has(a.id)} note={notes[a.id]}
               renaming={renaming === a.id} canRename={canRename(a)} canRemove={canRemove(a)}
               onSelect={() => setActive(i)} onOpen={(download) => void open(a, download)} onRename={() => setRenaming(a.id)}
               onRenamed={async (name) => { setRenaming(null); if (name && name !== a.name) await renameAttachment(a.id, name); focusItem(i) }}
@@ -286,7 +292,8 @@ export function AttachmentItem({ a, blob, selected, missing, note, renaming, can
             </button>
           </Tooltip>
         )}
-        <p className="truncate text-meta text-faint">{meta}</p>
+        {/* A lost file's words are not cut off on a phone. */}
+        <p className={`${missing ? '' : 'truncate '}text-meta text-faint`}>{meta}</p>
         {state === 'waiting' && blob?.reason && (
           <p className="text-meta text-warning">{blob.reason} <button type="button" tabIndex={selected ? 0 : -1} className="underline" onClick={() => void retryUpload(a.id)}>{t('Try again')}</button></p>
         )}
