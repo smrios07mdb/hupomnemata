@@ -3,7 +3,8 @@
 - [x] 1.1 The note as shown after an append and a rewrite, for a task, a project and a standalone note (`TestRewriteReplacesWaitingLines`)
 - [x] 1.2 A line with an earlier clock refuses the rewrite, before the plan and between plan and write (`TestRewriteKeepsALineItDidNotRead`)
 - [x] 1.3 `get_task` shows the waiting lines (`TestGetTaskShowsWaitingLines`, `web/src/lib/hupo/noteVersion.test.ts`)
-- [x] 1.4 `ot mcp --decrypt` opens them in `get_task`, and a rewrite clears them on an encrypted account (`internal/cli/encryption_test.go`)
+- [x] 1.4 A named replacement clears the lines in the sync transaction, an unnamed one leaves them (`TestRewriteCoversTheLinesOfItsVersion`); devices converge on the rewrite (`web/src/lib/hupo/projectAppends.test.ts`)
+- [x] 1.5 `ot mcp --decrypt` opens them in `get_task`, and a rewrite clears them on an encrypted account (`internal/cli/encryption_test.go`)
 
 ## 2. Records and checks
 

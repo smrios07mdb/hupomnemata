@@ -44,11 +44,6 @@ func (r *Registry) Apply(ctx context.Context, c Caller, cs ChangeSet) (opsync.Ap
 			}
 			ops = append(ops, opsync.Op{ID: id, Entity: ch.Entity, EntityID: ch.EntityID, Field: f, Value: ch.Patch[f], TS: ts, Device: device})
 		}
-		cleared, err := r.replacedLines(ctx, c.UserID, ch, ts, device)
-		if err != nil {
-			return opsync.ApplyResult{}, err
-		}
-		ops = append(ops, cleared...)
 		if r.extraOps != nil {
 			extra, err := r.extraOps(ctx, c.UserID, ch, ts, device)
 			if err != nil {

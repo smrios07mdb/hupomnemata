@@ -6,11 +6,10 @@ import { localDate } from '../dates'
 import { isCiphertext, PREFIX as CIPHERTEXT_PREFIX } from '../crypto'
 import { db } from '../db'
 import type { Clock, Due } from '../types'
-import { pendingAppends } from '../noteAppends'
 import { noteText } from '../noteList'
 import { ArgError, ToolError, bool, date, int, limit, only, str, zone, type Args } from './args'
 import { isOpen, list, num, str as field, type Row, type Snapshot } from './data'
-import { bodyVersion } from './readNotes'
+import { bodyVersion, waitingText } from './readNotes'
 import { labelFilterMatches, labelSearchMatches } from './labelMatch'
 import { keptIds, type KeptRow } from '../subtasks'
 
@@ -199,7 +198,7 @@ export async function getTask(snap: Snapshot, a: Args, now: number, maxItems: nu
   }))
   // The version covers the lines waiting to be merged, so they are shown.
   const shown = render(snap, task, tz, today, true)
-  const appended = pendingAppends(task as Parameters<typeof pendingAppends>[0])
+  const appended = waitingText(task)
   if (appended.length) (shown.untrusted_text as Record<string, unknown>).appended = appended
   return { task: { ...shown, body_version: bodyVersion(task._clock as Clock | undefined, task.appends).version }, subtasks, comments, timezone: tz, today }
 }

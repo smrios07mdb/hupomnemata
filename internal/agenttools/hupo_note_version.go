@@ -89,30 +89,6 @@ func (r *Registry) checkRewrites(ctx context.Context, c Caller, entity string, c
 	return nil
 }
 
-// replacedLines empties, in the batch of a rewrite, the lines that waited to be
-// merged when it was read: the new text takes their place, and left waiting a
-// device would add them after it. The version names those lines, so while it
-// still holds they are the ones the writer saw. When it does not, the write's
-// own check refuses the batch.
-func (r *Registry) replacedLines(ctx context.Context, userID string, ch Change, ts int64, device string) ([]opsync.Op, error) {
-	if ch.bodyVersion == "" {
-		return nil, nil
-	}
-	infos, err := r.sync.BodyInfosOf(ctx, userID, ch.Entity, []string{ch.EntityID})
-	if err != nil {
-		return nil, err
-	}
-	info := infos[ch.EntityID]
-	if info.Version != ch.bodyVersion {
-		return nil, nil
-	}
-	ops := make([]opsync.Op, 0, len(info.Appends))
-	for _, a := range info.Appends {
-		ops = append(ops, opsync.Op{ID: ids.New(), Entity: ch.Entity, EntityID: ch.EntityID, Field: opsync.AppendPrefix + a.ID, Value: raw(""), TS: ts, Device: device})
-	}
-	return ops, nil
-}
-
 // rewriteChanged is bodyChanged in update_note's words, naming the task or
 // project: one call may rewrite several.
 func rewriteChanged(entity, id, current string) *ToolError {

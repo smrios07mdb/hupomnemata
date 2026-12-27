@@ -76,6 +76,11 @@ func (s *Service) apply(ctx context.Context, userID string, ops []Op, strict boo
 	if err := checkBodyVersion(ctx, tx, b.acc, ops); err != nil {
 		return ApplyResult{}, err
 	}
+	covered, err := b.hupoCoveredAppends(ops)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	ops = append(ops, covered...)
 	for _, op := range hupoOriginalsFirst(b.rs, ops) {
 		if err := b.applyOne(op); err != nil {
 			return b.res, err

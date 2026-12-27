@@ -267,7 +267,7 @@ There is no tool that deletes permanently, empties the Trash, deletes projects, 
 
 #### Project notes
 
-`update_project` keeps a project's note current. Prefer `append_description` for anything log-like (meeting notes, a status line per week): it adds a block at the end and never replaces what someone wrote, exactly as `append_to_note` does for tasks and standalone notes. A line added while someone types in the note, on this device or on a phone that syncs later, keeps both texts. Send an `append_id` of your own to make a retry safe: a second append with that id is refused with `append_taken`. At most 100 blocks may wait for a device to merge them (`too_many_appends`). `description` replaces the whole note; the previous text stays in the project's history.
+`update_project` keeps a project's note current. Prefer `append_description` for anything log-like (meeting notes, a status line per week): it adds a block at the end and never replaces what someone wrote, exactly as `append_to_note` does for tasks and standalone notes. A line added while someone types in the note, on this device or on a phone that syncs later, keeps both texts. Send an `append_id` of your own to make a retry safe: a second append with that id is refused with `append_taken`. At most 100 blocks may wait for a device to merge them (`too_many_appends`). `description` replaces the whole note, with the added lines you read; the previous text stays in the project's history, except a line no device had merged yet.
 
 #### Rewriting a note
 
