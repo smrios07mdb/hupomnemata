@@ -73,7 +73,6 @@ When the last open task of a project with at least one task is completed, the cl
 - **WHEN** the user chooses "Don’t ask again" on the offer for "Shopping"
 - **THEN** completing the last task of "Shopping" again offers nothing on this device, and the daily pass leaves it alone
 
-
 ### Requirement: Revision history
 The API SHALL expose `GET /api/v1/tasks/{id}/history` and `GET /api/v1/projects/{id}/history`, requiring authentication, returning the entity's operations ordered by timestamp with field, value, timestamp and device, including operations that lost under last-writer-wins, except the superseded note versions that compaction removed (OpenSpec `op-log-compaction`): for edits received more than 30 days ago the note keeps one revision per calendar day in UTC. The client SHALL show this as a list of versions in the History tab of the detail panel, newest first, and above the first note revision older than 30 days it SHALL say in one muted line that older note versions are kept one per day (UTC); when offline it SHALL state that history needs a connection and show nothing stale.
 
@@ -113,7 +112,7 @@ From the history timeline the user SHALL be able to restore an earlier value of 
 - **THEN** both devices end with the title written with the greater timestamp, and the restored due date is kept
 
 ### Requirement: Permanent purge
-The user SHALL be able to permanently delete one trashed item or empty the Trash, after confirmation. The API SHALL expose `DELETE /api/v1/{tasks|projects}/{id}/purge` and `POST /api/v1/trash/purge`, requiring authentication, accepting only entities whose deletion time is set, removing their operations and current values, and recording a purge marker. Purging a project SHALL purge the tasks referencing it. Purging a task SHALL purge its attachments and delete their stored files, and SHALL purge its time entries with markers, so they leave every device, total and export.
+The user SHALL be able to permanently delete one trashed item or empty the Trash, after confirmation. The API SHALL expose `DELETE /api/v1/{tasks|projects}/{id}/purge` and `POST /api/v1/trash/purge`, requiring authentication, accepting only entities whose deletion time is set, removing their operations and current values, and recording a purge marker. Purging a project SHALL purge the tasks referencing it, after the tasks nobody deleted have left it (OpenSpec `hupo-trash-keeps-tasks`). Purging a task SHALL purge its attachments and delete their stored files, and SHALL purge its time entries with markers, so they leave every device, total and export.
 
 #### Scenario: Purge one task
 - **WHEN** the user permanently deletes a trashed task and confirms

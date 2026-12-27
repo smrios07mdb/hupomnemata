@@ -208,8 +208,10 @@ async function purgeOne(it: PurgeRequest): Promise<boolean> {
 }
 
 /** Remove purged items locally in one pass: each pass reads every task, so never one per item. */
-function removePurged(items: PurgeRequest[]): Promise<void> {
-  return removeLocally(items.map((i) => ({ entity: i.entity, entityId: i.id })), true)
+async function removePurged(items: PurgeRequest[]): Promise<void> {
+  await removeLocally(items.map((i) => ({ entity: i.entity, entityId: i.id })), true)
+  // A purged project's live tasks wait for the server's answer (hupo-trash-keeps-tasks).
+  if (items.some((i) => i.entity === 'project')) pullPurged()
 }
 
 /**
@@ -252,8 +254,11 @@ export async function flushPendingPurges(): Promise<void> {
 /**
  * Delete purged entities from the local store together with any queued ops and
  * pending purge requests for them. `cascade` also removes what the server purges
- * with them (tasks of a project, deleted descendants of a task, their reminders);
- * the sync response's `purged` list already names every cascaded entity.
+ * with them (deleted tasks of a project, deleted descendants of a task, their
+ * reminders); the sync response's `purged` list already names every cascaded
+ * entity. A project's live tasks are the server's to judge (hupo-trash-keeps-tasks):
+ * it moves some out and purges the rest, so they stay, with their project, until
+ * the next pull says which.
  */
 export async function removeLocally(list: { entity: Entity; entityId: string }[], cascade = false): Promise<void> {
   if (list.length === 0) return
@@ -275,7 +280,7 @@ export async function removeLocally(list: { entity: Entity; entityId: string }[]
       const tasks = await db.tasks.toArray()
       const taskIds = new Set<string>()
       for (const p of list) {
-        if (p.entity === 'project') for (const tk of tasks) if (tk.project_id === p.entityId) taskIds.add(tk.id)
+        if (p.entity === 'project') for (const tk of tasks) if (tk.project_id === p.entityId && tk.deleted_at) taskIds.add(tk.id)
         if (p.entity === 'task') taskIds.add(p.entityId)
       }
       // Deleted descendants of purged tasks.
@@ -290,6 +295,8 @@ export async function removeLocally(list: { entity: Entity; entityId: string }[]
         }
       }
       for (const id of taskIds) gone.set(id, 'task')
+      // The project stays while a live task names it, so that task stays hidden.
+      for (const p of list) if (p.entity === 'project' && tasks.some((tk) => tk.project_id === p.entityId && !taskIds.has(tk.id))) gone.delete(p.entityId)
       for (const r of await db.reminders.toArray()) if (taskIds.has(r.task_id)) gone.set(r.id, 'reminder')
       // Sections of purged projects (board-view), and their notes (notes-overview D10).
       for (const p of list) {
