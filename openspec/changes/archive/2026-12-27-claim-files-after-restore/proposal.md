@@ -10,7 +10,8 @@ The upload route also marked an attachment uploaded whenever a file was stored u
 
 - A sync that sends an entry whose stored file has its size and digest marks it uploaded.
 - The upload route compares size and digest before marking a stored file uploaded.
-- The web app says "Missing on the server" on an uploaded item whose file the server no longer has.
+- The web app says "Missing on the server" on an uploaded file, comment files included, that the server no longer has, and "Not on the server" on one no device has sent for a day.
+- A copy and its original sent after a restore are accepted in any order.
 
 No data change, no new op field, no route, no environment variable. ROADMAP.md: none (bug fix).
 

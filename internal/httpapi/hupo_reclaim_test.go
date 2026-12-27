@@ -98,6 +98,11 @@ func newEntry(id, task, author string, content []byte) entry {
 // but uploaded_at, which is the server's word (web/src/lib/sync.ts).
 func resend(e *env, device string, a entry) map[string]any {
 	e.t.Helper()
+	return syncOnce(e, device, 0, entryOps(device, a))
+}
+
+// entryOps are the ops of one entry sent again.
+func entryOps(device string, a entry) []map[string]any {
 	ts := deviceNow()
 	fields := map[string]any{
 		"task_id": a.task, "author_id": a.author, "comment_id": nil, "name": "scan.pdf", "mime": "application/pdf",
@@ -110,7 +115,7 @@ func resend(e *env, device string, a entry) map[string]any {
 	for f, v := range fields {
 		ops = append(ops, map[string]any{"id": ids.New(), "entity": "attachment", "entityId": a.id, "field": f, "value": v, "ts": ts, "device": device})
 	}
-	return syncOnce(e, device, 0, ops)
+	return ops
 }
 
 // attach adds a file the usual way: the entry, then its bytes.
@@ -263,6 +268,14 @@ func TestHupoRestoreLeavesAnotherAccountsFile(t *testing.T) {
 			t.Fatalf("%s: other account reads it: %d", a.id, resp.StatusCode)
 		}
 	}
+	// Nor with an original of its own making in the same request, which is refused.
+	forged := newEntry("late", task, otherID, content)
+	behind := newEntry("copy3", otherTask, otherID, content)
+	behind.file = "late"
+	out = syncOnce(other, "other-phone", 0, append(entryOps("other-phone", behind), entryOps("other-phone", forged)...))
+	if rej, _ := out["rejected"].([]any); len(rej) == 0 || out["applied"] != float64(0) {
+		t.Fatalf("forged original: %v", out)
+	}
 	if uploaded(re.env, task, "kept") {
 		t.Fatal("kept was claimed by another account's push")
 	}
@@ -322,4 +335,24 @@ func TestHupoRestoreClaimsSharedFile(t *testing.T) {
 	if resp.StatusCode != 400 {
 		t.Fatalf("copy upload: %d %s", resp.StatusCode, body)
 	}
+}
+
+// A copy and its original, both added after the backup, arrive in one request
+// with the copy first, as a device's ids may order them.
+func TestHupoRestoreClaimsCopySentBeforeOriginal(t *testing.T) {
+	re, uid, task := reclaimOwner(t)
+	goBack := re.backUp()
+	content := []byte("made-up file of a moved note")
+	attach(re.env, "z-orig", task, uid, content)
+	re = goBack()
+
+	orig := newEntry("z-orig", task, uid, content)
+	copied := newEntry("a-copy", task, uid, content)
+	copied.file = "z-orig"
+	out := syncOnce(re.env, "laptop", 0, append(entryOps("laptop", copied), entryOps("laptop", orig)...))
+	if rej, _ := out["rejected"].([]any); len(rej) > 0 {
+		t.Fatalf("rejected %v", rej)
+	}
+	opens(re.env, "a-copy", content)
+	opens(re.env, "z-orig", content)
 }

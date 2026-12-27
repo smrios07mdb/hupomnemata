@@ -17,11 +17,12 @@ export const MAX_BYTES = 2 * 1024 * 1024
 
 /**
  * The parents the server looks up when it creates an entity: a comment's task,
- * an attachment's task, comment or note, a time entry's task, a tally's series.
+ * an attachment's task, comment or note and the original whose file a copy
+ * shares, a time entry's task, a tally's series.
  */
 const PARENTS: Record<string, Record<string, string>> = {
   comment: { task_id: 'task' },
-  attachment: { task_id: 'task', comment_id: 'comment', note_id: 'note' },
+  attachment: { task_id: 'task', comment_id: 'comment', note_id: 'note', file_id: 'attachment' },
   time_entry: { task_id: 'task' },
   habit_tally: { series_id: 'task' },
 }

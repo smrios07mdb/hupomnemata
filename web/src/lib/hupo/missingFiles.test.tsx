@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, setMeta, useDatabase } from '../db'
 import { applyOps, createTask, resetDeviceId } from '../ops'
 import type { Op } from '../types'
-import { click, render, waitFor } from '../../ui/test-utils'
-import { AttachmentsRow } from '../../app/task-detail/AttachmentsRow'
+import { click, flush, render, waitFor } from '../../ui/test-utils'
+import { AttachmentsRow, CommentAttachments } from '../../app/task-detail/AttachmentsRow'
 
 let n = 0
 let task = ''
@@ -60,5 +60,99 @@ describe('a file the server lost', () => {
     mounted.push(await render(<AttachmentsRow taskId={task} userId="me" role="owner" />))
     await waitFor(() => fetched.mock.calls.length > 0)
     expect(li('a-gone')!.textContent).not.toContain('Missing on the server')
+  })
+})
+
+/** An entry from another device whose file was never stored, or whose mark this device never got. */
+async function unsentFile(id: string, name: string, createdAt: number, comment: string | null = null) {
+  let ts = 100
+  const op = (field: string, value: unknown): Op => ({ id: `${id}-${field}`, entity: 'attachment', entityId: id, field, value, ts: ts++, device: 'other' })
+  await applyOps([op('task_id', task), op('comment_id', comment), op('author_id', 'ana'), op('name', name), op('mime', 'application/pdf'), op('size', 2048), op('sha256', 'ab'), op('created_at', createdAt)])
+}
+
+const answering = (status: () => number) => {
+  const fetched = vi.fn(async () => new Response(null, { status: status() }))
+  vi.stubGlobal('fetch', fetched)
+  return fetched
+}
+
+async function row() {
+  mounted.push(await render(<AttachmentsRow taskId={task} userId="me" role="owner" />))
+}
+
+const says = (id: string, words: string) => !!li(id)?.textContent?.includes(words)
+
+describe('asking again', () => {
+  it('opens the item again once the server marks the file anew', async () => {
+    let status = 404
+    answering(() => status)
+    await uploadedFile('a1', 'Scan.pdf')
+    await row()
+    await waitFor(() => says('a1', 'Missing on the server'))
+    status = 200
+    await applyOps([{ id: 'claimed', entity: 'attachment', entityId: 'a1', field: 'uploaded_at', value: 20, ts: 500, device: 'server' }])
+    await waitFor(() => !says('a1', 'Missing on the server'))
+  })
+
+  it('asks once, again after a restore, and keeps the answer while there is none', async () => {
+    let status = 404
+    const fetched = answering(() => status)
+    await uploadedFile('a1', 'Scan.pdf')
+    await row()
+    await waitFor(() => says('a1', 'Missing on the server'))
+    // A change of this device's own goes out and comes back: nothing to ask.
+    const local = await db.outbox.add({ id: 'edit', entity: 'task', entityId: task, field: 'title', value: 'x', ts: 1, device: 'd' })
+    await flush()
+    await db.outbox.delete(local)
+    await flush()
+    expect(fetched).toHaveBeenCalledTimes(1)
+    status = 503
+    await setMeta('generation', 'restored')
+    await waitFor(() => fetched.mock.calls.length === 2)
+    await flush()
+    expect(says('a1', 'Missing on the server')).toBe(true)
+  })
+})
+
+describe('a file no device has sent', () => {
+  it('says after a day that it is not on the server, and before that that it is uploading', async () => {
+    answering(() => 404)
+    await unsentFile('old', 'Old.pdf', Date.now() - 2 * 86_400_000)
+    await unsentFile('new', 'New.pdf', Date.now())
+    await row()
+    await waitFor(() => says('old', 'Not on the server'))
+    expect(says('new', 'Uploading on another device')).toBe(true)
+    await click(li('old')!.querySelector<HTMLElement>('[data-attachment-open]')!)
+    await waitFor(() => says('old', 'You may need to add it again.'))
+  })
+})
+
+describe('a file on a comment', () => {
+  const chips = async () => {
+    const list = await db.attachments.toArray()
+    const view = await render(<CommentAttachments list={list} />)
+    mounted.push(view)
+    return view.container
+  }
+
+  it('says it is missing on the server and opens nothing', async () => {
+    answering(() => 404)
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    await uploadedFile('a1', 'Scan.pdf')
+    await db.attachments.update('a1', { comment_id: 'c1' })
+    const chip = await chips()
+    await waitFor(() => !!chip.textContent?.includes('Missing on the server'))
+    await click(chip.querySelector('button')!)
+    await waitFor(() => !!chip.textContent?.includes('This file is missing on the server.'))
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('says an old unsent one is not on the server', async () => {
+    await unsentFile('old', 'Old.pdf', 5, 'c1')
+    const chip = await chips()
+    expect(chip.textContent).toContain('Not on the server')
+    await click(chip.querySelector('button')!)
+    await waitFor(() => !!chip.textContent?.includes('You may need to add it again.'))
   })
 })

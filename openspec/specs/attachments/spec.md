@@ -139,7 +139,7 @@ File bytes SHALL be stored as one immutable file per attachment under the data d
 - **THEN** the sync request is refused with 400 `invalid_op` or the operation is rejected, and the attachment stays not uploaded
 
 ### Requirement: A sent entry claims its stored file
-A restore from a backup leaves files that the restored database does not know as stored, and devices send their entries again without `uploaded_at`. When an account's sync sends an entry of its own file attachment, with its digest, and the file the entry names is stored with the entry's size and digest, the server SHALL set `uploaded_at` in the same exchange. It SHALL NOT claim a file that differs in size or digest, nor for an entry that sync refused, such as one that takes another account's id or names a file its author cannot see. An entry whose file is gone SHALL stay not uploaded, and an item that a device holds as uploaded SHALL say that the file is missing on the server.
+A restore from a backup leaves files that the restored database does not know as stored, and devices send their entries again without `uploaded_at`. When an account's sync sends an entry of its own file attachment, with its digest, and the file the entry names is stored with the entry's size and digest, the server SHALL set `uploaded_at` in the same exchange. It SHALL NOT claim a file that differs in size or digest, nor for an entry that sync refused, such as one that takes another account's id or names a file its author cannot see. A copy and the original whose file it shares SHALL both be accepted when one request sends them, in whatever order, and a device SHALL send the original no later than the copy. An entry whose file is gone SHALL stay not uploaded. A task's, note's or comment's file that a device holds as uploaded SHALL say that it is missing on the server when the server does not have it, and SHALL stop saying so once the server marks it uploaded again. One that reads not uploaded, with no bytes on the device, SHALL say a day after it was added that it is not on the server and may need to be added again.
 
 #### Scenario: Restored database, file still stored
 - **WHEN** a file is added after a backup, the backup is restored, and the author's device syncs
@@ -156,6 +156,14 @@ A restore from a backup leaves files that the restored database does not know as
 #### Scenario: File is gone
 - **WHEN** the file is no longer stored and the author's device, which holds no copy, shows the attachment
 - **THEN** the item reads "Missing on the server" and opening it says the file is missing
+
+#### Scenario: Copy sent before its original
+- **WHEN** a note's file is copied, both rows are added after a backup, and the restored server gets the copy first
+- **THEN** both are accepted and both open
+
+#### Scenario: Never arrived
+- **WHEN** a device signed in after the restore shows a file added more than a day ago that reads not uploaded
+- **THEN** the item reads "Not on the server" and opening it says it may need to be added again
 
 ### Requirement: Create through the API
 `POST /api/v1/tasks/{id}/attachments` SHALL create an attachment in one request: a multipart body with a `file` part (and an optional `comment_id` field) stores the bytes and writes the metadata operations as the caller with device `server`; a JSON body `{name?, url}` creates a link attachment. It SHALL require authentication, apply the same limits and permissions as the two-step path, honour `Idempotency-Key`, and return 201 with the attachment.

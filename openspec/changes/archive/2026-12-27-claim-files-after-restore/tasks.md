@@ -2,7 +2,8 @@
 
 - [x] 1.1 A sent entry claims its stored file; a wrong size, a wrong digest, another account and a missing file do not (`hupo_reclaim_test.go`)
 - [x] 1.2 The upload route compares size and digest (`hupo_reclaim_test.go`)
-- [x] 1.3 An item whose file is gone says so (`missingFiles.test.tsx`)
+- [x] 1.3 An item whose file is gone says so, on comments too, and is asked about again after a new mark (`missingFiles.test.tsx`)
+- [x] 1.4 A copy sent before its original is accepted (`hupo_reclaim_test.go`, `outboxCopies.test.ts`)
 
 ## 2. Records and checks
 
