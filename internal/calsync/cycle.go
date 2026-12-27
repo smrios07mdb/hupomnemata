@@ -35,6 +35,10 @@ type cycle struct {
 	// calendars are the connection's target calendars, its own first. Its own
 	// cycle also takes the links in any other calendar: no cycle covers it.
 	calendars []string
+	// elsewhere are the tasks another calendar's cycle writes, and hupo what
+	// the whole run learnt about writing (hupo_old_calendar.go).
+	elsewhere map[string]bool
+	hupo      *hupoWrites
 }
 
 // calendarOf is the calendar a link's event is in.
@@ -138,7 +142,8 @@ func (r *cycle) loadLinks(ctx context.Context) error {
 		// The links in this calendar, and those in another one: of its tasks
 		// (moved here by write) and of a calendar no longer used.
 		here := r.inPlace(l)
-		if _, ours := r.tasks[id]; !here && !ours && !r.stray(l) {
+		// A stray one of a task another cycle writes is left to that cycle.
+		if _, ours := r.tasks[id]; !here && !ours && (!r.stray(l) || r.elsewhere[id]) {
 			continue
 		}
 		r.links[id] = l
@@ -164,10 +169,14 @@ func (r *cycle) loadTasks(ctx context.Context) error {
 	now := r.w.Now().UTC()
 	from := now.AddDate(0, 0, -calfeed.FeedPastDays).Format("2006-01-02")
 	to := now.AddDate(0, 0, calfeed.FeedFutureDays).Format("2006-01-02")
-	r.tasks = map[string]calfeed.FeedTask{}
+	r.tasks, r.elsewhere = map[string]calfeed.FeedTask{}, map[string]bool{}
 	for _, t := range list {
 		// A span is written whatever the option says (multi-day-tasks D7).
-		if t.Date == "" || t.Date < from || t.Date > to || (t.Time == nil && t.Start == "" && !r.c.IncludeDateOnly) || !r.mine(t) {
+		if t.Date == "" || t.Date < from || t.Date > to || (t.Time == nil && t.Start == "" && !r.c.IncludeDateOnly) {
+			continue
+		}
+		if !r.mine(t) {
+			r.elsewhere[t.ID] = true
 			continue
 		}
 		r.tasks[t.ID] = t
@@ -353,9 +362,11 @@ func (r *cycle) push(ctx context.Context) error {
 		}
 	}
 	sort.Strings(gone)
+	r.hupoDeleteOrder(gone)
 	for _, id := range gone {
 		if r.writes >= MaxWritesPerRun {
-			r.counts.Partial = true
+			// No hurry for the deletes behind refused ones.
+			r.counts.Partial = r.counts.Partial || r.inPlace(r.links[id]) || len(r.hupo.refused) == 0
 			return nil
 		}
 		r.writes++
@@ -375,7 +386,7 @@ func (r *cycle) write(ctx context.Context, t calfeed.FeedTask, want Snapshot, li
 	// Its task now goes to another calendar: the old event goes, a new one
 	// is written here (calsync-project-calendars D2).
 	if link != nil && !r.inPlace(link) {
-		if err := r.remove(ctx, link); err != nil {
+		if err := r.hupoLeave(ctx, link); err != nil {
 			return err
 		}
 		link = nil
@@ -430,6 +441,7 @@ func (r *cycle) write(ctx context.Context, t calfeed.FeedTask, want Snapshot, li
 	if status < 200 || status > 299 {
 		return writeError(status)
 	}
+	r.hupoWrote(r.target)
 	r.counts.Written++
 	nl := &Link{TaskID: t.ID, Href: href, ETag: etag, Snapshot: want, Body: BodyHash(t, r.encrypted, r.w.BaseURL, r.writeZone())}
 	if r.c.calendarKey(r.target) != r.c.calendarKey(r.c.TargetURL) {
@@ -439,18 +451,21 @@ func (r *cycle) write(ctx context.Context, t calfeed.FeedTask, want Snapshot, li
 	return r.w.Store.SaveLink(ctx, r.c.ID, nl)
 }
 
-// remove deletes the event of a task that left the push set, or that goes to
-// another calendar now. An old calendar that can no longer be written keeps
-// the event: its link is forgotten, and the connection goes on syncing.
+// remove deletes the event of a task that left the push set. A delete refused
+// in a calendar tasks left stops nothing; the link is forgotten only once the
+// refusal is that calendar's alone (hupoSettle).
 func (r *cycle) remove(ctx context.Context, link *Link) error {
 	err := r.removeEvent(ctx, link)
-	switch reason := reasonOf(err); {
+	switch {
 	case err == nil:
 		r.counts.Removed++
-	case !r.inPlace(link) && (reason == ReasonWriteRefused || reason == ReasonCalendarReadOnly):
-		r.w.Logger().Warn("calendar sync: event left in a read-only calendar", "connection", r.c.ID, "calendar", r.calendarOf(link), "reason", reason)
-	default:
+	case !r.hupoRefusedAway(link, err):
 		return err
+	case !r.hupoReadOnly(link):
+		r.hupo.refused = append(r.hupo.refused, link)
+		return nil
+	default:
+		r.w.Logger().Warn("calendar sync: event left in a read-only calendar", "connection", r.c.ID, "calendar", r.calendarOf(link), "reason", reasonOf(err))
 	}
 	delete(r.links, link.TaskID)
 	delete(r.byHref, r.tr.key(link.Href))
@@ -471,6 +486,9 @@ func (r *cycle) removeEvent(ctx context.Context, link *Link) error {
 	}
 	if status != http.StatusNotFound && (status < 200 || status > 299) {
 		return writeError(status)
+	}
+	if status != http.StatusNotFound {
+		r.hupoWrote(r.calendarOf(link))
 	}
 	return nil
 }

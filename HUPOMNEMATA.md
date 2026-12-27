@@ -147,6 +147,8 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/calsync/cycle.go`: the `calendars` field, `inPlace`, `stray`, the loop of `loadLinks` one condition in `write`, and `remove` with `removeEvent`. `internal/calsync/run.go`: `calendars` in `Cycle`.
   - `internal/calsync/remote.go`: `cutShort`, `syncCollection` in pages with `syncPage`, and the `cutShort` checks in `etagListing`, `multigetBatch`, `windowRead.read` and `byETag`.
   - `internal/calsync/calsynctest/server.go`: `Limit` and `NoNextPage`, used in four places, and the read-only check of DELETE. `docs/calendar-sync.md`: two sentences.
+- No doubled events after a read-only password (`openspec/changes/archive/2026-12-27-calsync-refused-old-calendar/`), new code in `internal/calsync/hupo_old_calendar.go`, with a changed requirement in the `calendar-sync` spec. Offer it upstream with the entry above:
+  - `internal/calsync/cycle.go`: the `elsewhere` and `hupo` fields, `elsewhere` in `loadTasks` and `loadLinks`, the order and the `Partial` line of the delete loop in `push`, `hupoLeave` and `hupoWrote` in `write`, the cases of `remove`, and `hupoWrote` in `removeEvent`. `internal/calsync/run.go`: `writes` and `hupoSettle` in `Cycle`. `docs/calendar-sync.md`: two sentences.
 - Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
   - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.
   - `web/src/app/calendar/EventEditor.tsx`: the timed part of `editorPatch`.
