@@ -234,6 +234,8 @@ describe('a title noted on this device', () => {
   }
 
   async function start(note: string) {
+    // Offline: no first sync to wait for (titleReplay.test.tsx covers the wait).
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     localStorage.setItem(UNSAVED_TITLES_KEY, note)
     navigate({ view: 'inbox' })
     const app = await render(<Shell user={user} onLogout={() => {}} />)
