@@ -282,6 +282,11 @@ async function refuse(cmd: KeptCommand, err: ApiError): Promise<void> {
   void refreshEvents()
 }
 
+/** Was Undo pressed on this delete during the lookup? Then its rewrite has not gone out yet. */
+async function undoneMeanwhile(cmd: KeptCommand): Promise<boolean> {
+  return 'delete' in cmd.patch && !!(await claimed(cmd))?.undone
+}
+
 /**
  * Unanswered requests: ask the server what became of them before saying anything. `err` is the
  * failure just met; without it a command that already failed is looked at again, quietly.
@@ -291,7 +296,11 @@ async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
   const status = err instanceof ApiError ? err.status : 0
   // A 409 while the server still lists the old version: it has not read the calendar again.
   if (fate.at === 'unknown' || (fate.at === 'unsent' && (status === 409 || !REFUSED.has(status)))) {
-    if (err !== undefined) await fail(cmd, err, cmd.tried)
+    // In one transaction, so Undo cannot land between the look and the mark.
+    await db.transaction('rw', [db.eventOutbox], async () => {
+      if (await undoneMeanwhile(cmd)) await hold(cmd.key, cmd.tried)
+      else if (err !== undefined) await fail(cmd, err, cmd.tried)
+    })
     return
   }
   if (fate.at === 'unsent') return refuse(cmd, err as ApiError)
@@ -304,6 +313,11 @@ async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
     if (!latest) return
     if (fate.at === 'arrived') {
       await carryOn(latest, fate.event, 'delete' in latest.patch ? undefined : { ...latest.patch, ...latest.next })
+      return
+    }
+    // Not found proves nothing yet: the rewrite Undo queued goes out, and its answer does.
+    if (fate.at === 'missing' && !gone && (await undoneMeanwhile(cmd))) {
+      await hold(cmd.key, cmd.tried)
       return
     }
     await db.eventOutbox.delete(cmd.key)
