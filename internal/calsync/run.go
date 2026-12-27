@@ -41,8 +41,9 @@ func (w *Worker) Cycle(ctx context.Context, c *Connection) (RunCounts, error) {
 	var total RunCounts
 	var own *cycle
 	calendars := c.targetCalendars(targets)
+	writes := newHupoWrites()
 	for _, url := range calendars {
-		r := &cycle{w: w, c: c, target: url, targetOf: c.targetFunc(targets), calendars: calendars}
+		r := &cycle{w: w, c: c, target: url, targetOf: c.targetFunc(targets), calendars: calendars, hupo: writes}
 		if url != c.TargetURL {
 			tc := *c
 			if tc.SyncToken, tc.CTag, err = w.Store.TargetState(ctx, c.ID, url); err != nil {
@@ -67,6 +68,9 @@ func (w *Worker) Cycle(ctx context.Context, c *Connection) (RunCounts, error) {
 		} else if err := w.Store.SaveTargetState(ctx, c.ID, url, r.syncToken, r.ver.key()); err != nil {
 			return total, err
 		}
+	}
+	if err := w.hupoSettle(ctx, c, writes); err != nil {
+		return total, err
 	}
 	if err := w.Store.Success(ctx, c.ID, own.syncToken, own.ver.key(), total); err != nil {
 		return total, err

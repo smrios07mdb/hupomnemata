@@ -1,0 +1,1 @@
+- **No doubled events after you replace a read-only password.** A project given another calendar meanwhile now moves its events once the new password is in.
