@@ -241,7 +241,7 @@ func TestProjectNoteTool(t *testing.T) {
 		t.Fatalf("append = %q", got)
 	}
 	f.mustCall(c, "update_project", map[string]any{"id": "client", "description": "Budget approved.", "base_version": f.bodyVersion("u1", "project", "client")})
-	if got := f.entity("u1", "project", "client").String("description"); got != "Budget approved." {
+	if got := f.shownNote("u1", "project", "client"); got != "Budget approved." {
 		t.Fatalf("replace = %q", got)
 	}
 	var docOps int

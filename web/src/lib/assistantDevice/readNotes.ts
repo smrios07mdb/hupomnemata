@@ -44,6 +44,9 @@ interface NoteRow {
 const shown = (v: string) => (isCiphertext(v) ? PLACEHOLDER : v)
 const plain = (v: string) => (isCiphertext(v) ? '' : v)
 
+/** Text appended to a note that is not merged into it yet, oldest first (get_note, get_task). */
+export const waitingText = (r: Row) => pendingAppends(r as Parameters<typeof pendingAppends>[0]).map((p) => ({ id: p.id, text: shown(p.text) }))
+
 /** The body clock: the latest clock among the note fields and the appends, as "ts:device" ("0" when none). */
 export function bodyVersion(clock: Clock | undefined): { ts: number; version: string } {
   let best: { ts: number; device: string } | null = null
@@ -174,7 +177,7 @@ export async function getNote(snap: Snapshot, a: Args) {
   }
   if (!e) throw new ToolError('', 'note not found')
   const row = noteRow(kind, e, titleField)
-  const appended = pendingAppends(e as Parameters<typeof pendingAppends>[0]).map((p) => ({ id: p.id, text: shown(p.text) }))
+  const appended = waitingText(e)
   const pid = kind === 'project' ? id : str(e, 'project_id')
   return {
     note: {

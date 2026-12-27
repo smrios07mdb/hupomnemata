@@ -30,4 +30,11 @@ describe('update_tasks on the device', () => {
     await expect(rewrite({ base_version: old })).rejects.toMatchObject({ code: 'body_changed', data: { id, kind: 'task', current_version: current } })
     expect((await rewrite({ base_version: current })).changes[0].patch).toEqual({ description: 'assistant' })
   })
+
+  it('shows the text waiting to be merged in get_task', async () => {
+    const task = async () => (await getTask(await loadSnapshot(), { id }, now, 200)).task as unknown as { untrusted_text: Record<string, unknown> }
+    expect((await task()).untrusted_text).not.toHaveProperty('appended')
+    await db.tasks.update(id, { appends: { a1: 'more', done: '' } })
+    expect((await task()).untrusted_text.appended).toEqual([{ id: 'a1', text: 'more' }])
+  })
 })

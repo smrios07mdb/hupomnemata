@@ -211,3 +211,44 @@ func TestProjectAppendKeepsTyping(t *testing.T) {
 		})
 	}
 }
+
+// An assistant adds two lines while the apps are closed, reads the note and
+// rewrites it: the note is the rewrite, without the lines it had read.
+func TestRewriteReplacesTheLinesRead(t *testing.T) {
+	for _, kind := range []string{"task", "project"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			c := agent("u1")
+			f.task("u1", "x", "Paint the fence", map[string]any{"description": "first"})
+			f.put("u1", "project", "x", map[string]any{"name": "Fence", "position": 1, "created_at": 1, "description": "first"})
+			add := func(line, aid string) {
+				if kind == "task" {
+					f.mustCall(c, "append_to_note", map[string]any{"task_id": "x", "text": line, "append_id": aid})
+				} else {
+					f.mustCall(c, "update_project", map[string]any{"id": "x", "append_description": line, "append_id": aid})
+				}
+			}
+			add("buy paint", "a1")
+			add("wrong line", "a2")
+			tool, args, part := "get_note", map[string]any{"id": "x", "kind": kind}, "note"
+			if kind == "task" {
+				tool, args, part = "get_task", map[string]any{"id": "x"}, "task"
+			}
+			read := asJSON(t, f.mustCall(c, tool, args))[part].(map[string]any)
+			lines, _ := read["untrusted_text"].(map[string]any)["appended"].([]any)
+			if len(lines) != 2 || lines[0].(map[string]any)["text"] != "buy paint" || lines[1].(map[string]any)["text"] != "wrong line" {
+				t.Fatalf("%s shows %v", tool, lines)
+			}
+			name, a := rewriteArgs(kind, "x", "first, buy paint", read["body_version"])
+			f.mustCall(c, name, a)
+			if got := f.shownNote("u1", kind, "x"); got != "first, buy paint" {
+				t.Fatalf("note = %q", got)
+			}
+			// A line added after the rewrite waits as before.
+			add("second coat", "a3")
+			if got := f.shownNote("u1", kind, "x"); got != "first, buy paint\n\nsecond coat" {
+				t.Fatalf("note = %q", got)
+			}
+		})
+	}
+}

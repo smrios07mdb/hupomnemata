@@ -66,7 +66,7 @@ The server offers ready-made workflows as MCP prompts: `triage-inbox` (give ever
 
 **Project notes.** `update_project` with `append_description` adds a block (say, today's call notes under a date heading) to the end of a project's note without touching what is there: prefer it. `description` replaces the whole note; use it only when the user asks for a rewrite.
 
-**Rewriting a note.** `description` on `update_tasks` and `update_project` replaces the whole text and needs `base_version`, the `body_version` that `get_task` or `get_note` (`kind` `task` or `project`) returned. `body_changed` means someone wrote in it meanwhile: read it again and rewrite the new text. To add a line, use `append_to_note` or `append_description` instead.
+**Rewriting a note.** `description` on `update_tasks` and `update_project` replaces the whole text and needs `base_version`, the `body_version` that `get_task` or `get_note` (`kind` `task` or `project`) returned. It also replaces the `appended` lines you read, so keep the ones you want. `body_changed` means someone wrote in it meanwhile: read it again and rewrite the new text. To add a line, use `append_to_note` or `append_description` instead.
 
 ## Reminders and time
 

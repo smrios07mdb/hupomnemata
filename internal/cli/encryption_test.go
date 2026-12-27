@@ -353,8 +353,17 @@ func TestMCPBridgeDecrypts(t *testing.T) {
 		toolCall("update_project", map[string]any{"id": "p1", "append_description": "Water on Sundays"}),
 		toolCall("update_labels", map[string]any{"updates": []any{map[string]any{"id": "l1", "name": "garden"}}}),
 		toolCall("log_time", map[string]any{"items": []any{map[string]any{"task_id": "t1", "started_at": fixedNow.Add(-20 * time.Minute).Format(time.RFC3339), "ended_at": fixedNow.Add(-10 * time.Minute).Format(time.RFC3339), "note": "Weeded"}}}),
+		// hupo-note-writes: get_task shows a waiting line decrypted.
+		toolCall("append_to_note", map[string]any{"task_id": "t1", "text": "Stake them too"}),
+		toolCall("get_task", map[string]any{"id": "t1"}),
 	)
-	if code != 0 || len(lines) != 8 {
+	if code == 0 && len(lines) == 10 {
+		got, _ := json.Marshal(lines[9])
+		if !bytes.Contains(got, []byte("Stake them too")) || bytes.Contains(got, []byte(e2ee.Placeholder)) {
+			t.Fatalf("get_task after an append: %s", got)
+		}
+	}
+	if code != 0 || len(lines) != 10 {
 		t.Fatalf("writes: %d %v %s", code, lines, errb)
 	}
 	tid := structured(t, lines[0])["results"].([]any)[0].(map[string]any)["id"].(string)

@@ -423,6 +423,7 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		if _, ok := u["description"]; ok {
 			all = d.replace(ctx, u, "description", "task", id, "description") && all
 		}
+		all = d.fixAppended(ctx, u, "task", id) && all
 		pid, _ := obj["project_id"].(string)
 		all = d.replace(ctx, u, "project", "project", pid, "name") && all
 		sid, _ := obj["section_id"].(string)

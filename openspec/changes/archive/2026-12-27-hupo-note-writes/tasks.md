@@ -4,6 +4,7 @@
 - [x] 1.2 `append_description` keeps typing, in both orders and with one side offline (`TestProjectAppendKeepsTyping`)
 - [x] 1.3 Rewrites with an old, a current and a missing version, for a task and a project (`TestRewriteChecksTheVersionRead`, `TestRewriteOfSeveralTasks`, `TestAgentRestRewriteNeedsVersion`)
 - [x] 1.4 `ot mcp --decrypt` seals the append (`internal/cli/encryption_test.go`)
+- [x] 1.5 A rewrite replaces the waiting lines it read (`internal/sync/hupo_covered_appends_test.go`, `TestRewriteReplacesTheLinesRead`)
 
 ## 2. Web
 
@@ -15,4 +16,4 @@
 ## 3. Records and checks
 
 - [x] 3.1 `docs/mcp.md`, `docs/api.md`, `docs/sync.md`, `docs/e2ee.md`, the assistant skill, `HUPOMNEMATA.md` and the changelog. Verify: `make docs-check repo-check`.
-- [x] 3.2 The full Go and web suites and the type check.
+- [x] 3.2 `go test ./...`, the full web suite (`npm test`) and the type check on this Mac, and again in the pull request's checks.

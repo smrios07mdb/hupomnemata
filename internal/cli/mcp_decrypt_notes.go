@@ -121,6 +121,21 @@ func isNoteObject(obj map[string]any, key string) bool {
 	return false
 }
 
+// fixAppended decrypts the appended list of get_note and get_task; false when
+// one of its texts does not open.
+func (d *decrypter) fixAppended(ctx context.Context, u map[string]any, kind, id string) bool {
+	all := true
+	list, _ := u["appended"].([]any)
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		aid, _ := m["id"].(string)
+		if m != nil && isPlaceholder(m["text"]) {
+			all = d.replace(ctx, m, "text", kind, id, "appends."+aid) && all
+		}
+	}
+	return all
+}
+
 // fixNote puts a note's plaintext where the server put placeholders: the
 // title, get_note's text and appended list, and a preview or snippet
 // recomputed from the decrypted text.
@@ -131,15 +146,7 @@ func (d *decrypter) fixNote(ctx context.Context, obj, u map[string]any) {
 	if _, ok := u["text"]; ok {
 		all = d.replace(ctx, u, "text", kind, id, "description") && all
 	}
-	if list, ok := u["appended"].([]any); ok {
-		for _, x := range list {
-			m, _ := x.(map[string]any)
-			aid, _ := m["id"].(string)
-			if m != nil && isPlaceholder(m["text"]) {
-				all = d.replace(ctx, m, "text", kind, id, "appends."+aid) && all
-			}
-		}
-	}
+	all = d.fixAppended(ctx, u, kind, id) && all
 	if obj["encrypted"] == true {
 		_, hasPreview := u["preview"]
 		_, hasSnippet := u["snippet"]

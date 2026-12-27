@@ -417,12 +417,14 @@ func localDue(d *due, loc *time.Location) (date, clock string) {
 
 // taskText is the user-written text of a task.
 type taskText struct {
-	Title       string   `json:"title"`
-	Description *string  `json:"description,omitempty"`
-	Project     string   `json:"project"`
-	Section     string   `json:"section,omitempty"`
-	Labels      []string `json:"labels"`
-	Assignee    string   `json:"assignee,omitempty"`
+	Title       string  `json:"title"`
+	Description *string `json:"description,omitempty"`
+	// Appended is text no device merged into the description yet; get_task only.
+	Appended []appendText `json:"appended,omitempty"`
+	Project  string       `json:"project"`
+	Section  string       `json:"section,omitempty"`
+	Labels   []string     `json:"labels"`
+	Assignee string       `json:"assignee,omitempty"`
 	// Rotation names the people who take turns, in order (chore-rotation).
 	Rotation []string `json:"rotation,omitempty"`
 	// Fields holds the string custom field values (text, link, date, choice)

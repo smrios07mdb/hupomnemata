@@ -11,7 +11,8 @@ When an assistant changed a task's or project's note while the person typed in i
 
 - Projects take pending appends (`appends.<id>`), and `append_description` writes one. Routines that add to a project note do too.
 - `update_tasks` and `update_project` take `description` only with `base_version`. An old version is refused with `body_changed`, a missing one with `invalid_input`. `agent` tokens over REST send `If-Match`.
-- `get_task` returns `body_version`.
+- `get_task` returns `body_version` and the lines no device merged yet.
+- An accepted rewrite also replaces those lines, so they do not come back below it. This holds for every write that names its version, standalone notes and `ot` included.
 - One call can check the versions of several notes.
 - An app that received a project append before it knew them merges it after its update.
 

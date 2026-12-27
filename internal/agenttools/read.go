@@ -86,7 +86,7 @@ func init() {
 	})
 	register(tool{
 		def: readDef("get_task", "Get a task",
-			"Get one task with its description, project, section, labels, subtasks and comments, and its body_version (pass it to update_tasks as base_version to replace the description)."+linkDescription,
+			"Get one task with its description, the text appended to it that no device has merged yet (oldest first), project, section, labels, subtasks and comments, and its body_version (pass it to update_tasks as base_version to replace both the description and the appended text)."+linkDescription,
 			object([]string{"id"}, map[string]any{
 				"id":       map[string]any{"type": "string", "description": "Task id."},
 				"timezone": timezoneProp,
@@ -615,6 +615,11 @@ func (r *Registry) taskDetail(ctx context.Context, userID, id string, loc *time.
 	}
 	if out.BodyVersion = infos[id].Version; out.BodyVersion == "" {
 		out.BodyVersion = opsync.FormatBodyVersion(0, "")
+	}
+	apps, sealed := r.shownAppends("task", id, infos[id].Appends)
+	out.Encrypted = out.Encrypted || sealed
+	for _, ap := range apps {
+		out.Untrusted.Appended = append(out.Untrusted.Appended, appendText{ID: ap.ID, Text: ap.Text})
 	}
 	subs := []keyed[taskOut]{}
 	for _, t := range snap.tasks {
