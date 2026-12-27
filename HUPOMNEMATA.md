@@ -207,6 +207,10 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/httpapi/attachments.go`: `hupoNoFile` in the file loop of `writeExportZip`.
   - `web/src/lib/importContent.ts`: an import, `HUPO_IMPORTED`, `'form'` in `PROJECT_CHILD`, the note case in `personal`, the `moveDailyNotes` call in `deviceUpload`. `web/src/lib/readableExport.ts`: an import and `HUPO_IMPORTED`.
   - `internal/importer/released_exports_test.go` (comments of the exporting account) and the generated `testdata/readable-export/structure.json`. `docs/import.md`, `import-steps.md`, `import-export.md`, `stability.md`.
+- Every calendar event edit kept (`openspec/changes/archive/2026-12-27-keep-every-event-edit/`), new code in `web/src/lib/hupo/eventEdits.ts`, with a changed requirement in `openspec/specs/calendar-event-edits/`:
+  - `web/src/lib/calendarEventEdits.ts`: `editEvent`, `cancelEventDelete`, the sending of a command (`sendDue` to `restore`), `discardEventEdit`, the two refusal texts in `refusalText` and one import.
+  - `web/src/lib/calendarEventEdits.test.ts`: Undo of a delete keeps the move made before it; one test's server cannot be asked.
+  - `web/src/locales/`: the "already deleted from your calendar" message in each catalog.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

@@ -8232,6 +8232,7 @@
   "{title} calendar": "{title} kalender",
   "{title} changed in your calendar; your edit was not applied": "{title} ändrades i din kalender; din redigering tillämpades inte",
   "{title} could not be saved to your calendar": "{title} kunde inte sparas i din kalender",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} har redan tagits bort från din kalender. Ångra kan inte hämta tillbaka den; lägg till den igen i din kalenderapp.",
   "{title} is already on the list": "{title} finns redan på listan",
   "{title} is back on the list": "{title} är tillbaka på listan",
   "{title} is in the {slot} slot.": "{title} ligger i facket {slot}.",

@@ -8016,6 +8016,7 @@
   "{title} calendar": "kalendář {title}",
   "{title} changed in your calendar; your edit was not applied": "{title} se v kalendáři změnil; tvá úprava se nepoužila",
   "{title} could not be saved to your calendar": "{title} nešlo uložit do tvého kalendáře",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} už je z kalendáře smazáno. Volbou Zpět to nelze vrátit; přidej to znovu v kalendářové aplikaci.",
   "{title} is already on the list": "{title} už je na seznamu",
   "{title} is back on the list": "{title} je zpět na seznamu",
   "{title} is in the {slot} slot.": "{title} je ve slotu {slot}.",

@@ -7818,6 +7818,7 @@
   "{name} (read-only)": "{name}（只读）",
   "{title} changed in your calendar; your edit was not applied": "{title}已在你的日历中更改；你的修改未生效",
   "{title} could not be saved to your calendar": "无法将{title}保存到你的日历",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title}已从你的日历中删除。撤销无法将其找回；请在日历应用中重新添加。",
   "{title} is no longer in your calendar": "{title}已不在你的日历中",
   "The event changed in your calendar; your edit was not applied.": "该事件已在你的日历中更改；你的修改未生效。",
   "The event is no longer in your calendar.": "该事件已不在你的日历中。",

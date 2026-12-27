@@ -7818,6 +7818,7 @@
   "{name} (read-only)": "{name} (alleen-lezen)",
   "{title} changed in your calendar; your edit was not applied": "{title} is gewijzigd in je agenda; je wijziging is niet toegepast",
   "{title} could not be saved to your calendar": "{title} kon niet in je agenda worden opgeslagen",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} is al uit je agenda verwijderd. Ongedaan maken kan het niet terughalen; voeg het opnieuw toe in je agenda-app.",
   "{title} is no longer in your calendar": "{title} staat niet meer in je agenda",
   "The event changed in your calendar; your edit was not applied.": "De afspraak is gewijzigd in je agenda; je wijziging is niet toegepast.",
   "The event is no longer in your calendar.": "De afspraak staat niet meer in je agenda.",

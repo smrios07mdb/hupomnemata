@@ -7818,6 +7818,7 @@
   "{name} (read-only)": "{name} (tylko do odczytu)",
   "{title} changed in your calendar; your edit was not applied": "{title} zmieniło się w twoim kalendarzu; twoja zmiana nie została zastosowana",
   "{title} could not be saved to your calendar": "Nie udało się zapisać {title} w twoim kalendarzu",
+  "{title} is already deleted from your calendar. Undo cannot bring it back; add it again in your calendar app.": "{title} już usunięto z twojego kalendarza. Cofnięcie tego nie przywróci; dodaj to ponownie w aplikacji kalendarza.",
   "{title} is no longer in your calendar": "{title} nie ma już w twoim kalendarzu",
   "The event changed in your calendar; your edit was not applied.": "Wydarzenie zmieniło się w twoim kalendarzu; twoja zmiana nie została zastosowana.",
   "The event is no longer in your calendar.": "Tego wydarzenia nie ma już w twoim kalendarzu.",
