@@ -184,10 +184,10 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/outboxBatches.ts`: `file_id` in `PARENTS`, and its comment.
   - `web/src/test-setup.ts`: the missing-file `HEAD` is answered before the network guard records it.
   - `web/src/locales/`: "Not on the server" and "This file is not on the server. You may need to add it again." in each catalog.
-- The whole export comes back (`openspec/changes/archive/2026-12-27-hupo-import-everything/`). New code in `internal/importer/hupo_ownkinds.go`, `internal/httpapi/hupo_export_files.go` and `web/src/lib/hupo/importKinds.ts`; a changed requirement in `openspec/specs/data-import/`. Offer it upstream:
-  - `internal/importer/`: the embedded `hupoOwnDoc` and `hupoReadOwn` in `profile_opentodo.go`; `hupo` in `State`, `fileNotes` in `planner` and the `hupoIndex` call (`plan.go`); `hupoOwnFields` and the dropped `file_id` in `plan_own.go`; `hupoOwnAuthor`, `hupoReauthor` and `hupoNoteCommentSkip` in `plan_own_comments.go`; `hupoLoadState` and `hupoUndoKinds` in `service.go`.
+- The whole export comes back (`openspec/changes/archive/2026-12-27-hupo-import-everything/`). New code in `internal/importer/hupo_ownkinds.go`, `internal/importer/hupo_dailynotes.go`, `web/src/lib/hupo/dailyNoteImport.ts`, `internal/httpapi/hupo_export_files.go` and `web/src/lib/hupo/importKinds.ts`; a changed requirement in `openspec/specs/data-import/`. Offer it upstream:
+  - `internal/importer/`: the embedded `hupoOwnDoc` and `hupoReadOwn` in `profile_opentodo.go`; `hupo` in `State`, `fileNotes`, `dailyNotes` and `dailyKept` in `planner`, and the `hupoIndex` and `hupoDailyNote` calls (`plan.go`); `hupoOwnFields` and the dropped `file_id` in `plan_own.go`; `hupoOwnAuthor`, `hupoReauthor` and `hupoNoteCommentSkip` in `plan_own_comments.go`; `hupoLoadState` and `hupoUndoKinds` in `service.go`.
   - `internal/httpapi/attachments.go`: `hupoNoFile` in the file loop of `writeExportZip`.
-  - `web/src/lib/importContent.ts`: an import, `HUPO_IMPORTED`, `'form'` in `PROJECT_CHILD`, the note case in `personal`. `web/src/lib/readableExport.ts`: an import and `HUPO_IMPORTED`.
+  - `web/src/lib/importContent.ts`: an import, `HUPO_IMPORTED`, `'form'` in `PROJECT_CHILD`, the note case in `personal`, the `moveDailyNotes` call in `deviceUpload`. `web/src/lib/readableExport.ts`: an import and `HUPO_IMPORTED`.
   - `internal/importer/released_exports_test.go` (comments of the exporting account) and the generated `testdata/readable-export/structure.json`. `docs/import.md`, `import-steps.md`, `import-export.md`, `stability.md`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.

@@ -16,6 +16,7 @@ import (
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
 // Keys of the export document that describe the file, not the account.
@@ -27,6 +28,8 @@ var hupoExportMeta = []string{"format", "version", "exportedAt", "userId"}
 var hupoLeftOut = []struct{ key, words string }{
 	{"encryption", "encryption key record"},
 	{"", "other people's comments"},
+	{"", "another person's daily note"},
+	{"", "daily note for a day where you already have one"},
 	{"", "other accounts' time entries"},
 	{"", "members and groups"},
 	{"", "removed file"},
@@ -99,6 +102,11 @@ func hupoSeedEverything(e *env, uid string) {
 	row("frame", "fra2", map[string]any{"title": "Reading", "weekdays": "4", "source": "view:" + view})
 	row("slot", "slo1", map[string]any{"title": "Admin", "date": day, "start": "16:00", "minutes": 45, "task_ids": []string{task}})
 	note := row("note", "not1", map[string]any{"title": "Soil", "project_id": project, "description": "Loam in the north bed."})
+	// A daily note, whose id is the account's and the day's, and what points at it.
+	daily := s.put("note", opsync.DailyNoteID(uid, day), map[string]any{"title": "Monday 1 March", "day": day, "description": "Sowed peas.", "created_at": now})
+	row("resurface", daily, map[string]any{"next_day": "2027-04-02", "step": 1, "seen_day": day})
+	row("comment", "com4", map[string]any{"note_id": daily, "author_id": uid, "body": "Two rows", "parent_id": nil})
+	row("task", "tas2", map[string]any{"title": "Water the peas", "description": "See [Monday](?note=" + daily + ")."})
 	row("objective", "obj1", map[string]any{"title": "Grow tomatoes", "period": "2027-Q1"})
 	goal := row("goal", "goa1", map[string]any{"title": "Eat from the garden", "start_date": "2027-01-01", "target_date": "2027-09-01",
 		"metric_kind": "number", "metric_start": 0, "metric_target": 40, "metric_unit": "kg", "metric_direction": "increase"})
@@ -137,6 +145,8 @@ func hupoSeedEverything(e *env, uid string) {
 	upload("fil1")
 	noteRow(e, "fil2", note, uid, "", png)
 	upload("fil2")
+	noteRow(e, "fil5", opsync.DailyNoteID(uid, "2027-03-01"), uid, "", png)
+	upload("fil5")
 	// A moved note: the copy shares the original's file and was written without
 	// the server's uploaded_at; the original and its row are in the Trash.
 	s.put("note", "not2", map[string]any{"title": "Seeds", "created_at": now})
@@ -205,7 +215,9 @@ func TestHupoEveryExportedKindComesBack(t *testing.T) {
 	}
 	// B holds A's rows under its own account.
 	docA := exportEntities(a)
+	// The daily note takes B's id for its day.
 	raw, _ := json.Marshal(docA)
+	raw = bytes.ReplaceAll(raw, []byte(opsync.DailyNoteID(uidA, "2027-03-01")), []byte(opsync.DailyNoteID(uidB, "2027-03-01")))
 	docA = map[string]any{}
 	if err := json.Unmarshal(bytes.ReplaceAll(raw, []byte(uidA), []byte(uidB)), &docA); err != nil {
 		t.Fatal(err)

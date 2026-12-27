@@ -278,6 +278,10 @@ type planner struct {
 
 	// fileNotes are the notes an own export holds (Hupomnemata).
 	fileNotes map[string]bool
+	// dailyNotes are the exporter's daily notes moved to the importing account's
+	// ids, dailyKept those left out for a note of that day (Hupomnemata).
+	dailyNotes map[string]bool
+	dailyKept  int
 
 	// createdBySource maps a project row's source id to the id of the project this
 	// import creates (for view hints).
@@ -383,6 +387,7 @@ func BuildPlan(parsed *Parsed, opts Options, st *State, now time.Time, newID fun
 		pl.exportedBy = parsed.ExportedBy
 		pl.hupoIndex(parsed.Rows) // Hupomnemata
 		p.changes = pl.planOwn(parsed.Rows)
+		p.Notes = append(p.Notes, pl.hupoDailyNote()...) // Hupomnemata
 		if n := pl.foreignEntries; n > 0 {
 			p.Notes = append(p.Notes, fmt.Sprintf("%d %s not imported: they were tracked by another account, and an import writes only under yours", n, plural(n, "time entry of another account is", "time entries of other accounts are")))
 		}

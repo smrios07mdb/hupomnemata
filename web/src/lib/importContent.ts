@@ -16,6 +16,7 @@ import { api } from './api'
 import { isEnvelope } from './crypto'
 import { db, getMeta, setMeta, tableOf, type EntityRow } from './db'
 import { BLOCK_GROUPS, blockGroupRows } from './hupo/blockGroupImport'
+import { moveDailyNotes } from './hupo/dailyNoteImport'
 import { HUPO_IMPORTED } from './hupo/importKinds'
 import { uuid } from './ids'
 import { membershipMap } from './sharing'
@@ -192,7 +193,7 @@ export function splitOwnExport(doc: Record<string, unknown>): SplitExport {
 export async function deviceUpload(file: File): Promise<{ file: File; split: SplitExport } | null> {
   const doc = await readOwnExport(file)
   if (!doc) return null
-  const split = splitOwnExport(doc)
+  const split = splitOwnExport(await moveDailyNotes(doc)) // Hupomnemata
   return { file: new File([JSON.stringify(split.structure)], file.name, { type: 'application/json' }), split }
 }
 

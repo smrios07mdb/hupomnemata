@@ -14,8 +14,9 @@ vi.mock('../api', () => ({
   },
 }))
 
-import { db, useDatabase } from '../db'
-import { attachJob, saveDraft, splitOwnExport, writeImportContent } from '../importContent'
+import { dailyNoteId } from '../dailyNoteId'
+import { db, setMeta, useDatabase } from '../db'
+import { attachJob, prepareImport, saveDraft, splitOwnExport, writeImportContent } from '../importContent'
 import { readableDocument } from '../readableExport'
 
 let run = 0
@@ -46,6 +47,28 @@ describe('an encrypted account', () => {
     expect(values.map((v) => `${v.entity}.${v.field}`).sort()).toEqual(
       ['form.fields', 'form.name', 'frame.title', 'goal.metric_unit', 'goal.title', 'goal_metric_entry.note', 'slot.title'])
     expect(structure.habit_tallies).toEqual(DOC.habit_tallies)
+  })
+
+  it('gives the exporter’s daily note this account’s id before the upload, so its text follows', async () => {
+    await setMeta('userId', 'me')
+    const day = '2027-03-01'
+    const theirs = dailyNoteId('them', day)
+    const mine = dailyNoteId('me', day)
+    const doc = {
+      format: 'opentodo-export', version: 1, userId: 'them',
+      notes: [
+        { id: theirs, day, description: 'Sowed peas.' },
+        { id: 'n2', description: `[Monday](?note=${theirs})`, notes_doc: 'ydoc:v1:AAAA' },
+      ],
+      comments: [{ id: 'c1', note_id: theirs, body: 'Two rows' }],
+      resurface: [{ id: theirs, step: 1 }],
+    }
+    const { split } = await prepareImport(new File([JSON.stringify(doc)], 'export.json'), {}, true)
+    expect(JSON.stringify(split)).not.toContain(theirs)
+    expect(split?.structure).toMatchObject({ notes: [{ id: mine, day }, { id: 'n2' }], comments: [{ note_id: mine }], resurface: [{ id: mine }] })
+    expect(split?.values).toContainEqual({ entity: 'note', id: mine, field: 'description', value: 'Sowed peas.' })
+    expect(split?.values).toContainEqual({ entity: 'note', id: 'n2', field: 'description', value: `[Monday](?note=${mine})` })
+    expect(split?.values.map((v) => v.field)).not.toContain('notes_doc')
   })
 
   it('reads goals back into the readable copy', async () => {

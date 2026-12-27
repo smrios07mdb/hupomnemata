@@ -99,6 +99,7 @@ func (s *Service) hupoLoadState(ctx context.Context, uid string, st *State) erro
 
 // hupoIndex indexes the added kinds and notes which notes the file holds.
 func (pl *planner) hupoIndex(rows []Row) {
+	pl.hupoMoveDailyNotes(rows)
 	for _, kind := range hupoOwnKindList {
 		pl.byKind[kind] = map[string]opsync.Entity{}
 		for _, e := range pl.st.hupo[kind] {
@@ -131,6 +132,10 @@ func (pl *planner) hupoNoteCommentSkip(e opsync.Entity) (reason string, ok bool)
 // row's outcome set.
 func (pl *planner) hupoOwnFields(row Row, fields []field, fileTasks map[string]bool, res *RowResult) ([]field, bool) {
 	switch row.Kind {
+	case KindNote:
+		if pl.hupoKeepDailyNote(row, res) {
+			return nil, false
+		}
 	case KindHabitTally:
 		series := opsync.StringOf(row.Entity["series_id"])
 		if series != "" && !fileTasks[series] && pl.byKind[KindTask][series] == nil {
@@ -165,11 +170,12 @@ func (pl *planner) hupoOwnAuthor(id, author string) bool {
 	return stored == nil || stored.String("author_id") == pl.st.UserID
 }
 
-// hupoReauthor puts the importing account where an own comment names the
-// account that made the export: as its author and on its reactions.
+// hupoReauthor puts the importing account where a comment the exporter wrote
+// names the exporter: as its author and on its reactions. The exporter's
+// reaction on anyone else's comment is not the importing account's.
 func (pl *planner) hupoReauthor(row Row, fields []field) (Row, []field) {
 	from, to := pl.exportedBy, pl.st.UserID
-	if from == "" || from == to {
+	if from == "" || from == to || opsync.StringOf(row.Entity["author_id"]) != from {
 		return row, fields
 	}
 	has := map[string]bool{}
