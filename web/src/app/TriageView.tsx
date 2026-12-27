@@ -143,7 +143,7 @@ function Card({ task, n, total, projects, labels, swipe, onComplete, onSchedule,
       onPointerDown={(e) => { if (!editing(e.target)) swiping.onPointerDown(e) }}
       className={`relative rounded-card border border-default bg-surface p-5 outline-none shadow-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus ${swipe ? 'touch-pan-y [&_textarea]:[touch-action:pan-y]' : ''}`}>
       {swiping.layers}
-      <TriageTitle task={task} projects={projects} labels={labels} onLeave={() => cardRef.current?.focus()} />
+      <TriageTitle key={task.id} task={task} projects={projects} labels={labels} onLeave={() => cardRef.current?.focus()} />
       {(task.due || task.labels.length > 0 || reminders > 0) && (
         <p className="mt-2 flex flex-wrap gap-2 text-meta text-muted">
           {task.due && <span>{t('Due {date}', { date: formatDueLong(task.due, zone) })}</span>}

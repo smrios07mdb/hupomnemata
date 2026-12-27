@@ -61,6 +61,7 @@ import { closeHelp, useHelpRequest } from '../lib/helpRequest'
 import { closeConnections, useConnectionsRequest } from './signals'
 import { assistantStatus, openAssistant, refreshAssistantStatus, showLauncher, useAssistantOpen, useAssistantStatus } from '../lib/assistantStatus'
 import { t } from '../lib/i18n'
+import { useNotedTitles } from './hupoNotedTitles'
 import { onRootBack } from '../lib/shell'
 import { useRunningRepair } from '../lib/timeEntries'
 import { TrackingPill } from './TrackingIndicator'
@@ -331,7 +332,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // (absolute-datetimes), so zoned dues re-render in the new zone.
   useEffect(() => watchViewerZone(), [])
   // Offline doubles converge: one running time entry (time-tracking D2), one item per title in a reusable list (reusable-lists D4).
-  useRunningRepair(); useDuplicateCollapse(); const launching = useRef(false) // the root shown while the start view resolves
+  useRunningRepair(); useDuplicateCollapse(); useNotedTitles(); const launching = useRef(false) // the root shown while the start view resolves
   // Start view (per device, OpenSpec `custom-views`): applied once per launch, and only
   // when the app opens at its root, so deep links and reloads keep their page.
   useEffect(() => {

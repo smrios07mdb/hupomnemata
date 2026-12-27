@@ -12,6 +12,7 @@ import { titleEditUndoable, titleUndoable } from '../lib/undoActions'
 import { showUndoToast } from './bulk/toastStore'
 import { moveWithUndo } from './undoable'
 import { t } from '../lib/i18n'
+import { whileNoted } from '../lib/hupo/titleJournal'
 
 async function labelId(name: string, labels: readonly LabelRef[]): Promise<string> {
   const found = findLabel(name, labels)
@@ -57,11 +58,14 @@ export async function commitTitleEdit(task: Task, plan: EditPlan, labels: readon
   const fields = Object.keys(plan.patch)
   const extras = plan.labels.length + plan.reminders.length + (plan.links?.length ?? 0)
   if (!fields.length && !extras) return task.id
+  // Noted until written, so a page closing in the middle loses nothing (save-title-on-leave).
+  return whileNoted(task, plan, async () => {
   if (fields.length === 1 && plan.patch.title && !extras) {
     // One step of undo history; no toast, as for the panel's other single edits (undo-rename).
     await titleUndoable(task.id, plan.patch.title)
     return task.id
   }
   return applyTitleEdit(task, plan, labels, projectName)
+  })
 }
 
