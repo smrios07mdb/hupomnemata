@@ -1,0 +1,1 @@
+- **Emptying the Trash no longer erases tasks you never deleted.** A task added to a project after you trashed it, or that your deleting device had not received, moves to the Inbox. Past completions of a repeating task you moved elsewhere stay with it, or go to the Inbox when you moved it to a shared project.

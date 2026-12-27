@@ -128,7 +128,7 @@ From the history timeline the user SHALL be able to restore an earlier value of 
 - **THEN** both devices end with the title written with the greater timestamp, and the restored due date is kept
 
 ### Requirement: Permanent purge
-The user SHALL be able to permanently delete one trashed item or empty the Trash, after confirmation. The API SHALL expose `DELETE /api/v1/{tasks|projects}/{id}/purge` and `POST /api/v1/trash/purge`, requiring authentication, accepting only entities whose deletion time is set, removing their operations and current values, and recording a purge marker. Purging a project SHALL purge the tasks referencing it. Purging a task SHALL purge its attachments and delete their stored files, and SHALL purge its time entries with markers, so they leave every device, total and export.
+The user SHALL be able to permanently delete one trashed item or empty the Trash, after confirmation. The API SHALL expose `DELETE /api/v1/{tasks|projects}/{id}/purge` and `POST /api/v1/trash/purge`, requiring authentication, accepting only entities whose deletion time is set, removing their operations and current values, and recording a purge marker. Purging a project SHALL purge the tasks referencing it, after the tasks nobody deleted have left it (OpenSpec `hupo-trash-keeps-tasks`). Purging a task SHALL purge its attachments and delete their stored files, and SHALL purge its time entries with markers, so they leave every device, total and export.
 
 #### Scenario: Purge one task
 - **WHEN** the user permanently deletes a trashed task and confirms

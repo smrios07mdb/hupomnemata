@@ -166,6 +166,12 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/richtext.ts`: the empty-text line in `foldDaily`.
   - `web/src/app/notes/DailyNote.tsx`: `shown` and the `ensureDailyNote` call in `DraftBody`, and the `key` of `DailyContent`.
   - Tests: `dailyNotes.test.ts`, `notes/dailyNote.test.tsx`.
+- A project clean-up keeps undeleted tasks (`openspec/changes/archive/2026-12-27-hupo-trash-keeps-tasks/`, new code in `internal/sync/hupo_trash_keep.go`):
+  - `internal/sync/trash.go`: in `purgeTx`, the `hupoKeepTasks` call before `expandPurge` and the `hupoMarkMoved` call after it.
+  - `internal/sync/apply.go`: the `hupoAfterOps` call in `apply`, after `checkSeriesMoves`.
+  - `internal/httpapi/sync_handlers.go`: the `WithHupoCursor` lines in `handleSync`, after the clock-skew option.
+  - `web/src/lib/trash.ts`: `removePurged` (pulls after a project), and in `removeLocally` the `tk.deleted_at` condition and the line that keeps a project with live tasks, with their comments.
+  - `openspec/specs/trash-and-history/spec.md`: one sentence of "Permanent purge". `docs/sync.md` and `docs/api.md`: one clause each.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

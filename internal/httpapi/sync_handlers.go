@@ -71,6 +71,9 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	if in.supports("clock_skew") {
 		applyCtx = opsync.WithClockSkewRefusal(applyCtx)
 	}
+	if !in.supports("push_only") {
+		applyCtx = opsync.WithHupoCursor(applyCtx, in.Cursor)
+	}
 	res, err := s.sync.Apply(applyCtx, uid, in.Ops)
 	if errors.Is(err, opsync.ErrInvalidOp) {
 		writeError(w, http.StatusBadRequest, "invalid_op", err.Error())
