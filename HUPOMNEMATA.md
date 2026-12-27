@@ -143,6 +143,10 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - One occurrence completed: `writeOccurrencePlan` in `occurrence_actions.go`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
   - `localUntil` and one line of `KeepZone` in `internal/caldav/decode.go`; the rule keep check in `internal/httpapi/davroutes/write.go`.
   - Tests beside these, `docs/api.md`, `docs/caldav.md`, `docs/mcp.md`, `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`, and the `habits`, `recurring-tasks` and `caldav-sync` specs.
+- Task dates kept by calendar sync (`openspec/changes/archive/2026-12-27-calsync-keep-task-dates/`), with a scenario added to two requirements of the `calendar-sync` spec. Offer it upstream:
+  - `internal/calsync/cycle.go`: the `calendars` field, `inPlace`, `stray`, the loop of `loadLinks` and one condition in `write`. `internal/calsync/run.go`: `calendars` in `Cycle`.
+  - `internal/calsync/remote.go`: `cutShort`, `syncCollection` in pages with `syncPage`, and the `cutShort` checks in `etagListing` and `multigetBatch`.
+  - `internal/calsync/calsynctest/server.go`: `Limit` and `NoNextPage`, used in three places. `docs/calendar-sync.md`: one sentence.
 - Faults in notes, calendar and search (`openspec/changes/archive/2026-12-26-notes-calendar-search-faults/`), with a scenario added to five upstream specs:
   - `internal/calfeed/vevent.go`: the `Replaces` field. `internal/calfeed/expand.go`: `alignPoint` and the override key.
   - `web/src/app/calendar/EventEditor.tsx`: the timed part of `editorPatch`.

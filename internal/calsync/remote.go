@@ -81,9 +81,59 @@ func newListing() *listing {
 	return &listing{changed: map[string]string{}, hrefs: map[string]string{}, removed: map[string]bool{}}
 }
 
+// maxSyncPages bounds the answers one sync-collection listing follows.
+const maxSyncPages = 200
+
+// cutShort reports an answer the server cut short: a 507 among its responses
+// (RFC 6578 3.6). What it does not name is unknown, not gone.
+func (ms *Multistatus) cutShort() bool {
+	for _, r := range ms.Resources {
+		if r.Status == http.StatusInsufficientStorage {
+			return true
+		}
+	}
+	return false
+}
+
 // syncCollection reads the changes since token (RFC 6578); an empty token
-// lists every member. ok is false when the server refused the token.
+// lists every member. An answer cut short is continued from its own token;
+// one that cannot be is ReasonTooLarge. ok is false when the server refused a
+// token.
 func (d *DAV) syncCollection(ctx context.Context, cal, token string) (*listing, bool, error) {
+	l := newListing()
+	l.full = token == ""
+	for range maxSyncPages {
+		ms, ok, err := d.syncPage(ctx, cal, token)
+		if err != nil || !ok {
+			return nil, ok, err
+		}
+		for _, r := range ms.Resources {
+			k := hrefKey(r.Href)
+			if k == hrefKey(cal) || r.Status == http.StatusInsufficientStorage {
+				continue
+			}
+			if r.Status == http.StatusNotFound {
+				l.removed[k] = true
+				delete(l.changed, k)
+				continue
+			}
+			delete(l.removed, k)
+			l.changed[k], l.hrefs[k] = r.Text(caldav.NSDAV, "getetag"), r.Href
+		}
+		if !ms.cutShort() {
+			l.syncToken = ms.SyncToken
+			return l, true, nil
+		}
+		if ms.SyncToken == "" || ms.SyncToken == token {
+			break
+		}
+		token = ms.SyncToken
+	}
+	return nil, true, &Error{Reason: ReasonTooLarge}
+}
+
+// syncPage is one answer of syncCollection.
+func (d *DAV) syncPage(ctx context.Context, cal, token string) (*Multistatus, bool, error) {
 	body := `<?xml version="1.0" encoding="utf-8"?><d:sync-collection xmlns:d="DAV:"><d:sync-token>` + caldav.Esc(token) +
 		`</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>`
 	ms, err := d.Report(ctx, cal, "0", body)
@@ -96,27 +146,18 @@ func (d *DAV) syncCollection(ctx context.Context, cal, token string) (*listing, 
 		}
 		return nil, true, davError(err)
 	}
-	l := newListing()
-	l.full, l.syncToken = token == "", ms.SyncToken
-	for _, r := range ms.Resources {
-		k := hrefKey(r.Href)
-		if k == hrefKey(cal) {
-			continue
-		}
-		if r.Status == http.StatusNotFound {
-			l.removed[k] = true
-			continue
-		}
-		l.changed[k], l.hrefs[k] = r.Text(caldav.NSDAV, "getetag"), r.Href
-	}
-	return l, true, nil
+	return ms, true, nil
 }
 
-// etagListing lists every member of a calendar with its ETag.
+// etagListing lists every member of a calendar with its ETag; an answer cut
+// short is ReasonTooLarge.
 func (d *DAV) etagListing(ctx context.Context, cal string) (*listing, error) {
 	ms, err := d.PropFind(ctx, cal, "1", `<d:getetag/><d:resourcetype/>`)
 	if err != nil {
 		return nil, davError(err)
+	}
+	if ms.cutShort() {
+		return nil, &Error{Reason: ReasonTooLarge}
 	}
 	l := newListing()
 	l.full = true
@@ -164,7 +205,7 @@ func multigetBody(hrefs []string, data bool) string {
 }
 
 // multigetEach reads hrefs in batches of MultigetBatch, halving a batch whose
-// answer is over MaxBody, and hands each response to fn.
+// answer is over MaxBody or cut short, and hands each response to fn.
 func (d *DAV) multigetEach(ctx context.Context, cal string, hrefs []string, data bool, fn func(Resource)) error {
 	for i := 0; i < len(hrefs); i += MultigetBatch {
 		if err := d.multigetBatch(ctx, cal, hrefs[i:min(i+MultigetBatch, len(hrefs))], data, fn); err != nil {
@@ -176,6 +217,9 @@ func (d *DAV) multigetEach(ctx context.Context, cal string, hrefs []string, data
 
 func (d *DAV) multigetBatch(ctx context.Context, cal string, hrefs []string, data bool, fn func(Resource)) error {
 	ms, err := d.Report(ctx, cal, "1", multigetBody(hrefs, data))
+	if err == nil && ms.cutShort() {
+		err = &Error{Reason: ReasonTooLarge}
+	}
 	if reasonOf(err) == ReasonTooLarge && len(hrefs) > 1 {
 		half := len(hrefs) / 2
 		if err := d.multigetBatch(ctx, cal, hrefs[:half], data, fn); err != nil {

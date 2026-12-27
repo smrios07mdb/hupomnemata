@@ -79,6 +79,11 @@ type Server struct {
 	// RefuseWrites, when set, answers every PUT and DELETE of an event with
 	// this status, like Fastmail with a read-only app password (405).
 	RefuseWrites int
+	// Limit, when set, is the most members one answer lists; the rest is cut
+	// with a 507 for the calendar (RFC 6578 3.6, hupo_cut.go). NoNextPage
+	// leaves out the sync token the next page would continue from.
+	Limit      int
+	NoNextPage bool
 
 	// redirect answers the next request of a method with a redirect.
 	redirectMethod string
@@ -381,7 +386,11 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request, id string, c
 		var inner strings.Builder
 		inner.WriteString(response(base, s.calProps(id, c)))
 		if r.Header.Get("Depth") == "1" {
-			for _, m := range sortedMembers(c) {
+			for i, m := range sortedMembers(c) {
+				if s.Limit > 0 && i >= s.Limit {
+					inner.WriteString(cutShort(base))
+					break
+				}
 				inner.WriteString(response(base+url.PathEscape(m), `<d:getetag>`+caldav.Esc(c.objects[m].ETag)+`</d:getetag><d:resourcetype/>`))
 			}
 		}
@@ -486,9 +495,14 @@ func (s *Server) report(w http.ResponseWriter, base string, c *Calendar, body []
 			}
 		}
 	case root.Is(caldav.NSCalDAV, "calendar-multiget"):
+		read := 0
 		for _, h := range root.Children {
 			if !h.Is(caldav.NSDAV, "href") {
 				continue
+			}
+			if read++; s.Limit > 0 && read > s.Limit {
+				inner.WriteString(cutShort(base))
+				break
 			}
 			p, _ := url.PathUnescape(strings.TrimSpace(h.Text))
 			m := strings.TrimPrefix(p, base)
@@ -526,6 +540,10 @@ func (s *Server) syncReport(w http.ResponseWriter, base string, c *Calendar, tok
 			return
 		}
 		since = n
+	}
+	if s.Limit > 0 {
+		s.syncPage(w, base, c, since)
+		return
 	}
 	var inner strings.Builder
 	if since < 0 {

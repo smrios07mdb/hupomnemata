@@ -32,6 +32,9 @@ type cycle struct {
 	// (calsync-project-calendars D2); nil writes every task to target. A cycle
 	// then covers one target calendar: its tasks and the links in it.
 	targetOf func(calfeed.FeedTask) string
+	// calendars are the connection's target calendars, its own first. Its own
+	// cycle also takes the links in any other calendar: no cycle covers it.
+	calendars []string
 }
 
 // calendarOf is the calendar a link's event is in.
@@ -44,7 +47,21 @@ func (r *cycle) calendarOf(l *Link) string {
 
 // inPlace reports whether a link's event is in this cycle's calendar.
 func (r *cycle) inPlace(l *Link) bool {
-	return r.targetOf == nil || r.c.calendarKey(r.calendarOf(l)) == r.c.calendarKey(r.target)
+	return r.c.calendarKey(r.calendarOf(l)) == r.c.calendarKey(r.target)
+}
+
+// stray reports whether a link's event is in a calendar tasks no longer go to,
+// and this is the cycle of the connection's own target, which clears it.
+func (r *cycle) stray(l *Link) bool {
+	if r.c.calendarKey(r.target) != r.c.calendarKey(r.c.TargetURL) {
+		return false
+	}
+	for _, u := range r.calendars {
+		if r.c.calendarKey(u) == r.c.calendarKey(r.calendarOf(l)) {
+			return false
+		}
+	}
+	return true
 }
 
 // mine reports whether this cycle's calendar is t's.
@@ -118,13 +135,18 @@ func (r *cycle) loadLinks(ctx context.Context) error {
 	}
 	r.links, r.byHref = map[string]*Link{}, map[string]*Link{}
 	for id, l := range links {
-		// With a calendar per project: the links in this calendar, and those of
-		// its tasks still in another one (moved there by write).
-		if _, ours := r.tasks[id]; r.targetOf != nil && !ours && r.c.calendarKey(r.calendarOf(l)) != r.c.calendarKey(r.target) {
+		// The links in this calendar, and those in another one: of its tasks
+		// (moved here by write) and of a calendar no longer used.
+		here := r.inPlace(l)
+		if _, ours := r.tasks[id]; !here && !ours && !r.stray(l) {
 			continue
 		}
 		r.links[id] = l
-		r.byHref[r.tr.key(l.Href)] = l
+		// Only this calendar's own events are pulled: one in another calendar
+		// is missing from this one's listing without being deleted.
+		if here {
+			r.byHref[r.tr.key(l.Href)] = l
+		}
 	}
 	return nil
 }
@@ -350,9 +372,9 @@ func (r *cycle) write(ctx context.Context, t calfeed.FeedTask, want Snapshot, li
 	var status int
 	var href, etag string
 	var err error
-	// Its project now writes to another calendar: the old event goes, a new one
+	// Its task now goes to another calendar: the old event goes, a new one
 	// is written here (calsync-project-calendars D2).
-	if link != nil && r.targetOf != nil && r.c.calendarKey(r.calendarOf(link)) != r.c.calendarKey(r.target) {
+	if link != nil && !r.inPlace(link) {
 		if err := r.remove(ctx, link); err != nil {
 			return err
 		}
