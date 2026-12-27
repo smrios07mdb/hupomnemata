@@ -20,63 +20,70 @@ func bodyVersionProp(readWith string) map[string]any {
 	return map[string]any{"type": "string", "maxLength": 200, "description": "body_version from " + readWith + "; required with description."}
 }
 
-// rewrite is one planned replacement of a whole note.
-type rewrite struct {
-	entity, id string
-	// prefix names the item in a message ("updates[0]."); version is the
-	// base_version sent, "" for none.
-	prefix, version string
+// taskRewrite reads an update's description into patch and returns the version
+// it was read at (readRewrite).
+func taskRewrite(c Caller, id, prefix string, it args, overlay ChangeSet, patch map[string]json.RawMessage) (string, error) {
+	v, has, err := it.contentText(c, "description", false, 20000)
+	if err != nil {
+		return "", argErr(prefix + err.Error())
+	}
+	if has {
+		patch["description"] = raw(v)
+	}
+	return readRewrite("task", id, prefix, it, overlay)
 }
 
-// readRewrite reads base_version beside a description. It is nil when the call
+// readRewrite reads base_version beside a description. It is "" when the call
 // leaves the note alone, and when the note was created earlier in this turn: no
 // one else can have seen it, and get_note can't read it yet.
-func readRewrite(entity, id, prefix string, it args, overlay ChangeSet) (*rewrite, error) {
+func readRewrite(entity, id, prefix string, it args, overlay ChangeSet) (string, error) {
 	version, err := it.str("base_version")
 	if err != nil {
-		return nil, argErr(prefix + err.Error())
+		return "", argErr(prefix + err.Error())
 	}
 	version = strings.TrimSpace(version)
 	if !it.present("description") {
 		if version != "" {
-			return nil, argErr(prefix + "base_version: only with description")
+			return "", argErr(prefix + "base_version: only with description")
 		}
-		return nil, nil
+		return "", nil
 	}
 	if overlayCreated(overlay, id) {
-		return nil, nil
+		return "", nil
 	}
 	if version == "" {
 		read, add := "get_task or get_note (kind task)", "append_to_note"
 		if entity == "project" {
 			read, add = "get_note (kind project)", "append_description"
 		}
-		return nil, toolErr("invalid_input", fmt.Sprintf("%sdescription replaces the %s's whole note and needs base_version, the body_version %s returned; to add text at the end use %s", prefix, entity, read, add))
+		return "", toolErr("invalid_input", fmt.Sprintf("%sdescription replaces the %s's whole note and needs base_version, the body_version %s returned; to add text at the end use %s", prefix, entity, read, add))
 	}
-	return &rewrite{entity: entity, id: id, prefix: prefix, version: version}, nil
+	return version, nil
 }
 
 // checkRewrites refuses the call when one of the notes changed since the
 // version it was read at. Apply checks again inside the transaction.
-func (r *Registry) checkRewrites(ctx context.Context, c Caller, entity string, list []rewrite) error {
-	if len(list) == 0 {
-		return nil
+func (r *Registry) checkRewrites(ctx context.Context, c Caller, entity string, cs ChangeSet) error {
+	var of []string
+	for _, ch := range cs {
+		if ch.bodyVersion != "" {
+			of = append(of, ch.EntityID)
+		}
 	}
-	of := make([]string, len(list))
-	for i, w := range list {
-		of[i] = w.id
+	if len(of) == 0 {
+		return nil
 	}
 	infos, err := r.sync.BodyInfosOf(ctx, c.UserID, entity, of)
 	if err != nil {
 		return err
 	}
-	for _, w := range list {
-		current := infos[w.id].Version
+	for _, ch := range cs {
+		current := infos[ch.EntityID].Version
 		if current == "" {
 			current = opsync.FormatBodyVersion(0, "")
 		}
-		if current != w.version {
-			return rewriteChanged(entity, w.id, current)
+		if ch.bodyVersion != "" && current != ch.bodyVersion {
+			return rewriteChanged(entity, ch.EntityID, current)
 		}
 	}
 	return nil

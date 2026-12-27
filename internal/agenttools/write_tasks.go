@@ -186,7 +186,6 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	var refused []map[string]any
 	seen := map[string]bool{}
 	var blockers []blockerEntry
-	var rewrites []rewrite
 	for i, it := range list {
 		p := fmt.Sprintf("updates[%d].", i)
 		if err := it.only(p, "id", "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin",
@@ -214,12 +213,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 			}
 			patch["title"] = raw(strings.TrimSpace(v))
 		}
-		if v, has, err := it.contentText(c, "description", false, 20000); err != nil {
-			return Plan{}, argErr(p + err.Error())
-		} else if has {
-			patch["description"] = raw(v)
-		}
-		w, err := readRewrite("task", id, p, it, overlay)
+		version, err := taskRewrite(c, id, p, it, overlay, patch)
 		if err != nil {
 			return Plan{}, err
 		}
@@ -303,12 +297,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 				break
 			}
 		}
-		ch := Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch)}
-		if w != nil {
-			ch.bodyVersion = w.version
-			rewrites = append(rewrites, *w)
-		}
-		cs = append(cs, ch)
+		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch), bodyVersion: version})
 		out = append(out, map[string]any{"id": id, "status": "updated"})
 	}
 	if len(missing) > 0 {
@@ -317,7 +306,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	if len(refused) > 0 {
 		return Plan{}, forbidden(refused)
 	}
-	if err := r.checkRewrites(ctx, c, "task", rewrites); err != nil {
+	if err := r.checkRewrites(ctx, c, "task", cs); err != nil {
 		return Plan{}, err
 	}
 	if err := r.checkBlockers(ctx, c, snap, blockers, nil); err != nil {

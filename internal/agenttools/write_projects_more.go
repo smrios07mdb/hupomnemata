@@ -60,7 +60,7 @@ func (r *Registry) projectNote(ctx context.Context, c Caller, a args, p opsync.E
 	if err != nil {
 		return "", err
 	}
-	w, err := readRewrite("project", id, "", a, overlay)
+	version, err := readRewrite("project", id, "", a, overlay)
 	if err != nil || !has {
 		return "", err
 	}
@@ -69,10 +69,7 @@ func (r *Registry) projectNote(ctx context.Context, c Caller, a args, p opsync.E
 		return "", &ToolError{Code: "invalid", Message: "the note would become too long; nothing was changed", Data: map[string]any{"id": id}}
 	}
 	patch[field] = v
-	if w == nil {
-		return "", nil
-	}
-	return w.version, r.checkRewrites(ctx, c, "project", []rewrite{*w})
+	return version, r.checkRewrites(ctx, c, "project", ChangeSet{{EntityID: id, bodyVersion: version}})
 }
 
 // descendants lists the live sub-projects of id at any depth, in a stable order.
