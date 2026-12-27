@@ -157,6 +157,15 @@ describe('an edit cut off between its steps', () => {
     })
   })
 
+  it('writes the repeat rule on the copy a move across sharing made', async () => {
+    const home = await sharedProject()
+    const id = await ops.createTask({ title: 'Water the plants' })
+    await cutOff(id, plan({ title: 'Water the ferns', recurrence: 'every week', project_id: home }), vi.spyOn(ops, 'setRecurrence'))
+    await start()
+    expect(await live()).toMatchObject([{ title: 'Water the ferns', recurrence: 'every week', project_id: home }])
+    expect(noted()).toBeNull()
+  })
+
   it.each([
     ['before the repeat rule', () => vi.spyOn(ops, 'setRecurrence')],
     ['as soon as the title is saved', () => vi.spyOn(db.assistantUndo, 'put')],

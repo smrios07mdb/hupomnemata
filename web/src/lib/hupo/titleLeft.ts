@@ -21,8 +21,8 @@ export async function whatIsLeft({ id, plan, at, was }: Unsaved): Promise<{ task
   // A move across sharing trashes the task and makes its copy under one stamp: go on with the copy.
   const moved = task?._clock?.deleted_at?.ts ?? 0
   if (task?.deleted_at && target && moved > at) {
-    const { title } = task
-    task = await db.tasks.filter((c) => !c.deleted_at && !c.parent_id && c.project_id === target && c.title === title && c._clock?.title?.ts === moved).first()
+    // The copy's `deleted_at` keeps that stamp, whatever was written to it since.
+    task = await db.tasks.filter((c) => !c.deleted_at && !c.parent_id && c.project_id === target && c._clock?.deleted_at?.ts === moved).first()
     since = moved
   }
   if (!task || task.deleted_at) return null
