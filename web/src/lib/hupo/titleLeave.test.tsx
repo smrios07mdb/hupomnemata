@@ -223,11 +223,13 @@ describe('a title noted on this device', () => {
     const s = await setup('page')
     await s.edit('Order the grey tiles')
     let note = ''
+    const before = (await db.tasks.get(s.id))!
     // Read in the same turn as the close, before any database read can have run.
     await act(async () => { window.dispatchEvent(new Event('pagehide')); note = noted() ?? '' })
     await waitFor(() => noted() === null, 'the write to finish')
     await s.app.unmount()
-    await db.tasks.update(s.id, { title: 'Order the tiles' })
+    // The whole row as it was, field times and all: the write never happened.
+    await db.tasks.put(before)
     return { id: s.id, note }
   }
 

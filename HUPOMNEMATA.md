@@ -198,7 +198,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/app/task-detail/useTaskDetail.ts`: `gone` in `commitTitle`, so a field that went away does not open a moved copy.
   - `web/src/app/TriageView.tsx`: `key={task.id}` on `TriageTitle`.
   - `web/src/ui/overlay/index.ts`: `escapeTop` in the export from `./stack`.
-  - `web/src/app/titleEdit.ts`: an import and the `whileNoted` wrapper in `commitTitleEdit`.
+  - `web/src/app/titleEdit.ts`: an import, the `whileNoted` wrapper in `commitTitleEdit`, and the `done` parameter of `applyTitleEdit` with its two calls.
   - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
   - `web/src/app/Shell.tsx`: an import and the `useNotedTitles()` call.
   - `web/bundle-budget.json`: `initialGzipKB` 595 to 597 and the sentence that says why. Keep the higher of the two at a merge.

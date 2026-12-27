@@ -12,7 +12,7 @@ import { titleEditUndoable, titleUndoable } from '../lib/undoActions'
 import { showUndoToast } from './bulk/toastStore'
 import { moveWithUndo } from './undoable'
 import { t } from '../lib/i18n'
-import { whileNoted } from '../lib/hupo/titleJournal'
+import { type StepDone, whileNoted } from '../lib/hupo/titleJournal'
 
 async function labelId(name: string, labels: readonly LabelRef[]): Promise<string> {
   const found = findLabel(name, labels)
@@ -26,11 +26,13 @@ async function labelId(name: string, labels: readonly LabelRef[]): Promise<strin
 }
 
 /** Applies a committed title edit; returns the task's id afterwards (a copy's after a move across scopes). */
-export async function applyTitleEdit(task: Task, plan: EditPlan, labels: readonly LabelRef[], projectName?: (id: string) => string): Promise<string> {
+export async function applyTitleEdit(task: Task, plan: EditPlan, labels: readonly LabelRef[], projectName?: (id: string) => string, done?: StepDone): Promise<string> {
   const { project_id: projectId, recurrence, ...rest } = plan.patch
   let id = task.id
   if (projectId !== undefined && projectId !== (task.project_id ?? null)) {
     id = await moveWithUndo(task.id, projectId, projectId ? projectName?.(projectId) ?? t('the project') : t('Inbox'))
+    const { project_id: _moved, ...left } = plan.patch
+    done?.(id, { ...plan, patch: left })
   }
   const patch: Partial<Task> = { ...rest }
   // A time typed alone keeps a date after today, in the task's zone (title-time-keeps-date).
@@ -44,7 +46,10 @@ export async function applyTitleEdit(task: Task, plan: EditPlan, labels: readonl
     if (ids.length !== task.labels.length) patch.labels = ids
   }
   const r = await titleEditUndoable(id, patch, plan.reminders, plan.links)
-  if (recurrence) await setRecurrence(id, recurrence)
+  if (recurrence) {
+    done?.(id, { patch: { recurrence }, labels: [], reminders: [] })
+    await setRecurrence(id, recurrence)
+  }
   if (r.entry) showUndoToast(r.label, r.entry.id)
   return id
 }
@@ -59,13 +64,13 @@ export async function commitTitleEdit(task: Task, plan: EditPlan, labels: readon
   const extras = plan.labels.length + plan.reminders.length + (plan.links?.length ?? 0)
   if (!fields.length && !extras) return task.id
   // Noted until written, so a page closing in the middle loses nothing (save-title-on-leave).
-  return whileNoted(task, plan, async () => {
+  return whileNoted(task, plan, async (done) => {
   if (fields.length === 1 && plan.patch.title && !extras) {
     // One step of undo history; no toast, as for the panel's other single edits (undo-rename).
     await titleUndoable(task.id, plan.patch.title)
     return task.id
   }
-  return applyTitleEdit(task, plan, labels, projectName)
+  return applyTitleEdit(task, plan, labels, projectName, done)
   })
 }
 
