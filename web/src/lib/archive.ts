@@ -5,7 +5,8 @@
 // archiving at once write the same value. The opt-out is per device (`meta`).
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta } from './db'
-import { archiveProject, updateProject } from './ops'
+import { archiveNoting, hiddenWith } from './hupo/subprojects'
+import { updateProject } from './ops'
 import { canEditProject, membershipMap, roleOf } from './sharing'
 import type { Membership, Project, Task } from './types'
 
@@ -49,12 +50,16 @@ export function archiveCandidates(
     stats.set(t.project_id, s)
   }
   const out: Project[] = []
-  for (const p of projects) {
+  const all = [...projects]
+  for (const p of all) {
     if (p.deleted_at || p.archived || skip.has(p.id) || ongoing(p)) continue
     if (!canEditProject(roleOf(p.id, memberships))) continue
     const s = stats.get(p.id)
-    if (!s || s.total === 0 || s.open > 0) continue
-    if (now - s.last >= AUTO_ARCHIVE_DAYS * DAY_MS) out.push(p)
+    if (!s || s.total === 0) continue
+    // hupo: sub-projects are archived with it, so their open and recent tasks count.
+    const tree = [s, ...hiddenWith(p.id, all).map((c) => stats.get(c.id))]
+    if (tree.some((u) => u?.open)) continue
+    if (now - Math.max(...tree.map((u) => u?.last ?? 0)) >= AUTO_ARCHIVE_DAYS * DAY_MS) out.push(p)
   }
   return out
 }
@@ -73,22 +78,26 @@ export async function projectFinishedBy(taskId: string): Promise<Project | null>
   if (!canEditProject(roleOf(project.id, await membershipMap()))) return null
   // The first open task settles it: counting them walked every task of the project
   // (4,000 cursor steps in the 2,000-task project) after each completion.
-  const open = await db.tasks.where('project_id').equals(project.id).filter((t) => !t.deleted_at && !t.completed_at).first()
+  const tree = [project.id, ...hiddenWith(project.id, await db.projects.toArray()).map((p) => p.id)]
+  const open = await db.tasks.where('project_id').anyOf(tree).filter((t) => !t.deleted_at && !t.completed_at).first()
   return open ? null : project
 }
 
 /**
  * The daily pass: archives every candidate unless the device opted out, at most
- * once per `intervalMs`. Returns the archived projects for the notice.
+ * once per `intervalMs`. Returns the archived projects for the notice. With
+ * `hupo`, it runs only once `ready` says so, and `taken` collects what it archived.
  */
-export async function runAutoArchive(now = Date.now(), intervalMs = DAY_MS): Promise<Project[]> {
+export async function runAutoArchive(now = Date.now(), intervalMs = DAY_MS, hupo?: { ready: () => Promise<boolean>; taken: Set<string> }): Promise<Project[]> {
   if (!(await getAutoArchive())) return []
   const last = await getMeta<number>(AUTO_ARCHIVE_LAST_RUN_KEY, 0)
   if (now - last < intervalMs) return []
+  // hupo: wait, then stand down if another tab ran the pass meanwhile.
+  if (hupo && (!(await hupo.ready()) || (await getMeta<number>(AUTO_ARCHIVE_LAST_RUN_KEY, 0)) !== last)) return []
   await setMeta(AUTO_ARCHIVE_LAST_RUN_KEY, now)
   const skip = new Set(await getMeta<string[]>(AUTO_ARCHIVE_SKIP_KEY, []))
   const list = archiveCandidates(await db.projects.toArray(), await db.tasks.toArray(), now, await membershipMap(), skip)
-  for (const p of list) await archiveProject(p.id)
+  for (const p of list) await archiveNoting(p.id, hupo?.taken)
   return list
 }
 
