@@ -46,7 +46,7 @@ func (pl *planner) planOwnComments(rows []Row, fileTasks map[string]bool) map[st
 func (pl *planner) ownCommentSkip(row Row, fileTasks map[string]bool) string {
 	e := opsync.Entity(row.Entity)
 	task := e.String("task_id")
-	if e.String("author_id") != pl.st.UserID {
+	if !pl.hupoOwnAuthor(row.SourceID, e.String("author_id")) { // Hupomnemata
 		return ReasonForeignComment
 	}
 	// A guest reply the account already has is reported as existing, even when
@@ -57,6 +57,9 @@ func (pl *planner) ownCommentSkip(row Row, fileTasks map[string]bool) string {
 		if page := e.String("page_id"); page == "" || pl.st.TaskPages[page] != task {
 			return ReasonForeignComment
 		}
+	}
+	if reason, ok := pl.hupoNoteCommentSkip(e); ok { // Hupomnemata
+		return reason
 	}
 	if task == "" || (!fileTasks[task] && pl.byKind[KindTask][task] == nil) {
 		return fmt.Sprintf("task %s is neither in the file nor in your account", task)
@@ -70,6 +73,7 @@ func (pl *planner) ownCommentSkip(row Row, fileTasks map[string]bool) string {
 // MaxComments keeps it: importing the file again brings the parent, and the
 // thread with it (D4).
 func (pl *planner) ownComment(row Row, fields []field) []field {
+	row, fields = pl.hupoReauthor(row, fields) // Hupomnemata
 	out := fields[:0]
 	own := false
 	for _, f := range fields {

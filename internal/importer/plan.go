@@ -63,6 +63,8 @@ type State struct {
 	Rules []opsync.Entity
 	// Comments the account sees, deleted ones included (import-own-comments D4).
 	Comments []opsync.Entity
+	// hupo holds the other kinds of an own export (hupo_ownkinds.go).
+	hupo map[string][]opsync.Entity
 	// TaskPages maps the ids of the account's task pages to their task
 	// (import-own-comments D5).
 	TaskPages map[string]string
@@ -274,6 +276,13 @@ type planner struct {
 	cappedComments             map[string]bool // own comments past MaxComments
 	foreignComments, ownCapped int
 
+	// fileNotes are the notes an own export holds (Hupomnemata).
+	fileNotes map[string]bool
+	// dailyNotes are the exporter's daily notes moved to the importing account's
+	// ids, dailyKept those left out for a note of that day (Hupomnemata).
+	dailyNotes map[string]bool
+	dailyKept  int
+
 	// createdBySource maps a project row's source id to the id of the project this
 	// import creates (for view hints).
 	createdBySource map[string]string
@@ -376,7 +385,9 @@ func BuildPlan(parsed *Parsed, opts Options, st *State, now time.Time, newID fun
 	}
 	if parsed.Format == "opentodo" {
 		pl.exportedBy = parsed.ExportedBy
+		pl.hupoIndex(parsed.Rows) // Hupomnemata
 		p.changes = pl.planOwn(parsed.Rows)
+		p.Notes = append(p.Notes, pl.hupoDailyNote()...) // Hupomnemata
 		if n := pl.foreignEntries; n > 0 {
 			p.Notes = append(p.Notes, fmt.Sprintf("%d %s not imported: they were tracked by another account, and an import writes only under yours", n, plural(n, "time entry of another account is", "time entries of other accounts are")))
 		}

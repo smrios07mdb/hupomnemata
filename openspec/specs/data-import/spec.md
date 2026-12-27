@@ -150,19 +150,23 @@ Settings SHALL offer an Import section with a file picker, the detected format a
 - **THEN** the screen explains that import needs a connection, the file picker is disabled, and the previously loaded job list is still visible
 
 ### Requirement: Own export completeness
-Importing an own export SHALL also recreate its sections, reminders, saved views, attachments and time entries with their original ids, store recurrence canonical and carry every other schema field, and SHALL place every project, label, view and task in a workspace: an exported workspace the importing account owns (matched by id, then by name ignoring case) keeps its items; any other exported workspace is created for the importing account when it was the exporter's own and the account has room under its workspace limit, and otherwise its items go to the importing account's default workspace with a note naming the workspace. Members and groups are never imported; the preview notes their count. Time entries whose `user_id` is not the importing account SHALL be dropped with a warning that counts them, like another account as assignee; a running entry SHALL be imported as it is. File attachments SHALL come with their bytes from the ZIP export, within the account's limits, and be counted in a note for the JSON export alone. A file whose id already names a file stored on the server SHALL be linked only when the importing account itself sees that attachment, uploaded, with the same size and digest, and the stored bytes match; otherwise the row SHALL be refused with an error on its row, and the stored file and every other account's attachment stay unchanged. Comments whose `author_id` is the importing account SHALL be imported with their original ids, body, mentions, times and deletion state, through the op log as that account: mentions are filtered to current members of the task's project at receipt like any comment's, only the importing account's own reactions are kept, a reply whose parent comment is neither imported, nor in the account, nor left for a second import past the cap becomes a top-level comment, a comment whose task is neither in the file nor in the account is an error on its row, and a comment whose id the account already has is skipped like any existing entity, so a second import creates no duplicate. A guest's reply through a task page SHALL be imported only when that page of the same task is the importing account's; one the account already has is skipped as existing. Comments of other accounts, and guest replies without such a page, SHALL NOT be imported; whenever a comment is imported or skipped as another person's, the preview notes both counts in one note ("12 comments imported, 3 by other people not imported"). An import SHALL create at most 5,000 comments; the rest are skipped with a note, and importing the file again brings them. An attachment SHALL keep its `comment_id` when that comment is imported or already in the account on the attachment's task by the importing account, and lose it otherwise. Another account as assignee SHALL be dropped with a warning. Writes are ops.
+Importing an own export SHALL also recreate its sections, reminders, saved views, attachments and time entries with their original ids, store recurrence canonical and carry every other schema field, and SHALL place every project, label, view and task in a workspace: an exported workspace the importing account owns (matched by id, then by name ignoring case) keeps its items; any other exported workspace is created for the importing account when it was the exporter's own and the account has room under its workspace limit, and otherwise its items go to the importing account's default workspace with a note naming the workspace. Members and groups are never imported; the preview notes their count. Time entries whose `user_id` is not the importing account SHALL be dropped with a warning that counts them, like another account as assignee; a running entry SHALL be imported as it is. File attachments SHALL come with their bytes from the ZIP export, within the account's limits, and be counted in a note for the JSON export alone. A file whose id already names a file stored on the server SHALL be linked only when the importing account itself sees that attachment, uploaded, with the same size and digest, and the stored bytes match; otherwise the row SHALL be refused with an error on its row, and the stored file and every other account's attachment stay unchanged. Comments, on tasks and on standalone notes, whose `author_id` is the importing account or the account that made the export (the file's `userId`) SHALL be imported under the importing account, with their original ids, body, mentions, times and deletion state, through the op log as that account: mentions are filtered to current members of the task's project at receipt like any comment's, only the importing account's own reactions are kept (the exporting account's reactions become the importing account's on comments the exporting account wrote, and on no other), a reply whose parent comment is neither imported, nor in the account, nor left for a second import past the cap becomes a top-level comment, a comment whose task or note is neither in the file nor in the account is an error on its row, a comment the account already holds under another author is left unchanged, and a comment whose id the account already has is skipped like any existing entity, so a second import creates no duplicate. A guest's reply through a task page SHALL be imported only when that page of the same task is the importing account's; one the account already has is skipped as existing. Comments of any other account, and guest replies without such a page, SHALL NOT be imported; whenever a comment is imported or skipped as another person's, the preview notes both counts in one note ("12 comments imported, 3 by other people not imported"). An import SHALL create at most 5,000 comments; the rest are skipped with a note, and importing the file again brings them. An attachment SHALL keep its `comment_id` when that comment is imported or already in the account on the attachment's task by the importing account, and lose it otherwise. Another account as assignee SHALL be dropped with a warning. Writes are ops.
 
 #### Scenario: Round trip keeps sections, series and reminders
 - **WHEN** an export holding sections, a recurring task with occurrence records and future reminders is imported into an empty account
 - **THEN** a fresh export of that account lists the same sections, tasks (with `section_id`, `recurrence`, `series_id`), reminders and views as the file
 
 #### Scenario: Other people's comments are reported
-- **WHEN** an export with 12 comments, all by other accounts, is previewed
+- **WHEN** an export with 12 comments, all by accounts other than the importing and the exporting one, is previewed
 - **THEN** the preview carries the note "0 comments imported, 12 by other people not imported", and no comment is written
 
 #### Scenario: Own comments come back
 - **WHEN** an export with 12 comments by the importing account (one a deleted comment, one with the account's thumbs-up) and 3 comments by other members is imported into the same account after the comments were purged
 - **THEN** the 12 comments exist with their ids, bodies, threads, times, deletion state and the account's reaction, the 3 others are not written, and the preview notes "11 comments imported, 3 by other people not imported"
+
+#### Scenario: Restoring into a new account
+- **WHEN** an account's export with comments it wrote on tasks and on notes is imported into a new, empty account
+- **THEN** the comments exist under the new account with their ids, threads and the exporter's own reactions
 
 #### Scenario: Reply to another person's comment
 - **WHEN** the importing account's reply answers a comment by another member that is not imported and not in the account
@@ -1174,3 +1178,27 @@ The importer SHALL read TickTick's habit export, an Excel workbook (`.xlsx`) wit
 
 - **WHEN** a person imports the same habit export twice
 - **THEN** the second preview skips every habit as already imported
+
+### Requirement: Every exported kind comes back or is named
+Importing an own export SHALL restore every collection the export writes, with the original ids: besides those of "Own export completeness", calendar frames and slots, habit day counts, goals with their links and values, Resurface dates and request forms (without the logo picture, which the export does not hold). Anything not restored SHALL be named in `docs/import.md` under "Left out". When another account made the export, its daily notes SHALL take the importing account's daily-note id for their day, everything naming them SHALL follow, and a day that already has a note SHALL keep it. An attachment sharing another's stored file SHALL be in the ZIP export under its own id when that file is stored, also when the server never marked it uploaded, and SHALL be imported with that file as its own.
+
+#### Scenario: Goals, frames, slots and habit amounts
+- **WHEN** an export holding a goal with a linked habit and two values, a frame, a slot and an amount habit at 3 of 8 is imported into an empty account
+- **THEN** a fresh export lists them all with the same ids and values, and importing the file again writes nothing
+
+#### Scenario: A moved note's file
+- **WHEN** a note with a file was moved to a differently shared project and the account exports a ZIP
+- **THEN** the ZIP holds the file under the copy's attachment id, and importing it restores the file
+
+#### Scenario: A daily note in another account
+- **WHEN** an export holding a daily note with a comment, a file, a Resurface date and a link to it is imported into another account
+- **THEN** the note is that account's daily note for the day, and all four point at it
+- **AND** a note whose text holds no old daily-note id keeps its `notes_doc`
+
+#### Scenario: A day that already has a note
+- **WHEN** the importing account already has a daily note for that day, and the import overwrites existing items
+- **THEN** that note keeps its text, and the preview counts the daily note left out
+
+#### Scenario: An older export
+- **WHEN** an export without some of these collections is imported
+- **THEN** everything it holds is imported as before

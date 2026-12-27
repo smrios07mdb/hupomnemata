@@ -1,0 +1,1 @@
+- **Importing your own export brings everything back.** Goals with their values, calendar frames and slots, half-done habit amounts, request forms, Resurface dates and comments on notes were silently missing. Your comments now come back in a new account too, and a ZIP export holds the file of a moved note. [What is left out](docs/import.md#left-out).

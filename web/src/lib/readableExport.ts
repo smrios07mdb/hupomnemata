@@ -13,6 +13,7 @@ import { api } from './api'
 import { isEnvelope } from './crypto'
 import { db, tableOf, type EntityRow } from './db'
 import { isContentField, UNDECRYPTABLE } from './e2ee'
+import { HUPO_IMPORTED } from './hupo/importKinds'
 import { readField } from './ops'
 import { saveFile, type SaveResult } from './saveFile'
 import type { Entity } from './types'
@@ -24,6 +25,7 @@ export const COLLECTIONS: Readonly<Record<string, Entity>> = {
   fields: 'field', rules: 'rule', frames: 'frame', slots: 'slot', notes: 'note', objectives: 'objective',
   comments: 'comment', attachments: 'attachment', time_entries: 'time_entry', habit_tallies: 'habit_tally',
   places: 'place', themes: 'theme', user_prefs: 'user_prefs', review: 'review', project_prefs: 'project_prefs', memory: 'memory', forms: 'form',
+  ...HUPO_IMPORTED, // Hupomnemata: goals and Resurface were missing
 }
 
 /** The kinds whose rows wait to upload and are not in the server's export yet are counted: sync first (design D2). */
