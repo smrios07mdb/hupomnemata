@@ -178,6 +178,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `internal/httpapi/`: `agentBaseVersion` and two refusals in `agent_rest.go`, `base_version` there and in `agent_rest_more.go`, `appends` of projects in `notes.go` and `sharing.go`. `internal/importer/profile_opentodo.go`: `doc.Projects` in the append loop.
   - `internal/rules/routine_steps.go`: the project case of `appendNote`. `internal/assistant/manifest.go`: `base_version`. `internal/cli/mcp_decrypt.go` and `mcp_decrypt_notes.go`: `projectAppend`.
   - `web/src/lib/`: `hasAppendPatch`, `familyOf`, `foldNote` and `foldPending` in `ops.ts`; `project` in `e2eeEnvelope.ts` and `e2eeSync.ts`; `foldStrayAppends` in `sync.ts`; `appends` in `types.ts`; `updateProject`, `appendField` and `canWrite` in `rules/run/tools.ts`, `appendNote` in `rules/run/kinds.ts`; `plan.ts`, `read.ts` and `readNotes.ts` in `assistantDevice/`.
+  - `web/src/lib/notePush.test.ts`: `until` comes from `web/src/test/hupoUntil.ts`, which waits by the clock while the first exchange loads `strayAppends.ts`.
   - Tests beside these; `docs/mcp.md`, `docs/api.md`, `docs/sync.md`, `docs/e2ee.md`; `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`. Generated: the op schema, OpenAPI, tool list and assistant manifest files.
 - A project clean-up keeps undeleted tasks (`openspec/changes/archive/2026-12-27-hupo-trash-keeps-tasks/`, new code in `internal/sync/hupo_trash_keep.go`):
   - `internal/sync/trash.go`: in `purgeTx`, the `hupoKeepTasks` call before `expandPurge` and the `hupoMarkMoved` call after it.
