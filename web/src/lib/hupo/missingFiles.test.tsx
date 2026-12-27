@@ -2,6 +2,7 @@
 // Hupomnemata fork only (not upstream). After a restore, an item whose file the
 // server no longer has says so.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, setMeta, useDatabase } from '../db'
 import { applyOps, createTask, resetDeviceId } from '../ops'
@@ -26,10 +27,10 @@ afterEach(async () => {
 })
 
 /** An uploaded file from another device. */
-async function uploadedFile(id: string, name: string) {
+async function uploadedFile(id: string, name: string, mime = 'application/pdf') {
   let ts = 100
   const op = (field: string, value: unknown, device = 'other'): Op => ({ id: `${id}-${field}`, entity: 'attachment', entityId: id, field, value, ts: ts++, device })
-  await applyOps([op('task_id', task), op('author_id', 'ana'), op('name', name), op('mime', 'application/pdf'), op('size', 2048), op('sha256', 'ab'), op('created_at', 5), op('uploaded_at', 9, 'server')])
+  await applyOps([op('task_id', task), op('author_id', 'ana'), op('name', name), op('mime', mime), op('size', 2048), op('sha256', 'ab'), op('created_at', 5), op('uploaded_at', 9, 'server')])
 }
 
 const li = (id: string) => document.querySelector<HTMLElement>(`[data-attachment="${id}"]`)
@@ -111,6 +112,41 @@ describe('asking again', () => {
     await waitFor(() => fetched.mock.calls.length === 2)
     await flush()
     expect(says('a1', 'Missing on the server')).toBe(true)
+  })
+})
+
+describe('an image whose thumbnail failed', () => {
+  const thumb = () => li('a1')?.querySelector('img') ?? null
+  const fail = (img: HTMLImageElement) => act(async () => { img.dispatchEvent(new Event('error')) })
+  const markedAnew = () => applyOps([{ id: 'claimed', entity: 'attachment', entityId: 'a1', field: 'uploaded_at', value: 20, ts: 500, device: 'server' }])
+
+  it('loads it again once the server marks the file anew', async () => {
+    let status = 404
+    answering(() => status)
+    await uploadedFile('a1', 'Photo.png', 'image/png')
+    await row()
+    await waitFor(() => !!thumb())
+    // The thumbnail fails before the server has answered the check.
+    await fail(thumb()!)
+    await waitFor(() => says('a1', 'Missing on the server'))
+    expect(thumb()).toBeNull()
+    status = 200
+    await markedAnew()
+    await waitFor(() => !says('a1', 'Missing on the server') && !!thumb())
+    expect(thumb()!.getAttribute('src')).toBe('/api/v1/attachments/a1/content')
+  })
+
+  it('does not count a late failure of the request made before the new mark', async () => {
+    answering(() => 200)
+    await uploadedFile('a1', 'Photo.png', 'image/png')
+    await row()
+    await waitFor(() => !!thumb())
+    const before = thumb()!
+    await markedAnew()
+    await waitFor(() => thumb() !== before)
+    await fail(before)
+    expect(says('a1', 'Missing on the server')).toBe(false)
+    expect(thumb()).not.toBeNull()
   })
 })
 

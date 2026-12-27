@@ -1,0 +1,1 @@
+- **A photo marked missing shows again once the server has it.** After a restore, an open task could keep saying "Missing on the server", with no thumbnail, although the file opened.

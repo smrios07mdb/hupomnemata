@@ -181,7 +181,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - Files added after a restored backup (`openspec/changes/archive/2026-12-27-claim-files-after-restore/`), new code in `internal/httpapi/hupo_reclaim.go`, `internal/sync/hupo_shared_copies.go` and `web/src/lib/hupo/missingFiles.ts`, with a new and a changed requirement in `openspec/specs/attachments/`. Offer it upstream:
   - `internal/httpapi/sync_handlers.go`: the `hupoClaimFiles` call after `res.Rejected`.
   - `internal/httpapi/attachments.go`: two `hupoRefuseOtherFile` checks in `handleUploadAttachment`, and the comment beside one.
-  - `web/src/app/task-detail/AttachmentsRow.tsx`: an import; in the list, `useFilesGone`, the `gone` check in `open` and in `missing`, the words for a file that never arrived, and the meta line that wraps; in `CommentAttachments`, the same check and words on the chip and in `open`.
+  - `web/src/app/task-detail/AttachmentsRow.tsx`: an import; in the list, `useFilesGone`, the `gone` check in `open` and in `missing`, `thumbFailure` (a failed thumbnail counts for one `uploaded_at`, which is also the image's `key`), the words for a file that never arrived, and the meta line that wraps; in `CommentAttachments`, the same check and words on the chip and in `open`.
   - `internal/sync/apply.go`: `hupoOriginalsFirst` around the ops loop. `internal/sync/attachments.go`: `hupoSharedSource` in `checkSharedFile`.
   - `web/src/lib/outboxBatches.ts`: `file_id` in `PARENTS`, and its comment.
   - `web/src/test-setup.ts`: the missing-file `HEAD` is answered before the network guard records it.
