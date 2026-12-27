@@ -22,7 +22,6 @@ func (pl *planner) planOwn(rows []Row) []change {
 			fileTasks[row.SourceID] = true
 		}
 	}
-	pl.hupoIndex(rows) // Hupomnemata
 	capped := pl.planOwnComments(rows, fileTasks)
 	ownBlockGroup := pl.blockGroupCheck() // Hupomnemata
 	for i, row := range rows {

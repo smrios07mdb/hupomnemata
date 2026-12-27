@@ -381,6 +381,7 @@ func BuildPlan(parsed *Parsed, opts Options, st *State, now time.Time, newID fun
 	}
 	if parsed.Format == "opentodo" {
 		pl.exportedBy = parsed.ExportedBy
+		pl.hupoIndex(parsed.Rows) // Hupomnemata
 		p.changes = pl.planOwn(parsed.Rows)
 		if n := pl.foreignEntries; n > 0 {
 			p.Notes = append(p.Notes, fmt.Sprintf("%d %s not imported: they were tracked by another account, and an import writes only under yours", n, plural(n, "time entry of another account is", "time entries of other accounts are")))
