@@ -300,6 +300,9 @@ func (q *windowRead) add(o object) {
 
 func (q *windowRead) read(ctx context.Context, win calfeed.Window) error {
 	ms, err := q.d.Report(ctx, q.cal, "1", queryBody(win, true))
+	if err == nil && ms.cutShort() {
+		err = &Error{Reason: ReasonTooLarge}
+	}
 	if reasonOf(err) == ReasonTooLarge {
 		if span := win.To.Sub(win.From); span > MinQuerySpan {
 			mid := win.From.Add(span / 2)
@@ -327,6 +330,9 @@ func (q *windowRead) byETag(ctx context.Context, win calfeed.Window) error {
 	ms, err := q.d.Report(ctx, q.cal, "1", queryBody(win, false))
 	if err != nil {
 		return davError(err)
+	}
+	if ms.cutShort() {
+		return &Error{Reason: ReasonTooLarge}
 	}
 	var hrefs []string
 	for _, r := range ms.Resources {

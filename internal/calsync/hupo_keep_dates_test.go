@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/OpenTodoApp/opentodo/internal/calfeed"
 	"github.com/OpenTodoApp/opentodo/internal/calsync/calsynctest"
 	"github.com/OpenTodoApp/opentodo/internal/calsync/graphtest"
 )
@@ -116,6 +117,148 @@ func TestBackToOneCalendar(t *testing.T) {
 		h.wantMembers("home")
 		h.wantMembers("work", "t1.ics", "t2.ics")
 		h.quiet(c)
+	})
+}
+
+// An old calendar that can no longer be written keeps its events, and the
+// connection goes on: the tasks get events where they go now.
+func TestOldCalendarTurnedReadOnly(t *testing.T) {
+	for _, back := range []bool{false, true} {
+		for _, rediscovered := range []bool{false, true} {
+			t.Run(fmt.Sprintf("one calendar %v, rediscovered %v", back, rediscovered), func(t *testing.T) {
+				forBothServers(t, func(t *testing.T, h *harness) {
+					h.srv.AddCalendar("old", &calsynctest.Calendar{Name: "Old"})
+					h.srv.AddCalendar("new", &calsynctest.Calendar{Name: "New"})
+					h.dated("t1", "p1", 3)
+					h.dated("done", "p1", 4)
+					h.dated("t2", "", 5)
+					c := h.connect(false)
+					h.match(c, map[string]string{"p1": h.srv.CalendarURL("old")})
+					h.cycle(h.conn(c.ID))
+					h.wantMembers("old", "done.ics", "t1.ics")
+					h.srv.SetReadOnly("old", true)
+					if rediscovered {
+						if err := h.w.Rediscover(h.ctx, h.conn(c.ID)); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if back {
+						h.match(c, nil)
+					} else {
+						h.match(c, map[string]string{"p1": h.srv.CalendarURL("new")})
+					}
+					h.edit("alice", "done", map[string]any{"completed_at": h.clock.UnixMilli()})
+					h.cycle(h.conn(c.ID))
+					h.wantDue("t1", "2026-11-03")
+					h.wantMembers("old", "done.ics", "t1.ics")
+					if back {
+						h.wantMembers("work", "t1.ics", "t2.ics")
+					} else {
+						h.wantMembers("new", "t1.ics")
+						h.wantMembers("work", "t2.ics")
+					}
+					h.quiet(c)
+				})
+			})
+		}
+	}
+}
+
+// A calendar still in use that refuses writes stops the connection as before.
+func TestCalendarInUseTurnedReadOnlyStops(t *testing.T) {
+	h := newHarness(t)
+	h.dated("t1", "", 3)
+	c := h.connect(false)
+	h.cycle(c)
+	h.srv.SetReadOnly("work", true)
+	h.edit("alice", "t1", map[string]any{"completed_at": h.clock.UnixMilli()})
+	if _, err := h.w.Cycle(h.ctx, h.conn(c.ID)); err == nil || h.conn(c.ID).StoppedReason != ReasonWriteRefused {
+		t.Fatalf("err = %v, stopped = %q", err, h.conn(c.ID).StoppedReason)
+	}
+}
+
+// The same in Outlook.
+func TestGraphOldCalendarTurnedReadOnly(t *testing.T) {
+	for _, back := range []bool{false, true} {
+		t.Run(fmt.Sprintf("one calendar %v", back), func(t *testing.T) {
+			h := newHarness(t)
+			ms, c := h.microsoft("UTC")
+			for _, id := range []string{"cal-old", "cal-new"} {
+				ms.AddCalendar(&graphtest.Calendar{ID: id, Name: id, CanEdit: true})
+			}
+			if err := h.w.Rediscover(h.ctx, c); err != nil {
+				t.Fatal(err)
+			}
+			h.dated("t1", "p1", 3)
+			h.match(c, map[string]string{"p1": "cal-old"})
+			h.cycle(h.conn(c.ID))
+			ms.SetCanEdit("cal-old", false)
+			to := "cal-new"
+			if back {
+				h.match(c, nil)
+				to = "cal-work"
+			} else {
+				h.match(c, map[string]string{"p1": to})
+			}
+			h.cycle(h.conn(c.ID))
+			h.wantDue("t1", "2026-11-03")
+			in := map[string]int{}
+			for _, ev := range ms.ByTask("t1") {
+				in[ev.Calendar]++
+			}
+			if len(in) != 2 || in["cal-old"] != 1 || in[to] != 1 {
+				t.Fatalf("events by calendar = %v, want one in cal-old and one in %s", in, to)
+			}
+			h.quiet(c)
+		})
+	}
+}
+
+// Appointments of a server that cuts its answers short: all are shown, and
+// a list that stays cut is never stored in place of the whole one.
+func TestShownCalendarCutShort(t *testing.T) {
+	forBothServers(t, func(t *testing.T, h *harness) {
+		c := h.connect(false)
+		put := func(id string, at time.Time) {
+			h.srv.Put("work", id+".ics", event(id, id, "DTSTART:"+at.Format("20060102T150405Z"), "DTEND:"+at.Add(time.Hour).Format("20060102T150405Z"), h.clock))
+		}
+		shown := func() int {
+			t.Helper()
+			evs, err := h.w.Feeds.EventsOf(h.ctx, calfeed.Reader{UserID: "alice"}, "2026-08-01", "2027-12-31", false, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen := map[string]bool{}
+			for _, e := range evs {
+				seen[e.Summary] = true
+			}
+			return len(seen)
+		}
+		const n = 20
+		start := time.Date(2026, 11, 2, 8, 0, 0, 0, time.UTC)
+		for i := range n {
+			put(fmt.Sprintf("meeting-%02d", i), start.AddDate(0, 0, i))
+		}
+		h.srv.Limit = 2
+		h.cycle(c)
+		if got := shown(); got != n {
+			t.Fatalf("%d appointments shown, want %d", got, n)
+		}
+		// Three at one time are more than any answer holds.
+		for i := range 3 {
+			put(fmt.Sprintf("clash-%d", i), start)
+		}
+		if _, err := h.w.Cycle(h.ctx, h.conn(c.ID)); reasonOf(err) != ReasonTooLarge && h.conn(c.ID).LastError != ReasonTooLarge {
+			t.Fatalf("err = %v, want too_large", err)
+		}
+		if got := shown(); got != n {
+			t.Fatalf("%d appointments shown after a cut list, want the %d of before", got, n)
+		}
+		h.srv.Limit = 0
+		h.cycle(h.conn(c.ID))
+		if got := shown(); got != n+3 {
+			t.Fatalf("%d appointments shown, want %d", got, n+3)
+		}
 	})
 }
 

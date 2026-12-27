@@ -439,8 +439,26 @@ func (r *cycle) write(ctx context.Context, t calfeed.FeedTask, want Snapshot, li
 	return r.w.Store.SaveLink(ctx, r.c.ID, nl)
 }
 
-// remove deletes the event of a task that left the push set.
+// remove deletes the event of a task that left the push set, or that goes to
+// another calendar now. An old calendar that can no longer be written keeps
+// the event: its link is forgotten, and the connection goes on syncing.
 func (r *cycle) remove(ctx context.Context, link *Link) error {
+	err := r.removeEvent(ctx, link)
+	switch reason := reasonOf(err); {
+	case err == nil:
+		r.counts.Removed++
+	case !r.inPlace(link) && (reason == ReasonWriteRefused || reason == ReasonCalendarReadOnly):
+		r.w.Logger().Warn("calendar sync: event left in a read-only calendar", "connection", r.c.ID, "calendar", r.calendarOf(link), "reason", reason)
+	default:
+		return err
+	}
+	delete(r.links, link.TaskID)
+	delete(r.byHref, r.tr.key(link.Href))
+	return r.w.Store.DeleteLink(ctx, r.c.ID, link.TaskID)
+}
+
+// removeEvent deletes a link's event; one that is gone already is fine.
+func (r *cycle) removeEvent(ctx context.Context, link *Link) error {
 	status, err := r.tr.remove(ctx, link.Href, link.ETag)
 	if err != nil {
 		return err
@@ -454,8 +472,5 @@ func (r *cycle) remove(ctx context.Context, link *Link) error {
 	if status != http.StatusNotFound && (status < 200 || status > 299) {
 		return writeError(status)
 	}
-	r.counts.Removed++
-	delete(r.links, link.TaskID)
-	delete(r.byHref, r.tr.key(link.Href))
-	return r.w.Store.DeleteLink(ctx, r.c.ID, link.TaskID)
+	return nil
 }

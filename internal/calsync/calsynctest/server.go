@@ -489,8 +489,13 @@ func (s *Server) report(w http.ResponseWriter, base string, c *Calendar, body []
 	switch {
 	case root.Is(caldav.NSCalDAV, "calendar-query"):
 		from, to := timeRange(root.Child(caldav.NSCalDAV, "filter"))
+		listed := 0
 		for _, m := range sortedMembers(c) {
 			if o := c.objects[m]; inRange(o.Data, from, to) {
+				if listed++; s.Limit > 0 && listed > s.Limit {
+					inner.WriteString(cutShort(base))
+					break
+				}
 				inner.WriteString(response(base+url.PathEscape(m), objectProps(o, data)))
 			}
 		}
@@ -616,6 +621,10 @@ func (s *Server) object(w http.ResponseWriter, r *http.Request, c *Calendar, id,
 			w.WriteHeader(http.StatusNoContent)
 		}
 	case http.MethodDelete:
+		if c.ReadOnly {
+			http.Error(w, "read-only", http.StatusForbidden)
+			return
+		}
 		if o == nil {
 			http.NotFound(w, r)
 			return
