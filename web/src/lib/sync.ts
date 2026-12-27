@@ -36,7 +36,6 @@ import { holdLiveSnapshots } from './liveSnapshot'
 import { markFirstSyncIdle, perfMarkAfterPaint, REMOTE_APPLIED } from './perfMarks'
 import { planBatches } from './outboxBatches'
 import { quiet, registerStream } from './quietStreams'
-import { foldStrayAppends } from './hupo/strayAppends'
 
 /** Poll interval while the live channel is disconnected (the historical default). */
 const INTERVAL_MS = 30_000
@@ -456,7 +455,8 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // the next round of this loop.
       await normalizeOnSight(incoming)
       alive()
-      await foldStrayAppends()
+      // Loaded on demand (first-load budget); without the file, the next exchange tries again.
+      await import('./hupo/strayAppends').then((m) => m.foldStrayAppends(), () => undefined)
       alive()
       const restored = await generationChanged(res.generation)
       alive()
