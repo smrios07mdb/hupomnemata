@@ -27,15 +27,17 @@ export function neverArrived(a: Attachment, state: AttachmentState): boolean {
  * about once, and again when the server marks it anew or after a restore.
  */
 export function useFilesGone(rows: Attachment[], blobs: ReadonlyMap<string, unknown>): ReadonlySet<string> {
-  const log = useLiveQuery(async () => ({
+  // A file this device holds opens from here, so the server's copy does not matter.
+  const files = rows.filter((a) => !a.url && a.uploaded_at && !blobs.has(a.id)).map((a) => `${a.id} ${a.uploaded_at}`).join(',')
+  const any = files !== ''
+  // Nothing to ask about reads nothing from the database.
+  const log = useLiveQuery(async () => any ? {
     // While changes wait to be sent (as after a restore), the server may not know an entry yet.
     sent: (await db.outbox.count()) === 0,
     generation: await getMeta<string>('generation', ''),
-  }), [])
+  } : undefined, [any])
   const sent = log?.sent ?? false
   const generation = log?.generation ?? ''
-  // A file this device holds opens from here, so the server's copy does not matter.
-  const files = rows.filter((a) => !a.url && a.uploaded_at && !blobs.has(a.id)).map((a) => `${a.id} ${a.uploaded_at}`).join(',')
   const answers = useRef(new Map<string, { asked: string; gone: boolean }>())
   const [gone, setGone] = useState(NONE)
   useEffect(() => {

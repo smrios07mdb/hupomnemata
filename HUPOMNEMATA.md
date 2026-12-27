@@ -175,6 +175,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/app/task-detail/AttachmentsRow.tsx`: an import; in the list, `useFilesGone`, the `gone` check in `open` and in `missing`, the words for a file that never arrived, and the meta line that wraps; in `CommentAttachments`, the same check and words on the chip and in `open`.
   - `internal/sync/apply.go`: `hupoOriginalsFirst` around the ops loop. `internal/sync/attachments.go`: `hupoSharedSource` in `checkSharedFile`.
   - `web/src/lib/outboxBatches.ts`: `file_id` in `PARENTS`, and its comment.
+  - `web/src/test-setup.ts`: the missing-file `HEAD` is answered before the network guard records it.
   - `web/src/locales/`: "Not on the server" and "This file is not on the server. You may need to add it again." in each catalog.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
