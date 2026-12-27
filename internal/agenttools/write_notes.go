@@ -47,7 +47,7 @@ func init() {
 
 	register(tool{def: func(Caller) Definition {
 		return writeDef("update_note", "Update a note",
-			"Change a standalone note's title, project, labels or text. description replaces the whole text and needs base_version, the body_version get_note returned: when the note changed since, the call is refused with body_changed; read it again and retry. To add text at the end without replacing anything, use append_to_note."+linkHowTo,
+			"Change a standalone note's title, project, labels or text. description replaces the whole text, the lines get_note shows under appended included (keep in it what should stay), and needs base_version, the body_version get_note returned: when the note changed since, the call is refused with body_changed; read it again and retry. To add text at the end without replacing anything, use append_to_note."+linkHowTo,
 			object([]string{"id"}, map[string]any{
 				"id":           map[string]any{"type": "string", "description": "Note id."},
 				"title":        noteTitleProp,

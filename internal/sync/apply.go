@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // apply is Apply and ApplyStrict: it validates the batch, then in one
@@ -76,6 +77,13 @@ func (s *Service) apply(ctx context.Context, userID string, ops []Op, strict boo
 	if err := checkBodyVersion(ctx, tx, b.acc, ops); err != nil {
 		return ApplyResult{}, err
 	}
+	covered, err := b.hupoCoveredAppends(ops)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	// Clipped: ops may be the front of a longer slice (agenttools.applyOps), and
+	// appending in place would write over the next batch.
+	ops = append(slices.Clip(ops), covered...)
 	for _, op := range hupoOriginalsFirst(b.rs, ops) {
 		if err := b.applyOne(op); err != nil {
 			return b.res, err

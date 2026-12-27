@@ -1,0 +1,1 @@
+- **A note an assistant tidies no longer repeats old lines.** A line it had added while your apps were closed came back after the rewrite, so it showed twice or returned after being removed.

@@ -29,7 +29,7 @@ export function readRewrite(id: string, prefix: string, it: Args, overlay: Propo
 /** Refuses the call when one of the notes changed since the version it was read at. */
 export function checkRewrites(list: Rewrite[]): void {
   for (const { task, version } of list) {
-    const current = bodyVersion(task._clock as Clock | undefined).version
+    const current = bodyVersion(task._clock as Clock | undefined, task.appends).version
     if (current === version) continue
     throw new ToolError('body_changed', 'the note\'s text changed since you read it (on a device or by another call); nothing was changed. Read it again with get_note (kind task) and retry with its body_version.',
       { current_version: current, id: field(task, 'id'), kind: 'task' })

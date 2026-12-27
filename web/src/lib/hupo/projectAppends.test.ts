@@ -113,6 +113,27 @@ describe('a line added to a project note', () => {
   })
 })
 
+describe('a rewrite of a project note with a waiting line', () => {
+  // The server empties the lines the rewrite had read (internal/sync/hupo_covered_appends.go).
+  it.each(['closed', 'had merged the line'])('shows the rewrite alone on a phone that %s', async (phoneWas) => {
+    const phone = device('phone')
+    const laptop = device('laptop')
+    const id = await project(laptop)
+    await type(laptop, id, 'Plan.')
+    await settle(laptop, phone)
+    push(added(id, 'x1', 'added line'))
+    if (phoneWas !== 'closed') await sync(phone)
+    const ts = Date.now() + 5000
+    for (const [field, value] of [['description', 'Plan, added line'], ['appends.x1', '']]) {
+      push({ id: crypto.randomUUID(), entity: 'project', entityId: id, field, value, ts, device: 'agent:t1' })
+    }
+    await settle(laptop, phone)
+    await on(phone, () => foldNote('project', id))
+    await settle(laptop, phone)
+    for (const d of [laptop, phone]) expect((await read(d, id)).description, d.name).toBe('Plan, added line')
+  })
+})
+
 describe('an older app', () => {
   /** Stores what an app from before this change keeps of the op: a plain key of the row, its cursor past it. */
   async function oldAppReceives(dev: Device, op: Op): Promise<void> {

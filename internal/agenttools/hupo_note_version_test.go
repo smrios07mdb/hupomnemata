@@ -2,9 +2,11 @@ package agenttools
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -209,5 +211,205 @@ func TestProjectAppendKeepsTyping(t *testing.T) {
 				t.Fatalf("the same append_id again: %v", err)
 			}
 		})
+	}
+}
+
+// addLine appends to the note of kind/id as an assistant does.
+func (f *fixture) addLine(c Caller, kind, id, text, appendID string) error {
+	name, a := "update_project", map[string]any{"id": id, "append_description": text, "append_id": appendID}
+	if kind != "project" {
+		key := map[string]string{"task": "task_id", "note": "note_id"}[kind]
+		name, a = "append_to_note", map[string]any{key: id, "text": text, "append_id": appendID}
+	}
+	_, err := f.call(c, name, a)
+	return err
+}
+
+// readNote is get_note: the version and the waiting lines' text.
+func (f *fixture) readNote(c Caller, kind, id string) (version string, waiting []string) {
+	f.t.Helper()
+	n := asJSON(f.t, f.mustCall(c, "get_note", map[string]any{"id": id, "kind": kind}))["note"].(map[string]any)
+	for _, a := range n["untrusted_text"].(map[string]any)["appended"].([]any) {
+		waiting = append(waiting, a.(map[string]any)["text"].(string))
+	}
+	return n["body_version"].(string), waiting
+}
+
+// rewrite replaces the whole note of kind/id.
+func (f *fixture) rewrite(c Caller, kind, id, text, version string) error {
+	name, a := rewriteArgs(kind, id, text, version)
+	if kind == "note" {
+		name = "update_note"
+	}
+	_, err := f.call(c, name, a)
+	return err
+}
+
+func (f *fixture) noteWith(kind, id, text string) {
+	f.t.Helper()
+	switch kind {
+	case "task":
+		f.task("u1", id, "Fence", map[string]any{"description": text})
+	case "project":
+		f.put("u1", "project", id, map[string]any{"name": "Fence", "position": 1, "created_at": 1, "description": text})
+	default:
+		f.put("u1", "note", id, map[string]any{"title": "Fence", "position": 1, "created_at": 1, "description": text})
+	}
+}
+
+// A rewrite takes the place of the lines no device has merged yet: the note
+// reads as written, with no line twice and none back.
+func TestRewriteReplacesWaitingLines(t *testing.T) {
+	for _, kind := range []string{"task", "project", "note"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			c := agent("u1")
+			f.noteWith(kind, "x", "first")
+			for i, line := range []string{"keep me", "remove me"} {
+				if err := f.addLine(c, kind, "x", line, fmt.Sprintf("a%d", i)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			version, waiting := f.readNote(c, kind, "x")
+			if strings.Join(waiting, ",") != "keep me,remove me" {
+				t.Fatalf("waiting = %v", waiting)
+			}
+			if err := f.rewrite(c, kind, "x", "first\n\nkeep me", version); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.shownNote("u1", kind, "x"); got != "first\n\nkeep me" {
+				t.Fatalf("note = %q", got)
+			}
+			if _, waiting := f.readNote(c, kind, "x"); len(waiting) != 0 {
+				t.Fatalf("still waiting: %v", waiting)
+			}
+			// A late retry of the append does not bring the line back.
+			if err := f.addLine(c, kind, "x", "remove me", "a1"); toolCode(err) != opsync.ReasonAppendTaken {
+				t.Fatalf("retry: %v", err)
+			}
+		})
+	}
+}
+
+// A line can reach the server with an earlier time than the text already there
+// (a device whose clock is behind, or one that was offline). The writer has not
+// read it, so the rewrite is refused and the line stays.
+func TestRewriteKeepsALineItDidNotRead(t *testing.T) {
+	for _, kind := range []string{"task", "project", "note"} {
+		for _, when := range []string{"before the plan", "between plan and write"} {
+			t.Run(kind+" "+when, func(t *testing.T) {
+				f := newFixture(t)
+				c := agent("u1")
+				f.noteWith(kind, "x", "first")
+				version, _ := f.readNote(c, kind, "x")
+				arrive := func() {
+					op := opsync.Op{ID: ids.New(), Entity: kind, EntityID: "x", Field: "appends.late", Value: raw("from the phone"), TS: 1000, Device: "phone"}
+					if _, err := f.sync.ApplyStrict(context.Background(), "u1", []opsync.Op{op}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				var err error
+				if when == "before the plan" {
+					arrive()
+					err = f.rewrite(c, kind, "x", "assistant", version)
+				} else {
+					name, a := rewriteArgs(kind, "x", "assistant", version)
+					if kind == "note" {
+						name = "update_note"
+					}
+					p, planErr := f.reg.Plan(context.Background(), c, name, raw(a), nil)
+					if planErr != nil {
+						t.Fatal(planErr)
+					}
+					arrive()
+					_, err = f.reg.Apply(context.Background(), c, p.Changes)
+				}
+				if toolCode(err) != "body_changed" {
+					t.Fatalf("err = %v", err)
+				}
+				if got := f.shownNote("u1", kind, "x"); got != "first\n\nfrom the phone" {
+					t.Fatalf("note = %q", got)
+				}
+				// Read again, now with the line, and the rewrite goes through.
+				version, _ = f.readNote(c, kind, "x")
+				if err := f.rewrite(c, kind, "x", "assistant", version); err != nil {
+					t.Fatal(err)
+				}
+				if got := f.shownNote("u1", kind, "x"); got != "assistant" {
+					t.Fatalf("after: %q", got)
+				}
+			})
+		}
+	}
+}
+
+// get_task's version covers the waiting lines, so it shows their text.
+func TestGetTaskShowsWaitingLines(t *testing.T) {
+	f := newFixture(t)
+	c := agent("u1")
+	f.noteWith("task", "x", "first")
+	read := func() (map[string]any, []any) {
+		task := asJSON(t, f.mustCall(c, "get_task", map[string]any{"id": "x"}))["task"].(map[string]any)
+		list, _ := task["untrusted_text"].(map[string]any)["appended"].([]any)
+		return task, list
+	}
+	if _, list := read(); list != nil {
+		t.Fatalf("appended without a waiting line: %v", list)
+	}
+	if err := f.addLine(c, "task", "x", "added", "a1"); err != nil {
+		t.Fatal(err)
+	}
+	task, list := read()
+	if len(list) != 1 || list[0].(map[string]any)["text"] != "added" || list[0].(map[string]any)["id"] != "a1" {
+		t.Fatalf("appended = %v", list)
+	}
+	if got := task["untrusted_text"].(map[string]any)["description"]; got != "first" {
+		t.Fatalf("description = %q", got)
+	}
+	if err := f.rewrite(c, "task", "x", "tidied", task["body_version"].(string)); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.shownNote("u1", "task", "x"); got != "tidied" {
+		t.Fatalf("note = %q", got)
+	}
+}
+
+// A call of more than one batch: the lines a rewrite clears in the first batch
+// must not take the place of the ops of the next one, which shares its array.
+func TestRewriteAcrossBatchesStoresEveryOp(t *testing.T) {
+	f := newFixture(t)
+	c := agent("u1")
+	const tasks = 400 // three fields each: more than one batch
+	id := func(i int) string { return fmt.Sprintf("t%03d", i) }
+	for i := range tasks {
+		f.task("u1", id(i), "Task", map[string]any{"description": "first"})
+	}
+	for _, a := range []string{"a1", "a2"} {
+		if err := f.addLine(c, "task", id(0), "line "+a, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := opsync.WithBodyVersion(context.Background(), "task", id(0), f.bodyVersion("u1", "task", id(0)))
+	var ops []opsync.Op
+	ts := f.reg.opTS()
+	for i := range tasks {
+		for field, v := range map[string]any{"title": "New " + id(i), "description": "text " + id(i), "priority": 2} {
+			ops = append(ops, opsync.Op{ID: ids.New(), Entity: "task", EntityID: id(i), Field: field, Value: raw(v), TS: ts, Device: c.Device()})
+		}
+	}
+	if len(ops) <= opsync.MaxOpsPerRequest {
+		t.Fatalf("one batch only: %d ops", len(ops))
+	}
+	if _, err := f.reg.applyOps(ctx, "u1", ops); err != nil {
+		t.Fatal(err)
+	}
+	for i := range tasks {
+		got := f.entity("u1", "task", id(i))
+		if got.String("title") != "New "+id(i) || got.String("description") != "text "+id(i) || string(got["priority"]) != "2" {
+			t.Fatalf("task %s: %q, %q, priority %s", id(i), got.String("title"), got.String("description"), got["priority"])
+		}
+	}
+	if got := f.shownNote("u1", "task", id(0)); got != "text "+id(0) {
+		t.Fatalf("note = %q", got)
 	}
 }
