@@ -4,9 +4,9 @@
 // passes them. So the device records the kinds it knows. After an update that
 // adds one, the sync loop asks once for the past ops of the new kinds only.
 import { db, getMeta, setMeta } from '../db'
+import { KNOWN_KINDS_META } from '../sync'
 import { ENTITIES, type SyncResponse } from '../types'
 
-const KNOWN = 'knownKinds'
 const PROGRESS = 'pastKindsAfter'
 
 /** The kinds that came after this fork's first build, for a device that recorded none yet. */
@@ -18,14 +18,12 @@ type PastKindsPage = NonNullable<SyncResponse['pastKinds']>
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k) => b.includes(k))
 
-/** What to ask for with this exchange, or undefined when the device has every kind it knows. */
-export async function pastKindsWanted(cursor: number): Promise<PastKinds | undefined> {
-  const known = await getMeta<string[] | null>(KNOWN, null)
-  if (known && same(known, ENTITIES)) return undefined
+/** What to ask for with this exchange, or undefined when nothing is missing. The sync loop calls it past cursor 0 only. */
+export async function pastKindsWanted(): Promise<PastKinds | undefined> {
+  const known = await getMeta<string[] | null>(KNOWN_KINDS_META, null)
   const had = known ?? ENTITIES.filter((k) => !SINCE_FIRST_BUILD.includes(k))
   const kinds = ENTITIES.filter((k) => !had.includes(k))
-  // From cursor 0 the regular pull brings every kind.
-  if (cursor === 0 || kinds.length === 0) {
+  if (kinds.length === 0) {
     await finish()
     return undefined
   }
@@ -42,7 +40,7 @@ export async function pastKindsApplied(asked: PastKinds | undefined, page: PastK
 
 async function finish(): Promise<void> {
   await db.transaction('rw', db.meta, async () => {
-    await setMeta(KNOWN, [...ENTITIES])
+    await setMeta(KNOWN_KINDS_META, [...ENTITIES])
     await db.meta.delete(PROGRESS)
   })
 }

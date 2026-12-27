@@ -49,6 +49,14 @@ const EVENTS_PATH = '/api/v1/sync/events'
 /** Meta key: this device is making its first copy of the account (notes-compaction-at-scale D3). */
 export const FIRST_COPY_META = 'firstCopy'
 
+/** Meta key: the entity kinds this device's data covers (hupo/pastKinds). */
+export const KNOWN_KINDS_META = 'knownKinds'
+
+async function knowsEveryKind(): Promise<boolean> {
+  const known = await getMeta<string[]>(KNOWN_KINDS_META, [])
+  return known.length === ENTITIES.length && ENTITIES.every((k) => known.includes(k))
+}
+
 interface Snapshot {
   state: SyncState
   pending: number
@@ -367,9 +375,10 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // (notes-compaction-at-scale D3); kept across reloads until it ends.
       if (cursor === 0 && !(await getMeta<boolean>(FIRST_COPY_META, false))) await setMeta(FIRST_COPY_META, true)
       const firstCopy = await getMeta<boolean>(FIRST_COPY_META, false)
-      // Loaded on demand (first-load budget); without the file, a later exchange asks.
-      const past = await import('./hupo/pastKinds').catch(() => undefined)
-      const pastKinds = await past?.pastKindsWanted(cursor)
+      // Loaded on demand, only after an update that brought new kinds; without the
+      // file, a later exchange asks. From cursor 0 the regular pull brings every kind.
+      const past = cursor === 0 || await knowsEveryKind() ? undefined : await import('./hupo/pastKinds').catch(() => undefined)
+      const pastKinds = await past?.pastKindsWanted()
       alive()
       const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy, pastKinds)
       alive()
@@ -516,6 +525,7 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
         continue
       }
       alive()
+      if (cursor === 0) await setMeta(KNOWN_KINDS_META, [...ENTITIES])
       await setMeta('cursor', res.cursor)
       await past?.pastKindsApplied(pastKinds, page)
       if (firstCopy && !res.hasMore) await setMeta(FIRST_COPY_META, false)
