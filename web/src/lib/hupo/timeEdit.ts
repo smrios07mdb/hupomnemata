@@ -54,8 +54,8 @@ export function editedTimes(entry: Pick<TimeEntry, 'started_at' | 'ended_at'>, s
     if (running) to = dayOf(now) > dayOf(from) ? first(from, end) : onDay(from, end)
     else if (crosses) {
       to = first(from, end)
-      // An end that has passed does not move to a time still to come: on the day the entry began it is before the start, and refused.
-      if (!newStart && ended_at <= now && to > now + ROUNDING_MS) to = onDay(from, end)
+      // An end that has passed, or is now rounded up, does not move to a time still to come: on the day the entry began it is before the start, and refused.
+      if (!newStart && ended_at <= now + ROUNDING_MS && to > now + ROUNDING_MS) to = onDay(from, end)
     } else to = onDay(ended_at, end)
   }
   // Two clock times say less than a day: a timer left on until the next day is cut back.
