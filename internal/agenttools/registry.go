@@ -264,6 +264,9 @@ func (r *Registry) userDay(ctx context.Context, uid string) string {
 // New wires a Registry.
 func New(syncSvc *opsync.Service, opts Options) *Registry {
 	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, userToday: opts.UserToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, applied: opts.Applied}
+	if r.today0 == nil {
+		r.today0 = func() string { return r.now().Local().Format("2006-01-02") }
+	}
 	if r.now == nil {
 		r.now = time.Now
 	}

@@ -19,7 +19,7 @@ import (
 // TestNoServerPathReplaysEnvelope until it is reviewed and added here.
 var serverWriters = map[string]string{
 	"internal/a2a/worker.go":            "agent comments: the body is the message an agent sent, never a stored value",
-	"internal/agenttools/apply.go":      "MCP and assistant writes: values are the caller's, client-sealed envelopes keep their stamp (D3)",
+	"internal/agenttools/hupo_apply.go": "MCP and assistant writes (apply.go, fork change hupo-habit-pause): values are the caller's, client-sealed envelopes keep their stamp (D3)",
 	"internal/calsync/cycle.go":         "calendar sync: values come from the external calendar, in plaintext",
 	"internal/demo/seed.go":             "demo data: plaintext fixtures, never on an encrypted account",
 	"internal/email/process.go":         "tasks from email: plaintext from the message",

@@ -320,10 +320,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	if len(refused) > 0 {
 		return Plan{}, forbidden(refused)
 	}
-	if err := r.checkRewrites(ctx, c, "task", cs); err != nil {
-		return Plan{}, err
-	}
-	if err := r.checkTaskParents(ctx, snap, cs); err != nil {
+	if err := firstErr(r.checkRewrites(ctx, c, "task", cs), r.checkTaskParents(ctx, snap, cs)); err != nil {
 		return Plan{}, err
 	}
 	if err := r.checkBlockers(ctx, c, snap, blockers, nil); err != nil {
