@@ -197,7 +197,7 @@ Each stored occurrence SHALL carry the summary, location, start and end, whether
 - **THEN** it has no `rev` and no `access`
 
 ### Requirement: Devices cache events for offline display
-A device SHALL keep the occurrences and subscriptions it last fetched in local storage and render the calendar views from that cache, so Day, Week, Plan, Month and Year open offline with the events as of the last refresh. The device SHALL refresh the cache when a calendar view opens and the cache is older than 10 minutes or does not cover the view's days, when the server signals a change over the live channel, and when the connection returns; it SHALL fetch other date ranges on demand while online. A range of up to 92 days SHALL be fetched padded by up to 28 days on each side within 92 days; a wider range (several months, a year) SHALL be fetched as asked, at most 373 days, as consecutive requests of at most 92 days whose occurrences and subscriptions are merged by id and replace the cache together. A failed request SHALL keep the previous cache. The cache is per device and never synced.
+A device SHALL keep the occurrences and subscriptions it last fetched in local storage and render the calendar views from that cache, so Day, Week, Plan, Month and Year open offline with the events as of the last refresh. The device SHALL refresh the cache when a calendar view opens and the cache is older than 10 minutes or does not cover the view's days, when the server signals a change over the live channel, and when the connection returns; it SHALL fetch other date ranges on demand while online. A range of up to 92 days SHALL be fetched padded by up to 28 days on each side within 92 days; a wider range (several months, a year) SHALL be fetched as asked, at most 373 days, as consecutive requests of at most 92 days whose occurrences and subscriptions are merged by id and replace the cache together. A range asked for while another loads SHALL be loaded too, not dropped: the device SHALL then hold both, without the days between them, at most the three ranges asked for last. A failed request SHALL keep the previous cache, and SHALL NOT drop another range: the newest range asked for that the device does not hold SHALL then be requested on its own. The cache is per device and never synced.
 
 #### Scenario: Open the week offline
 - **WHEN** the device is offline and the user opens the Week view
@@ -218,6 +218,14 @@ A device SHALL keep the occurrences and subscriptions it last fetched in local s
 #### Scenario: A year in pieces
 - **WHEN** the Year of 2026 opens with no cache
 - **THEN** the device requests 1 January to 2 April, 3 April to 3 July, 4 July to 3 October and 4 October to 31 December, stores each event once, and the cache covers the year
+
+#### Scenario: Two ranges at once
+- **WHEN** a view asks for a range months away while another range is still loading
+- **THEN** both ranges are loaded and their events are shown
+
+#### Scenario: One of two ranges fails
+- **WHEN** the request for one range fails while another range is waiting
+- **THEN** the waiting range is still requested and its events are shown
 
 ### Requirement: Events drawn in Day and Week
 The Day and Week views SHALL draw each timed occurrence as a block between its start and end in the viewer's zone, and each all-day or multi-day occurrence as a chip in the all-day row, on each day it covers. An event block SHALL be told apart from a task block by its shape, never by colour alone: it SHALL use the surface as its fill with a 1 px outline in its calendar's colour meeting 3:1 against the surface, its summary in the strong text tone, and no completion circle, while task blocks use a hue fill and begin with their completion circle. A block SHALL show the summary and, on hover or focus, the time, location and calendar name. A free (transparent) occurrence SHALL be drawn as a dashed outline in the muted tone only. The all-day row SHALL show at most three chips and rows per day; a day with more SHALL show the first three and a "+N more" control that expands that day's row on this device, remembered per device and never synced.

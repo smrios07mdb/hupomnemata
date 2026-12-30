@@ -19,6 +19,7 @@ import { openTaskPanel } from '../panel'
 import { navigate } from '../router'
 import { useToday, useViewerZone } from '../useViews'
 import { AgendaEvent, useTodayCalendar } from './TodayAgenda'
+import { NotSavedMark } from '../hupo/NotSavedMark'
 import { useColorBy } from './colorByControls'
 import { useNowMinutes } from './useNowMinutes'
 
@@ -110,6 +111,7 @@ function ScheduleRow({ item, now, hue, subName, zone, cal }: {
         {when}
         <span aria-hidden className={ev.free ? 'ui-block-dot invisible' : 'ui-block-dot'} />
         <span className="min-w-0 flex-1 truncate">{ev.summary || t('Busy')}</span>
+        <NotSavedMark ev={ev} />
       </AgendaEvent>
     )
   }

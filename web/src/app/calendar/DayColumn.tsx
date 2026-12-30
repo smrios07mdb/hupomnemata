@@ -31,6 +31,7 @@ import { ProjectedItem } from './projections'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, resizeZone, useGridScale, type Preview } from './grid'
+import { NotSavedMark } from '../hupo/NotSavedMark'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 /** The hue of a task under the device's Colour by (calendar-clarity D3). */
@@ -623,6 +624,7 @@ function OverflowStack({ o, day, taskMap, selectedId, expanded, setExpanded, onS
                 <li key={id} data-overflow-event={ev.event.id} className="flex gap-1 truncate px-1 py-0.5 text-meta text-muted">
                   <span className="text-hint tabular-nums">{formatTime(ev.start)}</span>
                   <span className="truncate">{ev.event.summary || t('Busy')}</span>
+                  <NotSavedMark ev={ev.event} />
                 </li>
               )
             }
