@@ -181,7 +181,7 @@ Right after an upgrade, an event becomes editable once the next check has read i
 
 **Your calendar is the truth.** A change is written only if the event is still the version you saw. If it was changed in another app in the meantime, nothing is written: the event goes back to how your calendar holds it and a message says your edit was not applied. Do it again on the fresh event. An event deleted in the calendar disappears with a message.
 
-**Offline**, your changes are kept on the device, drawn as saving, and sent once it is back online, one request per event however many times you moved it. A change the calendar refuses is undone with the reason. A change that fails while you are online (the calendar does not answer) shows **Not saved to your calendar** in its popover with **Retry** and **Discard**.
+**Offline**, your changes are kept on the device, drawn as saving, and sent once it is back online, one request per event however many times you moved it. A change the calendar refuses is undone with the reason. A change that fails while you are online (the calendar does not answer) marks the event, and its popover shows **Not saved to your calendar** with **Retry** and **Discard**. A delete that fails shows the event again.
 
 ### Let assistants edit events
 

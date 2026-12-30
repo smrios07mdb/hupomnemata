@@ -1,0 +1,1 @@
+- **Calendar events stay on screen, and a failed delete says so.** Moving quickly to a far week or month could leave it without events, and an event whose delete failed stayed hidden. Both weeks now load, and the event comes back marked not saved, with Retry and Discard.

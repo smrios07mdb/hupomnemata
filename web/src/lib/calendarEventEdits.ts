@@ -2,7 +2,8 @@
 // design D6). Events are server data, never ops: an edit patches the cached row at once and
 // queues one command per event in `eventOutbox`; commands go to the server one at a time,
 // which answers with the event as the calendar now holds it. A refusal restores the event and
-// says why; a failure while online stays visible with Retry and Discard. A request that got no
+// says why; a failure while online stays visible with Retry and Discard (a failed delete draws
+// the event again). A request that got no
 // answer is checked with the server first (lib/hupo/eventEdits.ts). Loaded with the calendar
 // view (and by refreshEvents when a command is queued), never on the first load.
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,7 +11,8 @@ import { api, ApiError, isNetworkError } from './api'
 import { db } from './db'
 import { resettable } from './moduleState'
 import { refreshEvents } from './calendarFeeds'
-import { carryOn, commandFor, currentEvent, fateOf, hide, showOnly, undoDelete, type KeptCommand } from './hupo/eventEdits'
+import { failedDeleteView } from './hupo/eventCache'
+import { carryOn, changedBeforeDelete, commandFor, currentEvent, fateOf, hide, showOnly, undoDelete, type KeptCommand } from './hupo/eventEdits'
 import { t } from './i18n'
 import type { CalendarEvent, CalendarEventAccess, CalendarEventPatch, EventCommand } from './types'
 
@@ -67,7 +69,9 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
       await db.eventOutbox.put(cmd)
     } else {
       const base = existing?.base ?? current
-      const patch: EventChange = del ? { delete: true } : { ...(existing && !('delete' in existing.patch) ? existing.patch : {}), ...change }
+      // Over a delete that failed, what was changed before it still has to arrive.
+      const unsent = existing && ('delete' in existing.patch ? changedBeforeDelete(existing) : existing.patch)
+      const patch: EventChange = del ? { delete: true } : { ...unsent, ...change }
       // After an unanswered request, going back to the start is still a change to send.
       if (!del && !existing?.tried?.length && returnsTo(base, patch as CalendarEventPatch)) await db.eventOutbox.delete(key)
       else {
@@ -252,12 +256,13 @@ async function sendOne(cmd: KeptCommand): Promise<boolean> {
 
 /** A request ended without success: keep the command, with what waited behind it. */
 async function hold(key: string, tried: KeptCommand['tried'], failed?: string): Promise<void> {
-  await db.transaction('rw', [db.eventOutbox], async () => {
+  await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
     const latest: KeptCommand | undefined = await db.eventOutbox.get(key)
     if (!latest) return
     const patch = 'delete' in latest.patch ? latest.patch : { ...latest.patch, ...latest.next }
     const cmd: KeptCommand = { ...latest, patch, next: undefined, tried, sending: false, failed }
     await db.eventOutbox.put(cmd)
+    if (failed && 'delete' in patch) await showOnly(failedDeleteView(cmd))
   })
 }
 
@@ -297,7 +302,7 @@ async function settle(cmd: KeptCommand, err?: unknown): Promise<void> {
   // A 409 while the server still lists the old version: it has not read the calendar again.
   if (fate.at === 'unknown' || (fate.at === 'unsent' && (status === 409 || !REFUSED.has(status)))) {
     // In one transaction, so Undo cannot land between the look and the mark.
-    await db.transaction('rw', [db.eventOutbox], async () => {
+    await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
       if (await undoneMeanwhile(cmd)) await hold(cmd.key, cmd.tried)
       else if (err !== undefined) await fail(cmd, err, cmd.tried)
     })
@@ -351,7 +356,16 @@ async function restore(cmd: EventCommand): Promise<void> {
 
 /** Send a failed command again. */
 export async function retryEventEdit(key: string): Promise<void> {
-  await db.eventOutbox.update(key, { failed: undefined, sending: false, notBefore: Date.now() })
+  await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    const cmd = await db.eventOutbox.get(key)
+    if (!cmd) return
+    await db.eventOutbox.update(key, { failed: undefined, sending: false, notBefore: Date.now() })
+    // A delete on its way is not on screen.
+    if ('delete' in cmd.patch) {
+      await hide(cmd.base)
+      await db.calendarEvents.delete(cmd.eventId)
+    }
+  })
   await flushEventEdits()
 }
 
