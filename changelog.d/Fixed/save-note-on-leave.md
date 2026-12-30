@@ -1,0 +1,1 @@
+- **Note text typed just before the app closes is no longer lost.** After a reload, a closed tab or a closed phone app, the last words in a task, project or note text are there at the next start, together with edits from your other devices.

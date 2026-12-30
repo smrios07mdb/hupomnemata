@@ -30,6 +30,7 @@ const ACCOUNT_DATA: Record<string, string> = {
   'ot.quickAddDraft.sheet': '{"value":"Pay rent","notes":"IBAN"}',
   'ot.quickAddDraft.palette': '{"value":"Book flights"}',
   'opentodo.hupo.unsavedTitles': '[{"id":"t1","plan":{"patch":{"title":"Ask about the raise"},"labels":[],"reminders":[]},"was":"[]"}]',
+  'opentodo.hupo.unsavedNotes': '[{"entity":"task","id":"t1","doc":"y1:AAA=","at":1}]',
 }
 
 function store() {

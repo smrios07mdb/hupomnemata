@@ -26,6 +26,7 @@ import { foldNote, mutateMany, saveNote, type Change, type PushTiming } from '..
 import { activeBody, activeBodyName, decodeDoc, docBytes, encodeDoc, MAX_DOC_CHARS, renderMarkdown, toModel, WARN_DOC_CHARS } from '../lib/richtext'
 import { appLinkStops, applyBody, createState, insertBlocks, linkHrefAt, linkSpaceKey, pastedText, pmToModel, remoteKey, schema, writeBody, type EditorHooks } from '../lib/richtextEditor'
 import { pushPendingNotes } from '../lib/sync'
+import { whileKept } from '../lib/hupo/noteJournal'
 import { useMe } from '../lib/timeEntries'
 import type { Suggest } from '../lib/editorSuggest'
 import { suggestKey } from '../lib/editorSuggest'
@@ -460,7 +461,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
     timer.current = null
     if (!dirty.current || !ydoc.current) return void (push === 'now' && pushPendingNotes())
     dirty.current = false
-    saveNote(entity, taskId, notePatch(), { push }).then(
+    whileKept(entity, taskId, notePatch(), (patch) => saveNote(entity, taskId, patch, { push })).then(
       () => setError(null),
       (err) => setError(err instanceof DocTooLargeError ? err.message : t('Could not save the note: {reason}', { reason: messageOf(err) })),
     )
@@ -546,7 +547,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
     outlineRef.current.onState(v.state)
     size.current = UNKNOWN
     if (autoFocus !== false && !readOnly) focusAt(v, autoFocus)
-    const unwatch = onLeave(() => flush.current('now'))
+    const unwatch = onLeave(() => { sourceRef.current.leave(); flush.current('now') })
     const unlistenTaps = listenLinkTaps(v)
     return () => {
       unlistenTaps()
