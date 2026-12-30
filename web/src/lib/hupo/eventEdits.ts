@@ -7,6 +7,7 @@ import { cachedWindow, MAX_DAYS, requestRanges } from '../calendarFeeds'
 import { addDaysISO, eventPointIn } from '../dates'
 import { db } from '../db'
 import { resettable } from '../moduleState'
+import { windowRanges } from './eventCache'
 import type { CalendarEvent, CalendarEventPatch, CalendarWhen, EventCommand } from '../types'
 
 export type KeptCommand = EventCommand & {
@@ -106,7 +107,7 @@ const BEFORE = 45
 async function listed(base: CalendarEvent, days: string[]): Promise<CalendarEvent | undefined> {
   const around = (before: number, after: number) => days.map((d) => ({ from: addDaysISO(d, -before), to: addDaysISO(d, after) }))
   const shown = await cachedWindow()
-  for (const range of [...around(1, 1), ...around(BEFORE, MAX_DAYS - 1 - BEFORE), ...(shown ? requestRanges(shown) : [])]) {
+  for (const range of [...around(1, 1), ...around(BEFORE, MAX_DAYS - 1 - BEFORE), ...windowRanges(shown).flatMap(requestRanges)]) {
     const res = await api.calendarEvents(range.from, range.to)
     const found = res.events.find((e) => e.subscriptionId === base.subscriptionId && e.uid === base.uid)
     if (found) return found
@@ -154,7 +155,7 @@ export async function carryOn(latest: KeptCommand, event: CalendarEvent, rest: C
 }
 
 /** What was changed before a delete, as the screen showed it: it still has to arrive. */
-function changedBeforeDelete(cmd: KeptCommand, shown: CalendarEvent): CalendarEventPatch {
+export function changedBeforeDelete(cmd: KeptCommand, shown: CalendarEvent = cmd.shown ?? cmd.base): CalendarEventPatch {
   const sent = (cmd.tried ?? []).flatMap((p) => ('delete' in p ? [] : Object.keys(p)))
   const title = sent.includes('summary') || !holds(shown, { summary: cmd.base.summary })
   // The server takes start, end and all-day only together.

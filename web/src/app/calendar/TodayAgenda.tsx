@@ -8,7 +8,7 @@
 import { Suspense, useEffect, useMemo, type ReactNode } from 'react'
 import { lazy } from '../../lib/lazy'
 import { allDayEvents, eventBlocks, formatTime as toHHMM, type EventBlock } from '../../lib/calendar'
-import { cachedWindow, covers, eventsStatus, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
+import { eventsStatus, isFresh, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { formatTime as formatWallTime } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { useCachedEventsWindow, useVisibleCalendarEvents } from '../../lib/liveData'
@@ -21,6 +21,7 @@ import { hueFor } from '../../ui'
 import { useEventDetails } from '../CalendarEvents'
 import { CalendarStatus } from './CalendarStatus'
 import { useNowMinutes } from './useNowMinutes'
+import { NotSavedMark } from '../hupo/NotSavedMark'
 import { resettable } from '../../lib/moduleState'
 
 /** When Today's last fetch failed on this device (D3): no new attempt from Today for STALE_MS. */
@@ -35,8 +36,7 @@ resettable('todayAgenda', resetTodayAgendaFetch)
 /** Make sure the cache holds a fresh copy of today, at most one failed attempt per STALE_MS (D3). */
 async function askForToday(range: DayRange): Promise<void> {
   if (performance.now() - lastMiss < STALE_MS) return
-  const win = await cachedWindow()
-  if (covers(win, range) && Date.now() - win!.fetchedAt < STALE_MS) return
+  if (await isFresh(range)) return
   if (!(await refreshEvents(range))) lastMiss = performance.now()
 }
 
@@ -147,6 +147,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone, hide }: {
                   extra={[t('All day'), sub?.name, ev.free && t('Shown as free')]}>
                   {!ev.free && <span aria-hidden className="ui-block-dot" />}
                   <span className="truncate">{ev.summary || t('Busy')}</span>
+                  <NotSavedMark ev={ev} />
                 </AgendaEvent>
               </li>
             )
@@ -167,6 +168,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone, hide }: {
                   {!ev.free && <span aria-hidden className="ui-block-dot" />}
                   <span className="shrink-0 whitespace-nowrap tabular-nums">{formatWallTime(toHHMM(b.start))}–{formatWallTime(toHHMM(b.end))}</span>
                   <span className="min-w-0 truncate font-medium">{ev.summary || t('Busy')}</span>
+                  <NotSavedMark ev={ev} />
                   {ev.location && <span className="min-w-0 flex-1 truncate text-hint">{ev.location}</span>}
                 </AgendaEvent>
               </li>

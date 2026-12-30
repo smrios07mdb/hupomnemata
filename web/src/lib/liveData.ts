@@ -9,6 +9,7 @@ import { db, getMeta } from './db'
 import { cachedWindow, showEvents, type EventsWindow } from './calendarFeeds'
 import { CALENDAR_COMPLETED_META_KEY, DEFAULT_GRID_PREFS, GRID_PREFS_META_KEY, normalizeGridPrefs, type GridPrefs } from './calendar'
 import { hiddenIn, readCalendarsHidden } from './calendarVisibility'
+import { useNotSavedMarks } from './hupo/notSaved'
 import { useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
 import { compareByPosition } from './ordering'
 import { loadCollapsedSections, loadCompletedInPlace, loadListColumns, loadShowCompleted, loadViewMode, type ProjectViewMode } from './sections'
@@ -129,7 +130,7 @@ export interface VisibleCalendarEvents {
  * and the assistant read the database themselves, so hidden calendars stay busy there.
  */
 export function useVisibleCalendarEvents(): VisibleCalendarEvents {
-  const all = useCalendarEvents()
+  const all = useNotSavedMarks(useCalendarEvents())
   const subs = useCalendarSubscriptions()
   const { hidden } = useHiddenCalendars()
   return useMemo(() => {

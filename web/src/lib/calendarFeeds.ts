@@ -6,6 +6,7 @@
 import { api } from './api'
 import { addDaysISO, daysBetweenISO, logicalToday } from './dates'
 import { db, getMeta, setMeta } from './db'
+import { failedDeleteView, keptRanges, windowRanges } from './hupo/eventCache'
 import type { CalendarEvent, CalendarSubscription, EventCommand } from './types'
 
 const WINDOW_KEY = 'calendar.events.window'
@@ -23,6 +24,8 @@ export interface EventsWindow {
   from: string
   to: string
   fetchedAt: number
+  /** Other ranges held, asked for while this one was loading. */
+  also?: DayRange[]
 }
 
 export interface DayRange {
@@ -34,9 +37,11 @@ export function cachedWindow(): Promise<EventsWindow | null> {
   return getMeta<EventsWindow | null>(WINDOW_KEY, null)
 }
 
-/** True when the cached window holds every day of the range. */
+const within = (ranges: DayRange[], range: DayRange) => ranges.some((r) => r.from <= range.from && r.to >= range.to)
+
+/** True when the cache holds every day of the range. */
 export function covers(win: EventsWindow | null, range: DayRange): boolean {
-  return !!win && win.from <= range.from && win.to >= range.to
+  return within(windowRanges(win), range)
 }
 
 /**
@@ -83,20 +88,59 @@ async function calendarsOn(): Promise<boolean> {
 }
 
 let inflight: Promise<boolean> | null = null
+/** Ranges asked for while the running fetch lasts, oldest first; `again` when it does not load one. */
+let asked: DayRange[] = []
+let again = false
+/** The ranges a device holds at once: the widest view and one more range. */
+const HELD_DAYS = MAX_WINDOW_DAYS + MAX_DAYS
+
+function ask(range: DayRange): void {
+  if (!within(keptRanges(asked, HELD_DAYS), range)) again = true
+  asked.push(fetchRange(range))
+}
+
+/** Fetch these ranges and replace the cache with them. */
+async function load(ranges: DayRange[]): Promise<void> {
+  // One request per piece, in order; an event in two pieces is kept once (by id).
+  const events = new Map<string, CalendarEvent>()
+  const subs = new Map<string, CalendarSubscription>()
+  for (const piece of ranges.flatMap(requestRanges)) {
+    const res = await api.calendarEvents(piece.from, piece.to)
+    for (const ev of res.events) events.set(ev.id, ev)
+    for (const sub of res.subscriptions) subs.set(sub.id, sub)
+  }
+  let queued = 0
+  await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta, db.eventOutbox], async () => {
+    const commands = await db.eventOutbox.toArray()
+    queued = commands.length
+    applyQueued(events, commands)
+    await db.calendarEvents.clear()
+    await db.calendarSubscriptions.clear()
+    await db.calendarEvents.bulkPut([...events.values()])
+    await db.calendarSubscriptions.bulkPut([...subs.values()])
+    const [main, ...also] = ranges
+    await setMeta(WINDOW_KEY, { from: main.from, to: main.to, fetchedAt: Date.now(), ...(also.length ? { also } : {}) } satisfies EventsWindow)
+  })
+  // Queued edits go out after a refresh; the outbox code loads only when there is one.
+  if (queued) void import('./calendarEventEdits').then((m) => m.flushEventEdits())
+}
 
 /**
  * Fetch events for a range (padded) and replace the cache. Without a range, the
- * cached window is refreshed. Failures (offline, an older server) keep the cache and
- * resolve false. While calendars are off nothing is asked, the cache is emptied (no window
- * is kept, so turning them on is picked up by the next call) and it resolves false.
+ * cached window is refreshed. A range asked for while a fetch runs is loaded after it,
+ * with what that one loads, and every caller waits for the last. Failures (offline, an older
+ * server) keep the cache and resolve false. While calendars are off nothing is asked, the cache
+ * is emptied (no window is kept, so turning them on is picked up by the next call) and it
+ * resolves false.
  */
 export async function refreshEvents(range?: DayRange): Promise<boolean> {
+  if (range) ask(range)
   if (inflight) return inflight
   inflight = (async () => {
     try {
       const win = await cachedWindow()
-      const target = range ? fetchRange(range) : win ? { from: win.from, to: win.to } : null
-      if (!target) return false
+      if (!range) asked = [...windowRanges(win), ...asked]
+      if (!asked.length) return false
       // Nothing is asked while calendars are off: the cache is emptied and no window kept, so
       // turning them on is picked up by the next call.
       if (!(await calendarsOn())) {
@@ -107,32 +151,16 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
         })
         return false
       }
-      // One request per piece, in order; an event in two pieces is kept once (by id).
-      const events = new Map<string, CalendarEvent>()
-      const subs = new Map<string, CalendarSubscription>()
-      for (const piece of requestRanges(target)) {
-        const res = await api.calendarEvents(piece.from, piece.to)
-        for (const ev of res.events) events.set(ev.id, ev)
-        for (const sub of res.subscriptions) subs.set(sub.id, sub)
-      }
-      let queued = 0
-      await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta, db.eventOutbox], async () => {
-        const commands = await db.eventOutbox.toArray()
-        queued = commands.length
-        applyQueued(events, commands)
-        await db.calendarEvents.clear()
-        await db.calendarSubscriptions.clear()
-        await db.calendarEvents.bulkPut([...events.values()])
-        await db.calendarSubscriptions.bulkPut([...subs.values()])
-        await setMeta(WINDOW_KEY, { from: target.from, to: target.to, fetchedAt: Date.now() } satisfies EventsWindow)
-      })
-      // Queued edits go out after a refresh; the outbox code loads only when there is one.
-      if (queued) void import('./calendarEventEdits').then((m) => m.flushEventEdits())
+      do {
+        again = false
+        await load(keptRanges(asked, HELD_DAYS))
+      } while (again)
       return true
     } catch {
       return false
     } finally {
       inflight = null
+      asked = []
     }
   })()
   return inflight
@@ -140,14 +168,17 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
 
 /**
  * Draws the user's queued edits over fetched events (calendar-event-edits D6), so a refresh in
- * the middle of an offline edit does not undo it: a queued delete hides the event.
+ * the middle of an offline edit does not undo it: a queued delete hides the event, unless it
+ * failed: that event is shown again.
  */
 export function applyQueued(events: Map<string, CalendarEvent>, commands: readonly EventCommand[]): void {
   for (const c of commands) {
     const ev = events.get(c.eventId)
     if (!ev) continue
-    if ('delete' in c.patch) events.delete(c.eventId)
-    else events.set(c.eventId, { ...ev, ...c.patch, ...c.next })
+    if ('delete' in c.patch) {
+      if (c.failed) events.set(c.eventId, failedDeleteView(c))
+      else events.delete(c.eventId)
+    } else events.set(c.eventId, { ...ev, ...c.patch, ...c.next })
   }
 }
 
@@ -162,9 +193,14 @@ export async function refreshAfterChange(): Promise<boolean> {
 
 /** Make sure the cache holds a fresh copy of the range (the calendar views call this on navigation). */
 export async function ensureEventsFor(range: DayRange, now = Date.now()): Promise<void> {
-  const win = await cachedWindow()
-  if (covers(win, range) && now - win!.fetchedAt < STALE_MS) return
+  if (await isFresh(range, now)) return
   await refreshEvents(range)
+}
+
+/** True when the range needs no request: cached, recent, and no running fetch is about to replace it. */
+export async function isFresh(range: DayRange, now = Date.now()): Promise<boolean> {
+  const win = await cachedWindow()
+  return !inflight && covers(win, range) && now - win!.fetchedAt < STALE_MS
 }
 
 /** How the cached events relate to what is on screen, for the toolbar's status text. */

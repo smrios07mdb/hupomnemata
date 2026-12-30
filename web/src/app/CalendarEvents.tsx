@@ -11,6 +11,8 @@ import { formatShort, formatTime as formatWallTime, localDueOf } from '../lib/da
 import type { CalendarEvent, CalendarSubscription, CalendarWhen } from '../lib/types'
 import { t } from '../lib/i18n'
 import { formatMinutes } from '../lib/duration'
+import { notSavedText } from '../lib/hupo/notSaved'
+import { NotSavedMark } from './hupo/NotSavedMark'
 
 /** Wall time of a timed point in the viewer's zone ("10:00"), or the date for all-day points. */
 function whenText(p: CalendarWhen, zone?: string): string {
@@ -80,11 +82,12 @@ export function EventChip({ ev, sub, zone }: { ev: CalendarEvent; sub?: Calendar
       <button
         {...details.trigger}
         data-event-chip={ev.id}
-        aria-label={eventLabel(ev, sub, zone)}
+        aria-label={[eventLabel(ev, sub, zone), notSavedText(ev)].filter(Boolean).join(', ')}
         className={`flex w-full min-w-0 items-center gap-1 px-1.5 py-0.5 text-start text-hint ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block ui-block--row ui-block--event'} focus-visible:outline-2 focus-visible:outline-focus`}
       >
         {!ev.free && <span aria-hidden className="ui-block-dot" />}
         <span className="truncate">{ev.summary || t('Busy')}</span>
+        <NotSavedMark ev={ev} />
       </button>
       {details.popover}
     </>
@@ -125,6 +128,7 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
         {!ev.free && <span aria-hidden className="ui-block-dot" />}
         {(timed || variant === 'agenda') && <span className={`shrink-0 tabular-nums ${variant === 'agenda' ? 'w-14 text-meta' : ''}`}>{time}</span>}
         <span className="min-w-0 flex-1 truncate font-medium">{ev.summary || t('Busy')}</span>
+        <NotSavedMark ev={ev} />
         {length && <span className="shrink-0 text-hint tabular-nums">{length}</span>}
         {(ev.location || sub?.name) && <span className="sr-only">{`, ${[ev.location, sub?.name].filter(Boolean).join(', ')}`}</span>}
       </button>
