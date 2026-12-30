@@ -109,11 +109,12 @@ describe('two ranges asked at once', () => {
     server.list.mockClear()
     const release = slowList()
     const weeks = Array.from({ length: 12 }, (_, i) => ({ from: addDaysISO(november.from, 7 * (i + 1)), to: addDaysISO(november.to, 7 * (i + 1)) }))
-    const steps = []
-    for (const week of weeks) {
-      steps.push(ensureEventsFor(week))
-      await new Promise((r) => setTimeout(r, 5))
-    }
+    // The first weeks are cached; step until one is being fetched, then on while it is out.
+    const steps = weeks.slice(0, 5).map((week) => ensureEventsFor(week))
+    await asked()
+    for (const week of weeks.slice(5)) steps.push(ensureEventsFor(week))
+    // Each step reads the cached window before it asks: a later read ends after theirs.
+    await cachedWindow()
     release()
     await Promise.all(steps)
     expect(covers(await cachedWindow(), weeks[11])).toBe(true)
