@@ -239,6 +239,8 @@ describe('a delete the calendar refuses', () => {
     await failed()
     server.remove.mockResolvedValue(undefined)
     await deleteDue((await db.calendarEvents.get('a'))!)
+    expect(await cached()).toEqual([])
+    await flushEventEdits()
     await gone()
     expect(server.remove).toHaveBeenCalledTimes(2)
   })
