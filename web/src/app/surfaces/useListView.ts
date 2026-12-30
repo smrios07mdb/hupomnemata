@@ -27,6 +27,7 @@ import { useCurrentUserId } from '../../lib/sharing'
 import { formatTime as hhmmOf } from '../../lib/calendar'
 import { useCollapsedGroups } from '../collapsedGroups'
 import { useUpcomingAgenda, useUpcomingList } from '../calendar/UpcomingAgenda'
+import { nativeWhen } from '../hupo/nativeWhen'
 import { parseRoute, routePath, type Route } from '../router'
 import { useInboxCount } from '../tabCounts'
 import { emptyTitle } from '../task-list/ListChrome'
@@ -109,8 +110,8 @@ export function useListView(path: string): LiveList {
       const day = cal.days.get(key)
       if (!day) return undefined
       return [
-        ...day.allDay.map((e) => ({ title: e.summary || t('Busy'), when: t('All day') })),
-        ...day.timed.map((b) => ({ title: b.event.summary || t('Busy'), when: `${m.dt.formatTime(hhmmOf(b.start))}–${m.dt.formatTime(hhmmOf(b.end))}` })),
+        ...day.allDay.map((e) => ({ title: e.summary || t('Busy'), when: nativeWhen(e, t('All day')) })),
+        ...day.timed.map((b) => ({ title: b.event.summary || t('Busy'), when: nativeWhen(b.event, `${m.dt.formatTime(hhmmOf(b.start))}–${m.dt.formatTime(hhmmOf(b.end))}`) })),
       ]
     }
   }, [cal, m.dt])

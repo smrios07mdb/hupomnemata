@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Devices cache events for offline display
-A device SHALL keep the occurrences and subscriptions it last fetched in local storage and render the calendar views from that cache, so Day, Week, Plan, Month and Year open offline with the events as of the last refresh. The device SHALL refresh the cache when a calendar view opens and the cache is older than 10 minutes or does not cover the view's days, when the server signals a change over the live channel, and when the connection returns; it SHALL fetch other date ranges on demand while online. A range of up to 92 days SHALL be fetched padded by up to 28 days on each side within 92 days; a wider range (several months, a year) SHALL be fetched as asked, at most 373 days, as consecutive requests of at most 92 days whose occurrences and subscriptions are merged by id and replace the cache together. A range asked for while another loads SHALL be loaded too, not dropped: the device SHALL then hold both, without the days between them, at most the three ranges asked for last. A failed request SHALL keep the previous cache. The cache is per device and never synced.
+A device SHALL keep the occurrences and subscriptions it last fetched in local storage and render the calendar views from that cache, so Day, Week, Plan, Month and Year open offline with the events as of the last refresh. The device SHALL refresh the cache when a calendar view opens and the cache is older than 10 minutes or does not cover the view's days, when the server signals a change over the live channel, and when the connection returns; it SHALL fetch other date ranges on demand while online. A range of up to 92 days SHALL be fetched padded by up to 28 days on each side within 92 days; a wider range (several months, a year) SHALL be fetched as asked, at most 373 days, as consecutive requests of at most 92 days whose occurrences and subscriptions are merged by id and replace the cache together. A range asked for while another loads SHALL be loaded too, not dropped: the device SHALL then hold both, without the days between them, at most the three ranges asked for last. A failed request SHALL keep the previous cache, and SHALL NOT drop another range: the newest range asked for that the device does not hold SHALL then be requested on its own. The cache is per device and never synced.
 
 #### Scenario: Open the week offline
 - **WHEN** the device is offline and the user opens the Week view
@@ -26,4 +26,8 @@ A device SHALL keep the occurrences and subscriptions it last fetched in local s
 #### Scenario: Two ranges at once
 - **WHEN** a view asks for a range months away while another range is still loading
 - **THEN** both ranges are loaded and their events are shown
+
+#### Scenario: One of two ranges fails
+- **WHEN** the request for one range fails while another range is waiting
+- **THEN** the waiting range is still requested and its events are shown
 

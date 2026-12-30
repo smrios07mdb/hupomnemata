@@ -30,6 +30,7 @@ import { useTodayLead } from '../task-list/useTodayLead'
 import { useRowDetails } from './useRowDetails'
 import type { ShellListView } from '../../generated/bridge'
 import { todayView, type TodayEvent } from './todayView'
+import { nativeWhen } from '../hupo/nativeWhen'
 
 const TODAY = { view: 'today' } as const
 
@@ -77,8 +78,8 @@ export function useTodayView(now: number): LiveToday {
   }, [m.allTasks, today, taskOn])
   const agenda = useTodayAgenda(true, today, m.zone)
   const events = useMemo((): TodayEvent[] => (!agenda.toggle ? [] : [
-    ...agenda.cal.allDay.map((e) => ({ id: e.id, title: e.summary || t('Busy'), when: t('All day') })),
-    ...agenda.cal.timed.map((b) => ({ id: b.id, title: b.event.summary || t('Busy'), when: `${m.dt.formatTime(hhmmOf(b.start))}–${m.dt.formatTime(hhmmOf(b.end))}` })),
+    ...agenda.cal.allDay.map((e) => ({ id: e.id, title: e.summary || t('Busy'), when: nativeWhen(e, t('All day')) })),
+    ...agenda.cal.timed.map((b) => ({ id: b.id, title: b.event.summary || t('Busy'), when: nativeWhen(b.event, `${m.dt.formatTime(hhmmOf(b.start))}–${m.dt.formatTime(hhmmOf(b.end))}`) })),
   ]), [agenda, m.dt])
   const lead = useTodayLead(true, today, m.dt.formatDate(today, 'heading'), listed, m.closed)
   const ready = m.loaded && briefing !== undefined

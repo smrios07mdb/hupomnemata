@@ -85,7 +85,8 @@ async function calendarsOn(): Promise<boolean> {
   }
 }
 
-let inflight: Promise<boolean> | null = null
+/** The running fetch; it answers for each caller's range. */
+let inflight: Promise<(range?: DayRange) => boolean> | null = null
 /** Ranges asked for while the running fetch lasts, oldest first; `again` when it does not load one. */
 let asked: DayRange[] = []
 let again = false
@@ -127,42 +128,58 @@ async function load(ranges: DayRange[]): Promise<void> {
 /**
  * Fetch events for a range (padded) and replace the cache. Without a range, the
  * cached window is refreshed. A range asked for while a fetch runs is loaded after it,
- * with what that one loads, and every caller waits for the last. Failures (offline, an older
- * server) keep the cache and resolve false. While calendars are off nothing is asked, the cache
- * is emptied (no window is kept, so turning them on is picked up by the next call) and it
- * resolves false.
+ * with what that one loads, and every caller waits for the last. A request that fails does
+ * not drop another range: the newest one the device does not hold is then tried on its own.
+ * Failures (offline, an older server) keep the cache and resolve false, for each caller whose
+ * own range was not fetched. While calendars are off nothing is asked, the cache is emptied
+ * (no window is kept, so turning them on is picked up by the next call) and it resolves false.
  */
 export async function refreshEvents(range?: DayRange): Promise<boolean> {
   if (range) ask(range)
-  if (inflight) return inflight
-  inflight = (async () => {
-    try {
-      const win = await cachedWindow()
-      if (!range) asked = [...windowRanges(win), ...asked]
-      if (!asked.length) return false
-      // Nothing is asked while calendars are off: the cache is emptied and no window kept, so
-      // turning them on is picked up by the next call.
-      if (!(await calendarsOn())) {
-        await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta], async () => {
-          await db.calendarEvents.clear()
-          await db.calendarSubscriptions.clear()
-          await db.meta.delete(WINDOW_KEY)
-        })
-        return false
-      }
-      do {
-        again = false
-        await load(keptRanges(asked))
-      } while (again)
-      return true
-    } catch {
-      return false
-    } finally {
-      inflight = null
-      asked = []
+  inflight ??= fetchAsked(!range)
+  return (await inflight)(range)
+}
+
+async function fetchAsked(refresh: boolean): Promise<(range?: DayRange) => boolean> {
+  const none = () => false
+  try {
+    const win = await cachedWindow()
+    if (refresh) asked = [...windowRanges(win), ...asked]
+    if (!asked.length) return none
+    // Nothing is asked while calendars are off: the cache is emptied and no window kept, so
+    // turning them on is picked up by the next call.
+    if (!(await calendarsOn())) {
+      await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta], async () => {
+        await db.calendarEvents.clear()
+        await db.calendarSubscriptions.clear()
+        await db.meta.delete(WINDOW_KEY)
+      })
+      return none
     }
-  })()
-  return inflight
+    const fetched: DayRange[] = []
+    const failed: DayRange[] = []
+    let ok = true
+    let next = keptRanges(asked)
+    while (next.length) {
+      again = false
+      try {
+        await load(next)
+        fetched.push(...next)
+        next = again ? keptRanges(asked) : []
+      } catch {
+        ok = false
+        if (next.length === 1) failed.push(...next)
+        const held = await cachedWindow()
+        next = keptRanges(asked).filter((r) => !covers(held, r) && !within(failed, r)).slice(0, 1)
+      }
+    }
+    return (range) => ok || (!!range && within(fetched, range))
+  } catch {
+    return none
+  } finally {
+    inflight = null
+    asked = []
+  }
 }
 
 /**

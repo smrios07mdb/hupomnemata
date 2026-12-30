@@ -53,6 +53,13 @@ function slowList(): () => void {
   return release
 }
 
+/** Make the next list request slow and then fail; call the result to fail it. */
+function failingList(): () => void {
+  let fail = () => {}
+  server.list.mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(new FakeApiError(500, 'internal')) }))
+  return () => fail()
+}
+
 let online = true
 let n = 0
 beforeEach(async () => {
@@ -145,6 +152,58 @@ describe('two ranges asked at once', () => {
     expect(await cached()).toEqual(['a', 'far', 'new'])
     await ensureEventsFor({ from: '2028-06-01', to: '2028-06-07' })
     expect(covers(await cachedWindow(), november)).toBe(false)
+  })
+})
+
+describe('a range asked while a request fails', () => {
+  it('is still loaded when the first request fails, and each caller hears about its own', async () => {
+    const fail = failingList()
+    const first = refreshEvents(november)
+    await asked()
+    const second = refreshEvents(april)
+    fail()
+    expect(await second).toBe(true)
+    expect(await first).toBe(false)
+    expect(await cached()).toEqual(['far'])
+    expect(covers(await cachedWindow(), april)).toBe(true)
+  })
+
+  it('is kept when fetching the first range again fails', async () => {
+    const release = slowList()
+    const first = refreshEvents(november)
+    await asked()
+    const second = refreshEvents(april)
+    const list = server.list.getMockImplementation()!
+    server.list.mockImplementation(async (from: string, to: string) => {
+      if (from < '2027') throw new FakeApiError(500, 'internal')
+      return list(from, to)
+    })
+    release()
+    expect(await second).toBe(true)
+    expect(await first).toBe(true) // November was fetched before its second request failed
+    expect(await cached()).toEqual(['far'])
+    expect(covers(await cachedWindow(), april)).toBe(true)
+  })
+
+  it('gives up when its own request fails too, and leaves the cache alone', async () => {
+    await ensureEventsFor(november)
+    server.list.mockClear()
+    server.list.mockRejectedValue(new FakeApiError(500, 'internal'))
+    const first = refreshEvents(april)
+    const second = refreshEvents({ from: '2027-09-06', to: '2027-09-12' })
+    expect(await Promise.all([first, second])).toEqual([false, false])
+    expect(await cached()).toEqual(['a'])
+    // Both at once, then each on its own, once.
+    expect(server.list).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks once when a refresh of what the device holds fails', async () => {
+    await ensureEventsFor(november)
+    server.list.mockClear()
+    server.list.mockRejectedValue(new FakeApiError(500, 'internal'))
+    expect(await refreshEvents()).toBe(false)
+    expect(server.list).toHaveBeenCalledTimes(1)
+    expect(await cached()).toEqual(['a'])
   })
 })
 
