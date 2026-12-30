@@ -6,7 +6,7 @@
 import { api } from './api'
 import { addDaysISO, daysBetweenISO, logicalToday } from './dates'
 import { db, getMeta, setMeta } from './db'
-import { failedDeleteView, keptRanges, windowRanges } from './hupo/eventCache'
+import { failedDeleteView, keptRanges, windowRanges, within } from './hupo/eventCache'
 import type { CalendarEvent, CalendarSubscription, EventCommand } from './types'
 
 const WINDOW_KEY = 'calendar.events.window'
@@ -36,8 +36,6 @@ export interface DayRange {
 export function cachedWindow(): Promise<EventsWindow | null> {
   return getMeta<EventsWindow | null>(WINDOW_KEY, null)
 }
-
-const within = (ranges: DayRange[], range: DayRange) => ranges.some((r) => r.from <= range.from && r.to >= range.to)
 
 /** True when the cache holds every day of the range. */
 export function covers(win: EventsWindow | null, range: DayRange): boolean {
@@ -91,12 +89,13 @@ let inflight: Promise<boolean> | null = null
 /** Ranges asked for while the running fetch lasts, oldest first; `again` when it does not load one. */
 let asked: DayRange[] = []
 let again = false
-/** The ranges a device holds at once: the widest view and one more range. */
-const HELD_DAYS = MAX_WINDOW_DAYS + MAX_DAYS
 
+// Only ranges that get fetched go on the list: a range one of them holds moves that one to the
+// end. Its own padded range would be counted as held without ever being requested.
 function ask(range: DayRange): void {
-  if (!within(keptRanges(asked, HELD_DAYS), range)) again = true
-  asked.push(fetchRange(range))
+  const held = keptRanges(asked).find((r) => within([r], range))
+  if (!held) again = true
+  asked.push(held ?? fetchRange(range))
 }
 
 /** Fetch these ranges and replace the cache with them. */
@@ -153,7 +152,7 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
       }
       do {
         again = false
-        await load(keptRanges(asked, HELD_DAYS))
+        await load(keptRanges(asked))
       } while (again)
       return true
     } catch {

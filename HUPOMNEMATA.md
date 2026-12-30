@@ -221,7 +221,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/calendarEventEdits.test.ts`: Undo of a delete keeps the move made before it; one test's server cannot be asked.
   - `web/src/locales/`: the "already deleted from your calendar" message in each catalog.
 - Every calendar event shown (`openspec/changes/archive/2026-12-30-hupo-show-every-event/`), new code in `web/src/lib/hupo/eventCache.ts`, `notSaved.ts` and `web/src/app/hupo/NotSavedMark.tsx`, with a changed requirement in the `calendar-event-edits` and `calendar-feeds` specs. Offer it upstream:
-  - `web/src/lib/calendarFeeds.ts`: an import, `also` in `EventsWindow`, `covers`, `asked`, `again`, `HELD_DAYS` and `ask`, the fetch moved from `refreshEvents` to `load` with its loop, the failed delete in `applyQueued`, `isFresh` and its use in `ensureEventsFor`.
+  - `web/src/lib/calendarFeeds.ts`: an import, `also` in `EventsWindow`, `covers`, `asked`, `again` and `ask`, the fetch moved from `refreshEvents` to `load` with its loop, the failed delete in `applyQueued`, `isFresh` and its use in `ensureEventsFor`.
   - `web/src/lib/calendarEventEdits.ts`: two imports, `unsent` in `editEvent`, the `showOnly` of a failed delete in `hold`, `db.calendarEvents` in two transactions, and `retryEventEdit`.
   - `web/src/lib/liveData.ts`: an import and `useNotSavedMarks` in `useVisibleCalendarEvents`.
   - `NotSavedMark` with its import in `web/src/app/CalendarEvents.tsx` (also `notSavedText` in the chip's label) and in `EventBlock.tsx`, `TodayAgenda.tsx`, `SidebarSchedule.tsx` and `DayColumn.tsx` of `web/src/app/calendar/`. `TodayAgenda.tsx` and `UpcomingAgenda.tsx` there: `isFresh` in the ask. `docs/calendar-sync.md`: two sentences.

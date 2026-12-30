@@ -3,6 +3,7 @@
 // hupo-show-every-event).
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDaysISO } from '../dates'
 import type { CalendarEvent } from '../types'
 
 const { FakeApiError, server } = vi.hoisted(() => {
@@ -100,6 +101,23 @@ describe('two ranges asked at once', () => {
     await Promise.all([first, second])
     expect(await cached()).toEqual(['a', 'far'])
     expect(covers(await cachedWindow(), { from: '2028-01-10', to: '2028-01-10' })).toBe(false)
+  })
+
+  it('loads the last of many weeks stepped through while one loads', async () => {
+    calendar = [event('w12', '2027-02-04')]
+    await ensureEventsFor(november)
+    server.list.mockClear()
+    const release = slowList()
+    const weeks = Array.from({ length: 12 }, (_, i) => ({ from: addDaysISO(november.from, 7 * (i + 1)), to: addDaysISO(november.to, 7 * (i + 1)) }))
+    const steps = []
+    for (const week of weeks) {
+      steps.push(ensureEventsFor(week))
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    release()
+    await Promise.all(steps)
+    expect(covers(await cachedWindow(), weeks[11])).toBe(true)
+    expect(await cached()).toEqual(['w12'])
   })
 
   it('keeps a range that was cached when it is shown again while another loads', async () => {
@@ -212,6 +230,17 @@ describe('a delete the calendar refuses', () => {
     server.update.mockImplementation(async () => ({ event: { ...ev, ...at, summary: 'Planning', rev: 'r2' }, replaces: 'a' }))
     await editEvent((await db.calendarEvents.get('a'))!, { summary: 'Planning' })
     await vi.waitFor(() => expect(server.update).toHaveBeenCalledWith('c1', 'a', { ...at, summary: 'Planning', rev: 'r1' }))
+  })
+
+  it('Delete pressed again on the event shown again hides it and sends once more', async () => {
+    const ev = await loaded()
+    server.remove.mockRejectedValueOnce(refusal())
+    await deleteDue(ev)
+    await failed()
+    server.remove.mockResolvedValue(undefined)
+    await deleteDue((await db.calendarEvents.get('a'))!)
+    await gone()
+    expect(server.remove).toHaveBeenCalledTimes(2)
   })
 
   it('Undo pressed after the refusal keeps the event', async () => {
