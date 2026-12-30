@@ -119,7 +119,7 @@ async function load(ranges: DayRange[]): Promise<void> {
     await db.calendarEvents.bulkPut([...events.values()])
     await db.calendarSubscriptions.bulkPut([...subs.values()])
     const [main, ...also] = ranges
-    await setMeta(WINDOW_KEY, { from: main.from, to: main.to, fetchedAt: Date.now(), ...(also.length ? { also } : {}) } satisfies EventsWindow)
+    await setMeta(WINDOW_KEY, { ...main, fetchedAt: Date.now(), also } satisfies EventsWindow)
   })
   // Queued edits go out after a refresh; the outbox code loads only when there is one.
   if (queued) void import('./calendarEventEdits').then((m) => m.flushEventEdits())
@@ -157,7 +157,6 @@ async function fetchAsked(refresh: boolean): Promise<(range?: DayRange) => boole
       return none
     }
     const fetched: DayRange[] = []
-    const failed: DayRange[] = []
     let ok = true
     let next = keptRanges(asked)
     while (next.length) {
@@ -168,9 +167,9 @@ async function fetchAsked(refresh: boolean): Promise<(range?: DayRange) => boole
         next = again ? keptRanges(asked) : []
       } catch {
         ok = false
-        if (next.length === 1) failed.push(...next)
+        if (next.length === 1) asked = asked.filter((r) => !within(next, r)) // it failed on its own
         const held = await cachedWindow()
-        next = keptRanges(asked).filter((r) => !covers(held, r) && !within(failed, r)).slice(0, 1)
+        next = keptRanges(asked).filter((r) => !covers(held, r)).slice(0, 1)
       }
     }
     return (range) => ok || (!!range && within(fetched, range))
@@ -207,16 +206,14 @@ export async function refreshAfterChange(): Promise<boolean> {
   return refreshEvents((await cachedWindow()) ? undefined : { from: today, to: today })
 }
 
-/** Make sure the cache holds a fresh copy of the range (the calendar views call this on navigation). */
-export async function ensureEventsFor(range: DayRange, now = Date.now()): Promise<void> {
-  if (await isFresh(range, now)) return
-  await refreshEvents(range)
-}
-
-/** True when the range needs no request: cached, recent, and no running fetch is about to replace it. */
-export async function isFresh(range: DayRange, now = Date.now()): Promise<boolean> {
+/**
+ * Make sure the cache holds a fresh copy of the range (the calendar views call this on
+ * navigation); false when it could not be fetched. No request when it is cached, recent, and
+ * no running fetch is about to replace it.
+ */
+export async function ensureEventsFor(range: DayRange, now = Date.now()): Promise<boolean> {
   const win = await cachedWindow()
-  return !inflight && covers(win, range) && now - win!.fetchedAt < STALE_MS
+  return (!inflight && eventsStatus(win, range, now) === 'fresh') || refreshEvents(range)
 }
 
 /** How the cached events relate to what is on screen, for the toolbar's status text. */

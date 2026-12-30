@@ -15,8 +15,7 @@ export function useNotSavedMarks(events: CalendarEvent[]): CalendarEvent[] {
   const failed = useLiveQuery(() => db.eventOutbox.filter((c) => !!c.failed).toArray(), [], NONE)
   return useMemo(() => {
     if (!failed.length) return events
-    const ids = new Set(failed.map((c) => c.eventId))
-    return events.map((ev): Marked => (ids.has(ev.id) ? { ...ev, notSaved: true } : ev))
+    return events.map((ev): Marked => (failed.some((c) => c.eventId === ev.id) ? { ...ev, notSaved: true } : ev))
   }, [events, failed])
 }
 

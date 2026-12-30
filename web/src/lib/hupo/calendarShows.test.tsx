@@ -358,10 +358,10 @@ describe('the refused delete on screen', () => {
   it('is marked not saved on the block, the chip and the row', async () => {
     await refused()
     const r = await render(<Views />)
-    await vi.waitFor(() => expect(r.container.querySelectorAll('[data-not-saved]')).toHaveLength(3))
+    await vi.waitFor(() => expect(r.container.querySelectorAll('[role="img"][aria-label="Not saved to your calendar"]')).toHaveLength(3))
     expect(r.container.querySelector('[data-event-chip]')!.getAttribute('aria-label')).toContain('Not saved to your calendar')
     await discardEventEdit((await db.eventOutbox.toArray())[0].key)
-    await vi.waitFor(() => expect(r.container.querySelector('[data-not-saved]')).toBeNull())
+    await vi.waitFor(() => expect(r.container.querySelector('[role="img"][aria-label="Not saved to your calendar"]')).toBeNull())
     expect(r.container.querySelector('[data-event-chip]')).not.toBeNull()
     await r.unmount()
   })

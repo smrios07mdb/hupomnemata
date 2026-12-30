@@ -8,7 +8,7 @@
 import { Suspense, useEffect, useMemo, type ReactNode } from 'react'
 import { lazy } from '../../lib/lazy'
 import { allDayEvents, eventBlocks, formatTime as toHHMM, type EventBlock } from '../../lib/calendar'
-import { eventsStatus, isFresh, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
+import { ensureEventsFor, eventsStatus, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { formatTime as formatWallTime } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { useCachedEventsWindow, useVisibleCalendarEvents } from '../../lib/liveData'
@@ -36,8 +36,7 @@ resettable('todayAgenda', resetTodayAgendaFetch)
 /** Make sure the cache holds a fresh copy of today, at most one failed attempt per STALE_MS (D3). */
 async function askForToday(range: DayRange): Promise<void> {
   if (performance.now() - lastMiss < STALE_MS) return
-  if (await isFresh(range)) return
-  if (!(await refreshEvents(range))) lastMiss = performance.now()
+  if (!(await ensureEventsFor(range))) lastMiss = performance.now()
 }
 
 export interface TodayCalendar {

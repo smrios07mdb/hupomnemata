@@ -6,11 +6,5 @@ import { Icon } from '../../ui'
 
 export function NotSavedMark({ ev }: { ev: CalendarEvent }) {
   const text = notSavedText(ev)
-  if (!text) return null
-  return (
-    <span className="inline-flex shrink-0 text-danger" data-not-saved>
-      <Icon name="triangle-alert" size="xs" />
-      <span className="sr-only">{text}</span>
-    </span>
-  )
+  return text ? <Icon name="triangle-alert" size="xs" label={text} className="text-danger" /> : null
 }

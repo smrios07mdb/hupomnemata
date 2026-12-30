@@ -27,6 +27,5 @@ export function keptRanges(asked: readonly DayRange[]): DayRange[] {
  * version the command will be sent for, with the title and times it had on screen.
  */
 export function failedDeleteView(cmd: EventCommand): CalendarEvent {
-  const { summary, start, end, allDay } = (cmd as KeptCommand).shown ?? cmd.base
-  return { ...cmd.base, id: cmd.eventId, rev: cmd.rev, summary, start, end, allDay }
+  return { ...((cmd as KeptCommand).shown ?? cmd.base), id: cmd.eventId, rev: cmd.rev }
 }

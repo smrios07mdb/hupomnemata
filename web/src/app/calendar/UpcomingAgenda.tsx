@@ -5,7 +5,7 @@
 // filters do not apply, and events are not tasks, so they stay out of the day's count.
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { allDayEvents, eventBlocks, type EventBlock } from '../../lib/calendar'
-import { eventsStatus, isFresh, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
+import { ensureEventsFor, eventsStatus, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { addDaysISO, formatDateHeading, type ResolvedDateTime } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { useCachedEventsWindow, useShowEvents, useVisibleCalendarEvents } from '../../lib/liveData'
@@ -34,8 +34,7 @@ resettable('upcomingAgenda', resetUpcomingAgendaFetch)
 
 async function askForUpcoming(range: DayRange): Promise<void> {
   if (performance.now() - lastMiss < STALE_MS) return
-  if (await isFresh(range)) return
-  if (!(await refreshEvents(range))) lastMiss = performance.now()
+  if (!(await ensureEventsFor(range))) lastMiss = performance.now()
 }
 
 /** The days Upcoming shows events for: the day after today through the last listed day, at most UPCOMING_EVENT_DAYS ahead. */
