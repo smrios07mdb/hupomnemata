@@ -21,7 +21,7 @@ import { TimeField } from '../datetime/TimeField'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { RecurrenceField, ReopenSubtasks } from '../RecurrenceField'
 import { RemindersField } from '../RemindersField'
-import { deadlineWithUndo, doOnWithUndo, parkWithUndo, setDueWithUndo } from '../undoable'
+import { deadlineWithUndo, doOnWithUndo, parkWithUndo, setDueWithUndo, unparkWithUndo } from '../undoable'
 import { calendarEditUndoable, recurrenceUndoable } from '../../lib/undoActions'
 import { ZoneControl } from './ZoneControl'
 import { useViewerZone } from '../useViews'
@@ -268,8 +268,9 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
   const [custom, setCustom] = useState(false)
   useResetOnChange([task.id], () => setCustom(false))
   const showCustom = custom || (!!task.recurrence && !current)
+  // The sentence of Custom… is the rule in words already (repeat-rule-pickers), so the line above goes while it shows.
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 has-[[data-repeat-sentence]]:[&_[data-rule-words]]:hidden">
       {task.recurrence && <p className="text-body text-default" data-rule-words>{ruleWords(task.recurrence)}</p>}
       <div role="radiogroup" aria-label={t('Repeat')} className="flex flex-col gap-1" data-repeat-presets>
         {presets.map((p) => (
@@ -345,7 +346,7 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
         <DatePicker label={t('Start date')} value={task.start && task.start !== 'someday' ? task.start : null} choices={quickChoices('start')}
           chosen={task.start === 'someday' ? 'someday' : undefined} emptyText={t('No start date')}
           validate={(iso) => (local && iso > local.date ? t('The start must be on or before the due date.') : null)}
-          onChoice={(c) => { if (c.date === 'someday') act(parkWithUndo(task.id)) }}
+          onChoice={(c) => { if (c.date === 'someday') act(task.start === 'someday' ? unparkWithUndo(task.id) : parkWithUndo(task.id)) }}
           onChange={(start) => act(calendarEditUndoable(task.id, { start: start ?? null }))} />
         {/* The time the start day begins at (start-time D3): only beside a start date. */}
         {task.start && task.start !== 'someday' && (

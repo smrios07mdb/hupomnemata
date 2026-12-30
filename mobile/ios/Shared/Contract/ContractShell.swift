@@ -35,7 +35,14 @@ public enum ShellCapability: String, Codable, CaseIterable, Sendable {
     case withdrawReminders = "withdraw-reminders"
     case listReorder = "list-reorder"
     case listMove = "list-move"
+    case listSelect = "list-select"
     case rowDetails = "row-details"
+    case capture
+    case batterySettings = "battery-settings"
+    case workspaceLists = "workspace-lists"
+    case addTile = "add-tile"
+    case addWidget = "add-widget"
+    case applePush = "apple-push"
 }
 
 /// The answer of `scheduleReminders`: whether the shell may show notifications.
@@ -93,3 +100,53 @@ public enum ShellQuickAddState: String, Codable, CaseIterable, Sendable {
     case off
     case denied
 }
+
+/// What `addToPhone` asks the system to add (fastest-capture D3): the Add task quick settings tile (`add-tile`) or the Quick add widget (`add-widget`).
+public enum ShellPlace: String, Codable, CaseIterable, Sendable {
+    case tile
+    case widget
+}
+
+/// The answer of `addToPhone`: `not-added` when the person refused or the system could not ask.
+public enum ShellPlaced: String, Codable, CaseIterable, Sendable {
+    case added
+    case notAdded = "not-added"
+}
+
+/// Where a capture was made (apple-shortcuts D1).
+public enum ShellCaptureSource: String, Codable, CaseIterable, Sendable {
+    case siri
+    case shortcut
+    case widget
+    case control
+}
+
+/// A line added outside the web view (Siri, Shortcuts) that waits in the shell for the web app to file it (apple-shortcuts D1): `id` becomes the task's id.
+public struct ShellCapture: Codable, Equatable, Sendable, ContractValidating {
+    /// A UUID.
+    public var id: String
+    /// The line as said, trimmed; read with quick-add syntax.
+    public var text: String
+    /// When it was added, milliseconds since the epoch: a date in the line counts from here.
+    public var createdAt: Int
+    public var source: ShellCaptureSource
+
+    public init(id: String, text: String, createdAt: Int, source: ShellCaptureSource) {
+        self.id = id
+        self.text = text
+        self.createdAt = createdAt
+        self.source = source
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard id.utf16.count <= 64 else { throw ContractError.invalid("ShellCapture.id") }
+        guard text.utf16.count <= 500 else { throw ContractError.invalid("ShellCapture.text") }
+    }
+}
+
+/// The answer of `readCaptures`: every capture that waits, oldest first.
+public typealias ShellCaptures = [ShellCapture]
+
+/// The argument of `ackCaptures`: the captures that are tasks now, which the shell forgets.
+public typealias ShellCaptureIds = [String]

@@ -16,7 +16,7 @@ func TestPausedHabitSendsNoReminder(t *testing.T) {
 	ctx := context.Background()
 	s := e.service()
 	var got []string
-	s.SetReminderHook(func(_ context.Context, r DueReminder) { got = append(got, r.ID) })
+	s.AddReminderHook(func(_ context.Context, r DueReminder) { got = append(got, r.ID) })
 	*e.clock = time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	habit := func(more map[string]any) map[string]any {
 		f := map[string]any{"title": "Run", "habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-11-30"}}

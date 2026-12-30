@@ -98,6 +98,11 @@ func TestEverySettingIsDecided(t *testing.T) {
 		// Not a setting: ids, orders, the app's own marks and running state.
 		"all_workspaces_hidden", "away", "calendars_hidden", "daily_notes_project", "daily_notes_template", "favourites", "first_run", "focus_run", "routines_seen_at", "sidebar_destinations", "sidebar_order", "start_checklist",
 		"tips", "today_manual_order", "welcome",
+		// Came with OpenTodo 1.26 to 1.34: not offered to an assistant yet.
+		"anytime_done", "anytime_subtasks", "apps", "assigned_done", "assigned_subtasks", "complete_parent", "energy_own",
+		"habits_manual_order", "inbox_done", "panel_page", "people", "place_done", "someday_done", "someday_subtasks",
+		"start_time_hold", "tab_bar", "task_fields", "today_view", "upcoming_done", "workspace_priority_names",
+		"workspace_themes", "workspace_titles",
 	}
 	known := slices.Concat(readableSettings, leftOut)
 	for _, s := range writableSettings {

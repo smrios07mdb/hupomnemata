@@ -164,3 +164,17 @@ func TestLongerPauseWritesTheSeriesLast(t *testing.T) {
 		t.Fatalf("%+v, %d days", p, len(skippedDays("h", tasks)))
 	}
 }
+
+// OpenTodo 1.31 habits to avoid keep their anchor date, so a pause, which moves
+// the date, is refused.
+func TestAnAvoidHabitCannotBePaused(t *testing.T) {
+	row := opsync.Entity{
+		"habit": json.RawMessage("true"), "habit_mode": opsync.JSONOf(ModeAvoid),
+		"recurrence": opsync.JSONOf("every day"), "due": opsync.JSONOf(map[string]string{"date": "2026-10-01"}),
+	}
+	for _, until := range []string{"", "2026-10-20"} {
+		if _, err := PlanPause("h1", row, []opsync.Entity{}, until, 1, "2026-10-14", Options{}); !errors.Is(err, ErrPauseAvoid) {
+			t.Errorf("until %q: %v", until, err)
+		}
+	}
+}

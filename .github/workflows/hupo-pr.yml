@@ -47,7 +47,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'npm' || '' }}
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
         working-directory: web
@@ -86,7 +87,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'npm' || '' }}
           cache-dependency-path: web/package-lock.json
       # go test needs the built web app (internal/web embeds dist), which also typechecks it;
       # node_modules goes again so ./... does not include Go code that npm packages ship.
@@ -108,7 +110,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') && 'npm' || '' }}
           cache-dependency-path: menubar/package-lock.json
       - run: npm ci --no-audit --no-fund
         working-directory: menubar

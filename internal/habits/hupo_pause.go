@@ -33,13 +33,14 @@ const pauseScan = 5 * 366
 
 // Errors of PlanPause and PlanResume.
 var (
-	ErrPauseDate = errors.New("the return date is not after today")
-	ErrPauseLong = errors.New("the return date is more than a year away")
-	ErrPauseEnds = errors.New("the habit has no scheduled day on or after the return date")
-	ErrNoDate    = errors.New("the habit has no current date")
-	ErrGraduated = errors.New("the habit is graduated")
-	ErrContinued = errors.New("a later habit continues this one")
-	ErrNotPaused = errors.New("the habit is not paused")
+	ErrPauseDate  = errors.New("the return date is not after today")
+	ErrPauseLong  = errors.New("the return date is more than a year away")
+	ErrPauseEnds  = errors.New("the habit has no scheduled day on or after the return date")
+	ErrNoDate     = errors.New("the habit has no current date")
+	ErrGraduated  = errors.New("the habit is graduated")
+	ErrContinued  = errors.New("a later habit continues this one")
+	ErrNotPaused  = errors.New("the habit is not paused")
+	ErrPauseAvoid = errors.New("an avoid habit cannot be paused")
 )
 
 // Pause is a stored pause: its first day and the day the habit is back, "" for
@@ -117,6 +118,11 @@ func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string
 	if err := pausable(row, tasks); err != nil {
 		return nil, err
 	}
+	// An avoid habit's clean days have no record and count from its anchor date,
+	// which a pause would move: they would be lost.
+	if IsAvoid(row) {
+		return nil, ErrPauseAvoid
+	}
 	if until != "" && until <= today {
 		return nil, ErrPauseDate
 	}
@@ -146,7 +152,7 @@ func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string
 		if next == "" {
 			return nil, ErrPauseEnds
 		}
-		maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
+		maps.Copy(patch, opsync.MovedDates(row, due, next))
 	}
 	out = mergeWrites(out, measureOf(id, row, tasks, opts).skipDays(id, row, tasks, today, until, now))
 	return seriesLast(id, mergeWrites(out, []Write{{ID: id, Patch: patch}})), nil
@@ -188,7 +194,7 @@ func PlanResume(id string, row opsync.Entity, tasks []opsync.Entity, now int64, 
 		}
 	}
 	if first != "" && first < due {
-		maps.Copy(patch, opsync.HupoMovedDates(row, due, first))
+		maps.Copy(patch, opsync.MovedDates(row, due, first))
 	}
 	return append(out, Write{ID: id, Patch: patch}), nil
 }
@@ -202,7 +208,7 @@ func fill(id string, row opsync.Entity, tasks []opsync.Entity, from, back string
 	patch := map[string]json.RawMessage{}
 	due := dueDate(row)
 	if next := scheduleOf(id, row, tasks).nextFree(back); next != "" && next != due {
-		maps.Copy(patch, opsync.HupoMovedDates(row, due, next))
+		maps.Copy(patch, opsync.MovedDates(row, due, next))
 	}
 	out := measureOf(id, row, tasks, opts).skipDays(id, row, tasks, from, back, now)
 	return append(out, Write{ID: id, Patch: patch})
@@ -332,22 +338,6 @@ func pausedView(id string, row opsync.Entity, tasks []opsync.Entity, today strin
 		h.PausedUntil = &p.Until
 	}
 	return h, true
-}
-
-// metOrPaused leaves the periods out of a target habit's history that were not
-// met and hold a skipped day: they neither break the streak nor count.
-func metOrPaused(periods []string, met func(string) bool, records map[string]string, period string, ws int) []string {
-	return slices.DeleteFunc(periods, func(p string) bool { return !met(p) && pausedIn(records, p, period, ws) })
-}
-
-// pausedIn reports a skipped day in the period starting on start.
-func pausedIn(records map[string]string, start, period string, ws int) bool {
-	for d, r := range records {
-		if r == Skipped && PeriodStart(d, period, ws) == start {
-			return true
-		}
-	}
-	return false
 }
 
 // Held reports a habit paused without an end: nothing lists its due date.

@@ -24,6 +24,10 @@ Pausing one habit from an assistant, its return by date or by hand, and what eve
 - **WHEN** a habit of 3 times a week is paused for two whole weeks after a week it met
 - **THEN** those weeks neither break its streak nor count
 
+#### Scenario: A habit to avoid
+- **WHEN** an assistant calls `pause_habit` on a habit to avoid
+- **THEN** the call is refused and nothing changes, because a pause would move the date its clean days count from
+
 ### Requirement: The habit comes back
 On its return date a paused habit SHALL be due again by itself, on its first scheduled day on or after that date, on every device, offline too, with no job on the server. `resume_habit` and the app's Resume SHALL end the pause today: the paused days before today stay skipped, the habit is due on its first scheduled day on or after today, and a day the user skipped themselves stays skipped. The app's Resume SHALL work offline and offer Undo. Resuming a habit that is not paused SHALL be refused.
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
+	"github.com/OpenTodoApp/opentodo/internal/persons"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -115,6 +116,13 @@ func hupoSeedEverything(e *env, uid string) {
 	row("goal_link", "lin2", map[string]any{"goal_id": goal, "target_kind": "project", "target_id": project})
 	row("goal_metric_entry", "val1", map[string]any{"goal_id": goal, "date": day, "value": 2.5, "note": "first lettuce"})
 	row("theme", "the1", map[string]any{"doc": json.RawMessage(theme)})
+	// People (OpenTodo 1.27): two made-up people, their circle and what hangs on them.
+	circle := row("circle", "cir1", map[string]any{"name": "Neighbours"})
+	person := row("person", "per1", map[string]any{"name": "Sam Sample", "circle_ids": []string{circle}})
+	other := row("person", "per2", map[string]any{"name": "Robin Sample"})
+	row("person_link", "pel1", map[string]any{"person_id": person, "task_id": task, "role": "about"})
+	row("person_tie", persons.TieID(person, other), map[string]any{"person_id": person, "other_id": other, "kind": "friend"})
+	row("person_touch", "tou1", map[string]any{"person_id": person, "on": day, "how": "call", "what": "Seed swap"})
 	row("place", "pla1", map[string]any{"name": "Nursery", "address": "1 Sample Road"})
 	row("memory", "mem1", map[string]any{"text": "Waters in the morning"})
 	row("resurface", note, map[string]any{"next_day": "2027-04-01", "step": 2, "seen_day": day})

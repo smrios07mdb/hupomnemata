@@ -28,6 +28,7 @@ import { lastList, openableList, type LastList } from './lastList'
 import { compareManual, orderRank } from './viewOrder'
 import { spanOf } from './span'
 import { startClock, startMoment } from './startClock'
+import { startTimeHolds } from './startTimeHold'
 
 // ---- Today and Upcoming selection (OpenSpec change `deadlines`, design D3) ----
 // One definition shared by the list, its grouping and the sidebar count.
@@ -58,12 +59,21 @@ function hardDate(task: Pick<Task, 'due' | 'deadline'>, today: string): boolean 
   return (!!task.due && localDueOf(task.due).date <= today) || (deadline !== null && deadline <= today)
 }
 
+/** A due date or deadline before today: overdue, so it wins over a start time too. */
+function pastDate(task: Pick<Task, 'due' | 'deadline'>, today: string): boolean {
+  const deadline = task.deadline ?? null
+  return (!!task.due && localDueOf(task.due).date < today) || (deadline !== null && deadline < today)
+}
+
 /**
  * Today lists open tasks due today or earlier, whose deadline is today or past,
- * or whose start date has come. A hard date wins over deferral and Someday.
+ * or whose start date has come. A hard date wins over deferral and Someday. With Wait
+ * for start times on (`hold`, the account's choice), a start time later today keeps a
+ * task due today out until then (GitHub issue #3195); an overdue task stays.
  */
-export function inToday(item: DatedTask, today: string): boolean {
+export function inToday(item: DatedTask, today: string, hold = startTimeHolds()): boolean {
   if (item.completed_at) return false
+  if (hold && timeAhead(item, today) && !pastDate(item, today)) return false
   return hardDate(item, today) || isStarted(item, today)
 }
 
@@ -80,16 +90,16 @@ export function openCount(task: Pick<Task, 'completed_at' | 'start'>, today: str
 /** The Later group of a project or Inbox view: deferred or parked. */
 export const inLater = (item: StartTask, today: string): boolean => isSomeday(item) || isDeferred(item, today)
 
-/** Within Today, the Overdue group: due before today, or deadline passed and not planned for today. */
 /**
- * A habit measured over periods ("2 times a week") rests on a past day between
- * check-ins: its series date names an occurrence, never a missed day, so it is
- * never late (#2948). Read from the task alone, so habits.ts stays out of the first load.
+ * A habit is never late (#2948, #3482): a day it was not kept is missed, never overdue,
+ * and a target habit's series date names an occurrence, never a missed day. Read from
+ * the task alone, so habits.ts stays out of the first load.
  */
-export function restsBetweenCheckIns(x: Pick<Task, 'habit' | 'habit_target' | 'habit_period'>): boolean {
-  return !!x.habit && (x.habit_target ?? 0) > 0 && (x.habit_period === 'week' || x.habit_period === 'month')
+export function neverLate(x: Pick<Task, 'habit'>): boolean {
+  return !!x.habit
 }
 
+/** Within Today, the Overdue group: due before today, or deadline passed and not planned for today. */
 export function overdueInToday(item: DatedTask, today: string): boolean {
   const due = item.due ? localDueOf(item.due).date : null
   const deadline = item.deadline ?? null
@@ -806,7 +816,10 @@ export const BUILTIN_START_VIEWS = ['inbox', 'today', 'upcoming', 'anytime', 'pr
 /** Start views of places folded into others (fewer-destinations): a device that chose one opens the replacement. */
 const FOLDED_START_VIEWS: Readonly<Record<string, BuiltinStartView>> = { next: 'anytime', loop: 'today' }
 export type BuiltinStartView = (typeof BUILTIN_START_VIEWS)[number]
-export type StartView = BuiltinStartView | 'last' | `view:${string}` | `project:${string}` | `display:${string}`
+/** The calendar's pages as start views (GitHub issue #3690): they open as Last used would open them, so a workspace without the calendar opens the Inbox. */
+export const CALENDAR_START_VIEWS = ['day', 'week', 'month', 'quarter', 'plan'] as const
+export type CalendarStartView = (typeof CALENDAR_START_VIEWS)[number]
+export type StartView = BuiltinStartView | 'last' | `view:${string}` | `project:${string}` | `display:${string}` | `calendar:${CalendarStartView}`
 
 /** The display start views offered in Settings; projects and saved views are pinned from the display itself. */
 export const DISPLAY_START_VIEWS = [
@@ -820,6 +833,7 @@ export const DISPLAY_START_VIEWS = [
  */
 export function isKnownStartView(v: string, viewIds: readonly string[], projectIds: readonly string[] = []): boolean {
   if (v === 'last' || v.startsWith('display:')) return true
+  if (v.startsWith('calendar:')) return (CALENDAR_START_VIEWS as readonly string[]).includes(v.slice('calendar:'.length))
   if (v.startsWith('view:')) return viewIds.includes(v.slice('view:'.length))
   if (v.startsWith('project:')) return projectIds.includes(v.slice('project:'.length))
   return (BUILTIN_START_VIEWS as readonly string[]).includes(v) || Object.hasOwn(FOLDED_START_VIEWS, v)
@@ -896,6 +910,10 @@ export async function resolveStartView(): Promise<ResolvedStart> {
       if (!row || row.deleted_at) return removed()
     }
     return { kind: 'display', path }
+  }
+  if (typeof v === 'string' && v.startsWith('calendar:')) {
+    const range = v.slice('calendar:'.length)
+    if ((CALENDAR_START_VIEWS as readonly string[]).includes(range)) return { kind: 'last', list: { view: range as CalendarStartView } }
   }
   if (typeof v === 'string' && Object.hasOwn(FOLDED_START_VIEWS, v)) return { kind: 'builtin', view: FOLDED_START_VIEWS[v], removed: false }
   return { kind: 'builtin', view: (BUILTIN_START_VIEWS as readonly string[]).includes(v) ? (v as BuiltinStartView) : 'inbox', removed: false }

@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setTaskOpen } from '../lib/userPrefs'
 import { CALENDAR_COMPLETED_META_KEY, GRID_PREFS_META_KEY } from '../lib/calendar'
 import { db, getMeta, setMeta } from '../lib/db'
 import { setCalendarShowCompleted } from '../lib/localData'
@@ -78,6 +79,8 @@ async function checkedOf(root: ParentNode) {
 describe.each([1280, 390])('completed calendar tasks at %i px', (width) => {
   it.each(Object.entries(modes))('%s defaults off, includes completed work only when enabled and keeps capacity unchanged', async (_mode, view) => {
     viewport(width)
+    // On a phone the date-only tasks fold into one line until opened (calm-calendar D2): opened on this device.
+    localStorage.setItem('calendar.laneFold', 'open')
     const open = await createTask({ title: 'Still to do', due: { date: DATE, time: '10:00' }, estimate_minutes: 30 })
     const done = await createTask({ title: 'Already done', due: { date: DATE, time: '09:00' }, estimate_minutes: 180 })
     const lane = await createTask({ title: 'Finished all day', due: { date: DATE } })
@@ -136,7 +139,7 @@ describe.each(['month', 'plan'] as const)('%s completed-task permissions', (mode
   })
 })
 
-// The Week's heads carry no capacity (rows-one-system D7).
+// Day and Month; the Week head shares the Day view's line.
 it.each(['day', 'month'] as const)('%s keeps counted meetings in capacity while showing or hiding completed work', async (mode) => {
   await db.calendarSubscriptions.put({ id: 'work', name: 'Work', color: '#2563eb', enabled: true, lastSuccessAt: Date.now() })
   await db.calendarEvents.put({
@@ -308,3 +311,6 @@ it.each(['day', 'week'] as const)('%s preserves Slots checklists, capacity and c
   expect(r.container.querySelector('[data-slot-count]')?.textContent).toBe('1 of 2 done')
   await r.unmount()
 })
+
+// These tests open tasks as pages: the side panel became the default with calm-precise-desktop (D6).
+beforeEach(async () => { await setTaskOpen('page'); await db.outbox.clear() })

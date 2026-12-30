@@ -1,5 +1,5 @@
 // OpenSpec change sync-keeps-every-change: comments over the server's limit wait
-// on the device, and an updated app fetches the kinds it did not know. The server
+// on the device. The server
 // here is a small stand-in with the real rules: an op log, 60 new comments per
 // minute, and a comment's later ops refused while the comment is unknown.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,7 @@ import type { Op, Rejection } from '../types'
 const MINUTE = 60_000
 const server = {
   log: [] as Op[], ids: new Set<string>(), comments: [] as string[], windowStart: -Infinity, count: 0,
-  knowsPastKinds: true, pageSize: 1000, asked: [] as unknown[], cursors: [] as number[], loseAnswer: false, uploads: [] as string[],
+  pageSize: 1000, cursors: [] as number[], loseAnswer: false, uploads: [] as string[],
 }
 
 function allowComment(): boolean {
@@ -22,8 +22,7 @@ function put(op: Op): void {
 }
 
 const sync = vi.fn(async (...args: unknown[]) => {
-  const [device, cursor, ops, , , , , past] = args as [string, number, Op[], number, number, unknown, boolean, { kinds: string[]; after: number } | undefined]
-  server.asked.push(past)
+  const [device, cursor, ops] = args as [string, number, Op[]]
   server.cursors.push(cursor)
   const rejected: Rejection[] = []
   const verdict = new Map<string, string>()
@@ -44,11 +43,6 @@ const sync = vi.fn(async (...args: unknown[]) => {
   const res: Record<string, unknown> = {
     applied: 0, ops: server.log.filter((o) => o.seq! > cursor && o.device !== device), cursor: server.log.length, hasMore: false, serverTime: Date.now(), rejected,
   }
-  if (past && server.knowsPastKinds) {
-    const all = server.log.filter((o) => past.kinds.includes(o.entity) && o.seq! > past.after && o.seq! <= cursor)
-    const page = all.slice(0, server.pageSize)
-    res.pastKinds = { ops: page, after: page.at(-1)?.seq ?? past.after, more: all.length > page.length }
-  }
   return res
 })
 vi.mock('../api', async (orig) => ({
@@ -67,11 +61,10 @@ vi.mock('../api', async (orig) => ({
   },
 }))
 
-import { clearLocalData, db, getMeta, setMeta, useDatabase } from '../db'
+import { db, useDatabase } from '../db'
 import { heldCount } from '../limits'
-import { applyOps, mutate, mutateMany, resetDeviceId } from '../ops'
+import { mutate, mutateMany, resetDeviceId } from '../ops'
 import { startSync, stopSync, syncNow, syncSnapshot } from '../sync'
-import { ENTITIES } from '../types'
 
 const { setImmediate: nextTask } = globalThis as unknown as { setImmediate: (fn: () => void) => void }
 const settle = async (rounds = 60) => { for (let i = 0; i < rounds; i++) await new Promise<void>((r) => nextTask(r)) }
@@ -86,7 +79,7 @@ let n = 0
 beforeEach(() => {
   useDatabase(`keeps-${Date.now()}-${n++}`)
   resetDeviceId()
-  Object.assign(server, { log: [], ids: new Set(), comments: [], windowStart: -Infinity, count: 0, knowsPastKinds: true, pageSize: 1000, asked: [], cursors: [], loseAnswer: false, uploads: [] })
+  Object.assign(server, { log: [], ids: new Set(), comments: [], windowStart: -Infinity, count: 0, pageSize: 1000, cursors: [], loseAnswer: false, uploads: [] })
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
   vi.stubGlobal('navigator', { onLine: true })
@@ -183,70 +176,5 @@ describe('comments over the limit wait on the device', () => {
     await tick(1_000)
     expect(server.comments).toEqual(names(1, 100))
     expect(server.log.filter((o) => o.field === 'body')).toHaveLength(100)
-  })
-})
-
-describe('kinds that are new in an app update', () => {
-  const goal = (id: string, title: string) => ['title', 'created_at'].map((field, i): Op => ({ id: `${id}-${field}`, entity: 'goal', entityId: id, field, value: i ? 1 : title, ts: 10 + i, device: 'laptop' }))
-  const task = (id: string): Op => ({ id: `${id}-title`, entity: 'task', entityId: id, field: 'title', value: id, ts: 5, device: 'laptop' })
-  /** What a device running the app before the update holds: no goals, and a cursor past them. */
-  const oldApp = async (known: string[] | null) => {
-    ;[task('t1'), ...goal('g1', 'Run 10 km'), task('t2'), ...goal('g2', 'Read 12 books')].forEach(put)
-    await applyOps(server.log.filter((o) => o.entity === 'task'))
-    await setMeta('cursor', server.log.length)
-    if (known) await setMeta('knownKinds', known)
-  }
-  const withoutGoals = ENTITIES.filter((e) => e !== 'goal')
-
-  it.each([['recorded its kinds', withoutGoals], ['was built before kinds were recorded', null]])('fetches them once when the old app %s', async (_name, known) => {
-    await oldApp(known as string[] | null)
-    await syncNow()
-    expect((await db.goals.toArray()).map((g) => g.title).sort()).toEqual(['Read 12 books', 'Run 10 km'])
-    // Not a full reload: the cursor never went back.
-    expect(Math.min(...server.cursors)).toBe(6)
-    await syncNow()
-    expect(server.asked.filter(Boolean)).toHaveLength(1)
-    expect(await getMeta('knownKinds', null)).toEqual([...ENTITIES])
-  })
-
-  it('goes on page by page, also after a stop, with new changes in between', async () => {
-    await oldApp(withoutGoals)
-    server.pageSize = 1
-    sync.mockImplementationOnce(sync.getMockImplementation()!).mockImplementationOnce(async () => { throw new Error('connection lost') })
-    await syncNow()
-    expect(await getMeta('pastKindsAfter', null)).toEqual({ kinds: ['goal'], after: 2 })
-    goal('g3', 'Learn to swim').forEach(put)
-    await syncNow()
-    expect((await db.goals.toArray()).map((g) => g.title).sort()).toEqual(['Learn to swim', 'Read 12 books', 'Run 10 km'])
-    // It never starts over; g3, which the pull brought too, is read again without harm.
-    expect(server.asked.filter(Boolean).map((a) => (a as { after: number }).after)).toEqual([0, 2, 3, 5, 6, 7])
-    expect(await getMeta('pastKindsAfter', null)).toBeNull()
-  })
-
-  it('a newer change made on this device wins over the past one', async () => {
-    await oldApp(withoutGoals)
-    await mutate('goal', 'g1', { title: 'Run a marathon' } as never)
-    await syncNow()
-    expect((await db.goals.get('g1'))?.title).toBe('Run a marathon')
-    expect((await db.goals.get('g2'))?.title).toBe('Read 12 books')
-  })
-
-  it('syncs with an older server, and catches up once the server can answer', async () => {
-    await oldApp(withoutGoals)
-    server.knowsPastKinds = false
-    await syncNow()
-    expect(syncSnapshot().state).toBe('idle')
-    server.knowsPastKinds = true
-    await syncNow()
-    expect(await db.goals.count()).toBe(2)
-  })
-
-  it('a new device never asks: its first copy has every kind', async () => {
-    await oldApp(null)
-    await clearLocalData()
-    await syncNow()
-    await syncNow()
-    expect(await db.goals.count()).toBe(2)
-    expect(server.asked.some(Boolean)).toBe(false)
   })
 })

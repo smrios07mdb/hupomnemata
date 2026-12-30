@@ -492,6 +492,7 @@ func (d *davRequest) applyCreate(v *davView, in *caldav.Inbound, id, cal string)
 			c = *in.CompletedAt
 		}
 		f["completed_at"] = mustJSON(c)
+		createWontDo(f, in)
 	}
 	f["recurrence"] = json.RawMessage("null")
 	if in.Rule != "" {
@@ -555,8 +556,7 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	curRule := idOf(cur["recurrence"])
 	keep := false
 	if curRule != "" && in.RRULE != "" {
-		sent := in.LocalRRULE()
-		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), sent) || recurrence.SameRRULE(v.servedRRULE(cur), sent)) {
+		if r, err := recurrence.Parse(curRule); err == nil && (recurrence.SameRRULE(r.RRULE(), in.LocalRRULE()) || recurrence.SameRRULE(v.servedRRULE(cur), in.LocalRRULE())) {
 			keep = true
 		}
 	}
@@ -585,6 +585,7 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	case !in.Completed && wasDone:
 		body["completed_at"] = json.RawMessage("null")
 	}
+	updateWontDo(body, cur, in, wasDone)
 	moving := v.calendarOf(cur) != d.path.calendar
 	if moving {
 		body["project_id"] = projectValue(d.path.calendar)
@@ -606,7 +607,7 @@ func (d *davRequest) update(v *davView, cur opsync.Entity, in *caldav.Inbound) (
 	}
 	// Completing a recurring task records the occurrence and moves the series,
 	// exactly like a REST completion.
-	recordID, record, ok, err := d.s.recurringCompletion(d.ctx(), d.user.ID, id, body, cur, v.today)
+	recordID, record, ok, err := d.s.recurringCompletion(d.ctx(), d.user.ID, id, body, cur, d.s.seriesToday(d.ctx(), d.user.ID))
 	if err != nil {
 		return "", err
 	}

@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closePanel, openTaskPanel, resetPanel, setTaskDialogChosen, setTaskSplit } from '../../app/panel'
+import { closePanel, openTaskPanel, resetPanel, setTaskSplit } from '../../app/panel'
 import { PanelHost } from '../../app/PanelHost'
 import { navigate } from '../../app/router'
 import { Shell } from '../../app/Shell'
@@ -14,6 +14,7 @@ import { resetTaskTrail } from '../../app/taskTrail'
 import { flush, key, minWidthPx, render, type, waitFor } from '../../ui/test-utils'
 import { db } from '../db'
 import { createTask, mutate, resetDeviceId } from '../ops'
+import { setTaskOpen } from '../userPrefs'
 import type { User } from '../types'
 import { UNSAVED_TITLES_KEY } from './titleJournal'
 
@@ -197,11 +198,11 @@ describe.each(['panel', 'page', 'phone'] as const)('a typed title on the %s', (s
 describe('a typed title in the task dialog', () => {
   it('is dropped by Escape, which still closes the dialog', async () => {
     screen('panel')
-    setTaskDialogChosen(true)
     const id = await createTask({ title: 'Order the tiles' })
+    await setTaskOpen('dialog')
     navigate({ view: 'today' })
     const app = await render(<Shell user={user} onLogout={() => {}} />)
-    await act(async () => { setTaskDialogChosen(true); openTaskPanel(id) })
+    await act(async () => { openTaskPanel(id) })
     await waitFor(() => field()?.value === 'Order the tiles' && !!field()!.closest('[data-detail-variant="dialog"]'), 'the dialog')
     const before = (await written(id)).length
     await act(async () => { field()!.focus() })

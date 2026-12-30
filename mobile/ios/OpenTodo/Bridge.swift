@@ -119,11 +119,21 @@ protocol BridgeActions: AnyObject {
     func bridgedSetSystemBars(_ json: String)
     func bridgedHaptic(_ kind: String)
     func bridgedPlayCompletionSound()
-    func bridgedBackgroundDone()
+    /// `json`: the run's result (`ShellRunResult`), empty when the web app gave none.
+    func bridgedBackgroundDone(_ json: String)
     func bridgedPullHandled()
     func bridgedPainted()
     /// focus-live-activity D1: the whole Focus session; only the visible app shows it.
     func bridgedPublishFocus(_ json: String)
+    /// apple-shortcuts D3: the lines from Siri that wait to become tasks, in either run.
+    func bridgedReadCaptures() -> String
+    func bridgedAckCaptures(_ json: String)
+    func bridgedForgetCaptures()
+    /// ios-push-relay D9: delivery through the push relay; each answers JSON (`ShellApplePush…`).
+    func bridgedApplePushRegister() async -> String
+    func bridgedApplePushRenew() async -> String
+    func bridgedApplePushState() async -> String
+    func bridgedApplePushForget()
 }
 
 /// The bridge, version 1 (native-shells D5): a document-start script that defines
@@ -159,16 +169,21 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// the visible app only. `frame` (native-chrome-ios D1): the native frame, on an iPhone with iOS 17.
     /// `list-reorder` (native-list-reorder): with the frame, a native list's drag sends the list's route with `reorder`;
     /// `list-move` (native-list-move): it carries a row into another section the view marks `across`.
+    /// `list-select` (native-list-select): the list selects on the native screen and carries ticked rows together.
     /// `row-details` (native-row-details): with the frame, the native rows draw Detailed rows, their notes and every fact.
     /// `withdraw-reminders` (ios-withdraw-reminders D6): a completed task's shown reminders go, in either run.
-    static func capabilities(biometric: Bool, share: Bool, haptics: Bool = true, surfaces: Bool = true, frame: Bool = false) -> [String] {
-        var caps = ["reminders", "widgets", "badge", Reminders.withdrawCapability]
+    /// `capture` (apple-shortcuts D3): the web app files the lines added with Siri, in either run.
+    /// `apple-push` (ios-push-relay D9): a build with the push entitlement, in either run; only the visible app registers.
+    static func capabilities(biometric: Bool, share: Bool, haptics: Bool = true, surfaces: Bool = true, frame: Bool = false,
+                             applePush: Bool = ApplePush.installed != nil) -> [String] {
+        var caps = ["reminders", "widgets", "badge", Reminders.withdrawCapability, CaptureQueue.capability]
         if share { caps += ["share", "links", "obsidian-links", AppLink.capability, "system-bars", PullRefresh.capability, FirstPaint.capability, "completion-sound", ScrollTop.capability, "focus"] }
         if share && haptics { caps.append("haptics") }
         if !share { caps.append("background") }
         if biometric { caps.append("biometric") }
+        if applePush { caps.append(ApplePush.capability) }
         if share && surfaces { caps.append("surfaces") }
-        if share && surfaces && frame { caps += ["frame", "list-reorder", "list-move", "row-details"] }
+        if share && surfaces && frame { caps += ["frame", "list-reorder", "list-move", "list-select", "row-details"] }
         return caps
     }
 
@@ -248,7 +263,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             if args.isEmpty { actions.bridgedPlayCompletionSound() }
             reply(nil, nil)
         case "backgroundDone":
-            actions.bridgedBackgroundDone()
+            actions.bridgedBackgroundDone(string(0))
         case PullRefresh.method:
             actions.bridgedPullHandled()
             reply(nil, nil)
@@ -257,6 +272,23 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(nil, nil)
         case "publishFocus":
             actions.bridgedPublishFocus(string(0))
+            reply(nil, nil)
+        case "readCaptures":
+            reply(actions.bridgedReadCaptures(), nil)
+        case "ackCaptures":
+            actions.bridgedAckCaptures(string(0))
+            reply(nil, nil)
+        case "forgetCaptures":
+            actions.bridgedForgetCaptures()
+            reply(nil, nil)
+        case "applePushRegister":
+            Task { @MainActor in answer(await actions.bridgedApplePushRegister()) }
+        case "applePushRenew":
+            Task { @MainActor in answer(await actions.bridgedApplePushRenew()) }
+        case "applePushState":
+            Task { @MainActor in answer(await actions.bridgedApplePushState()) }
+        case "applePushForget":
+            actions.bridgedApplePushForget()
             reply(nil, nil)
         default:
             reply(nil, "unknown_method")
@@ -360,10 +392,17 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             setSystemBars: function (json) { call('setSystemBars', [String(json)]) },
             haptic: function (kind) { call('haptic', [String(kind)]) },
             playCompletionSound: function () { call('playCompletionSound', []).catch(function () {}) },
-            backgroundDone: function () { call('backgroundDone', []) },
+            backgroundDone: function (json) { call('backgroundDone', json == null ? [] : [String(json)]) },
             pullHandled: function () { call('pullHandled') },
             painted: function () { call('painted') },
-            publishFocus: function (json) { call('publishFocus', [String(json)]) }
+            publishFocus: function (json) { call('publishFocus', [String(json)]) },
+            readCaptures: function () { return call('readCaptures') },
+            ackCaptures: function (json) { call('ackCaptures', [String(json)]) },
+            forgetCaptures: function () { call('forgetCaptures') },
+            applePushRegister: function () { return call('applePushRegister') },
+            applePushRenew: function () { return call('applePushRenew') },
+            applePushState: function () { return call('applePushState') },
+            applePushForget: function () { call('applePushForget') }
           });
         })();
         """

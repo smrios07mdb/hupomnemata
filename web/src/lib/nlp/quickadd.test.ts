@@ -165,6 +165,13 @@ describe('quick-add settings', () => {
     expect(loadQuickAddSettings()).toEqual(DEFAULT_QUICK_ADD_SETTINGS)
   })
 
+  it('keeps "Keep dates in the title" (#3432)', () => {
+    saveQuickAddSettings({ ...DEFAULT_QUICK_ADD_SETTINGS, keepDates: true })
+    expect(loadQuickAddSettings().keepDates).toBe(true)
+    saveQuickAddSettings(DEFAULT_QUICK_ADD_SETTINGS)
+    expect(loadQuickAddSettings().keepDates).toBeUndefined()
+  })
+
   it('round-trips through localStorage and sanitises bad data', () => {
     saveQuickAddSettings({ enabled: false, languages: ['de', 'fr'] })
     expect(loadQuickAddSettings()).toEqual({ enabled: false, languages: ['de', 'fr'] })
@@ -234,14 +241,14 @@ describe('quick-add settings', () => {
 describe('deadline in the task input (OpenSpec deadlines 7.1)', () => {
   it('passes the deadline through only when the line set one', async () => {
     const deps = { labels: [], createLabel: async () => 'x' }
-    const base = { title: 'Report', due: null, dueTimeOnly: false, start: null, startDate: null, startTime: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, chips: [], unmatched: [] }
+    const base = { title: 'Report', due: null, dueTimeOnly: false, start: null, startDate: null, startTime: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, personId: null, chips: [], unmatched: [] }
     expect(await toTaskInput({ ...base, deadline: '2026-10-16' }, deps)).toEqual({ title: 'Report', deadline: '2026-10-16' })
     expect(await toTaskInput({ ...base, deadline: null }, deps)).toEqual({ title: 'Report' })
   })
 
   it('passes a start phrase through as start and start_time (quick-add-start)', async () => {
     const deps = { labels: [], createLabel: async () => 'x' }
-    const base = { title: 'Report', due: null, dueTimeOnly: false, deadline: null, start: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, chips: [], unmatched: [] }
+    const base = { title: 'Report', due: null, dueTimeOnly: false, deadline: null, start: null, sector: null, evening: false, dayPart: null, projectId: null, labels: [], priority: null, energy: null, estimateMinutes: null, spentMinutes: null, recurrence: null, reminders: [], links: [], assigneeId: null, personId: null, chips: [], unmatched: [] }
     expect(await toTaskInput({ ...base, startDate: '2026-10-16', startTime: '09:00' }, deps)).toEqual({ title: 'Report', start: '2026-10-16', start_time: '09:00' })
     expect(await toTaskInput({ ...base, startDate: '2026-10-16', startTime: null }, deps)).toEqual({ title: 'Report', start: '2026-10-16' })
   })
@@ -258,4 +265,13 @@ describe('renamed priority levels (priority-names D4)', () => {
     expect(call.priority).toBeNull()
     expect(call.title).toBe('Must call Ana')
   })
+})
+
+describe('Keep dates in the title (#3432)', () => {
+  it('keeps the due date words in the title and still sets the date', () => {
+    const r = parse('22 December Fix the car p1 #Work', { ...ctx, keepDates: true })
+    expect(r).toMatchObject({ title: '22 December Fix the car', due: { date: '2026-12-22' }, priority: 1, projectId: 'w' })
+    expect(parse('22 December Fix the car', ctx).title).toBe('Fix the car')
+  })
+
 })

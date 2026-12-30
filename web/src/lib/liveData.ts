@@ -12,7 +12,7 @@ import { hiddenIn, readCalendarsHidden } from './calendarVisibility'
 import { useNotSavedMarks } from './hupo/notSaved'
 import { useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
 import { compareByPosition } from './ordering'
-import { loadCollapsedSections, loadCompletedInPlace, loadListColumns, loadShowCompleted, loadViewMode, type ProjectViewMode } from './sections'
+import { loadCollapsedSections, loadListColumns, loadProjectCompleted, loadViewMode, type ProjectCompleted, type ProjectViewMode } from './sections'
 import type { CalendarEvent, CalendarSubscription, ProjectPrefs, Section, Task } from './types'
 import { ALL_WORKSPACES } from './workspaces'
 
@@ -65,14 +65,11 @@ export function useProjectPrefsRow(projectId: string | null): ProjectPrefs | nul
   return useLiveQuery(async () => (projectId ? (await db.prefs.get(projectId)) ?? null : null), [projectId], null)
 }
 
-/** Whether the project's list keeps its completed tasks in a Completed group on this device (project-completed-section). */
-export function useShowCompletedPref(projectId: string | null): boolean {
-  return useLiveQuery(() => (projectId ? loadShowCompleted(projectId) : Promise.resolve(false)), [projectId], false)
-}
+const NO_COMPLETED: ProjectCompleted = { list: false, board: false, inPlace: false }
 
-/** Whether the project's shown completed tasks stay in place (completed-in-place D2); this device only. */
-export function useCompletedInPlacePref(projectId: string | null): boolean {
-  return useLiveQuery(() => (projectId ? loadCompletedInPlace(projectId) : Promise.resolve(false)), [projectId], false)
+/** How the project's page shows its completed tasks (completed-everywhere D1); undefined while it is read. */
+export function useProjectCompleted(projectId: string | null): ProjectCompleted | undefined {
+  return useLiveQuery(() => (projectId ? loadProjectCompleted(projectId) : Promise.resolve(NO_COMPLETED)), [projectId])
 }
 
 /**

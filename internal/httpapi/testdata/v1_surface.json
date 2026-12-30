@@ -29,6 +29,7 @@
           "project": "string",
           "remind": "string_list",
           "repeat": "string",
+          "section": "string",
           "sector": "string",
           "span": "bool",
           "start": "string",
@@ -128,6 +129,7 @@
           "ref": "required"
         },
         "flags": {
+          "completed-at": "string",
           "subtasks": "bool"
         },
         "output": {
@@ -157,6 +159,7 @@
           "project": "string",
           "repeat": "string",
           "rotate": "string",
+          "section": "string",
           "sector": "string",
           "span": "bool",
           "start": "string",
@@ -240,6 +243,7 @@
           "date": "string",
           "note": "string",
           "skip": "bool",
+          "slipped": "bool",
           "tiny": "bool"
         },
         "output": {
@@ -431,6 +435,7 @@
         "flags": {
           "label": "string",
           "limit": "int",
+          "pinned": "bool",
           "project": "string",
           "search": "string",
           "source": "string",
@@ -438,6 +443,14 @@
         },
         "output": {
           "(type)": "array"
+        }
+      },
+      "notes pin": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "any"
         }
       },
       "notes rm": {
@@ -458,6 +471,7 @@
         "flags": {
           "label": "string",
           "limit": "int",
+          "pinned": "bool",
           "project": "string",
           "source": "string",
           "standalone": "bool"
@@ -480,6 +494,14 @@
         },
         "output": {
           "(type)": "ref:task"
+        }
+      },
+      "notes unpin": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "any"
         }
       },
       "objectives add": {
@@ -541,6 +563,283 @@
         },
         "output": {
           "(type)": "ref:objective"
+        }
+      },
+      "people add": {
+        "args": {
+          "name": "required"
+        },
+        "flags": {
+          "about": "string",
+          "birthday": "string",
+          "circle": "string_list",
+          "date": "string_list",
+          "detail": "string_list",
+          "died": "string",
+          "email": "string_list",
+          "every": "string",
+          "gifts": "string",
+          "lives-in": "string",
+          "nickname": "string",
+          "phone": "string_list",
+          "pin": "bool",
+          "remember": "string",
+          "timezone": "string",
+          "unpin": "bool"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people archive": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "undo": "bool"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people circle": {
+        "args": {
+          "name": "required"
+        },
+        "flags": {
+          "birthday": "string",
+          "color": "string",
+          "every": "string",
+          "in": "string",
+          "lives-in": "string",
+          "name": "string",
+          "open": "string",
+          "quiet": "string"
+        },
+        "output": {
+          "(type)": "ref:circle"
+        }
+      },
+      "people circles": {
+        "output": {
+          "(type)": "array"
+        }
+      },
+      "people contacts": {
+        "args": {
+          "text": "optional"
+        },
+        "flags": {
+          "add": "bool",
+          "address": "string",
+          "all": "bool",
+          "update": "bool",
+          "user": "string"
+        },
+        "output": {
+          "(type)": "array"
+        }
+      },
+      "people delete": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "yes": "bool"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people due": {
+        "output": {
+          "(type)": "ref:people_due"
+        }
+      },
+      "people edit": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "about": "string",
+          "birthday": "string",
+          "circle": "string_list",
+          "date": "string_list",
+          "detail": "string_list",
+          "died": "string",
+          "email": "string_list",
+          "every": "string",
+          "gifts": "string",
+          "lives-in": "string",
+          "name": "string",
+          "nickname": "string",
+          "phone": "string_list",
+          "pin": "bool",
+          "remember": "string",
+          "timezone": "string",
+          "unpin": "bool"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people export": {
+        "args": {
+          "ref": "optional"
+        },
+        "flags": {
+          "out": "string"
+        },
+        "output": {
+          "(type)": "any"
+        }
+      },
+      "people heard": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "about": "string",
+          "how": "string",
+          "on": "string"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people link": {
+        "args": {
+          "ref": "required",
+          "task": "required"
+        },
+        "flags": {
+          "borrowed": "bool",
+          "lent": "bool",
+          "talk": "bool",
+          "waiting": "bool"
+        },
+        "output": {
+          "(type)": "ref:person_tasks"
+        }
+      },
+      "people list": {
+        "flags": {
+          "archived": "bool"
+        },
+        "output": {
+          "(type)": "array"
+        }
+      },
+      "people meetings": {
+        "flags": {
+          "on": "string"
+        },
+        "output": {
+          "(type)": "array"
+        }
+      },
+      "people merge": {
+        "args": {
+          "other": "required",
+          "ref": "required"
+        },
+        "flags": {
+          "yes": "bool"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people notes": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:person_notes"
+        }
+      },
+      "people pause": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "until": "string"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people remind": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "before": "int",
+          "day": "string",
+          "off": "bool"
+        },
+        "output": {
+          "(type)": "ref:person_reminders"
+        }
+      },
+      "people resume": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:person"
+        }
+      },
+      "people same": {
+        "output": {
+          "(type)": "ref:people_same"
+        }
+      },
+      "people show": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:person_detail"
+        }
+      },
+      "people tie": {
+        "args": {
+          "kind": "required",
+          "other": "required",
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:person_ties"
+        }
+      },
+      "people uncircle": {
+        "args": {
+          "ref": "required"
+        },
+        "flags": {
+          "yes": "bool"
+        },
+        "output": {
+          "(type)": "ref:circle"
+        }
+      },
+      "people unlink": {
+        "args": {
+          "ref": "required",
+          "task": "required"
+        },
+        "output": {
+          "(type)": "ref:person_tasks"
+        }
+      },
+      "people untie": {
+        "args": {
+          "other": "required",
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:person_ties"
         }
       },
       "project add": {
@@ -766,6 +1065,26 @@
           "(type)": "object"
         }
       },
+      "section add": {
+        "args": {
+          "name": "required"
+        },
+        "flags": {
+          "idempotency-key": "string",
+          "project": "string"
+        },
+        "output": {
+          "(type)": "ref:section"
+        }
+      },
+      "section list": {
+        "flags": {
+          "project": "string"
+        },
+        "output": {
+          "(type)": "array"
+        }
+      },
       "skill": {
         "output": {
           "(type)": "ref:skill"
@@ -987,7 +1306,10 @@
           "dir": "required"
         },
         "flags": {
-          "adopt": "bool"
+          "adopt": "bool",
+          "format": "string",
+          "tag": "string",
+          "whole": "bool"
         },
         "output": {
           "(type)": "ref:vault_report"
@@ -1017,6 +1339,7 @@
           "dir": "optional"
         },
         "flags": {
+          "allow-trash": "bool",
           "take-over": "bool"
         },
         "output": {
@@ -1041,6 +1364,7 @@
           "dir": "optional"
         },
         "flags": {
+          "quiet": "string",
           "take-over": "bool"
         },
         "output": {
@@ -1089,6 +1413,7 @@
       "unreachable": "4",
       "usage": "2",
       "vault_owned": "2",
+      "vault_trash": "2",
       "writes_disabled_by_owner": "5",
       "writes_disabled_by_user": "5"
     },
@@ -1161,6 +1486,7 @@
         "changedBy": "object",
         "end": "object",
         "free": "boolean",
+        "guests": "array",
         "id": "string",
         "location": "string",
         "rev": "string",
@@ -1168,6 +1494,16 @@
         "subscriptionId": "string",
         "summary": "string",
         "uid": "string"
+      },
+      "circle": {
+        "(type)": "object",
+        "color": "string",
+        "created_at": "number",
+        "deleted_at": "number|null",
+        "every": "number",
+        "id": "string",
+        "name": "string",
+        "position": "number"
       },
       "comment": {
         "(type)": "object",
@@ -1180,6 +1516,18 @@
         "mentions": "array",
         "parent_id": "string|null",
         "task_id": "string"
+      },
+      "contact": {
+        "(type)": "object",
+        "about": "string",
+        "name": "string",
+        "nickname": "string",
+        "remember": "string",
+        "saved": "boolean",
+        "ways": "array",
+        "ways[].kind": "string",
+        "ways[].label": "string",
+        "ways[].value": "string"
       },
       "dry_run": {
         "(type)": "object",
@@ -1248,6 +1596,7 @@
         "kept": "integer",
         "kept_days": "integer",
         "kept_of": "integer",
+        "mode": "string",
         "overdue": "boolean",
         "pending": "boolean",
         "project_id": "string|null",
@@ -1355,11 +1704,14 @@
         "id": "string",
         "kind": "any",
         "label_ids": "array",
+        "pinned": "boolean",
         "project": "string|null",
         "project_id": "string|null",
+        "shelved": "boolean",
         "snippet": "array",
         "snippet[].mark": "boolean",
         "snippet[].text": "string",
+        "template": "boolean",
         "title": "string",
         "updated_at": "integer"
       },
@@ -1425,6 +1777,125 @@
         "occurrences[].tz": "string",
         "rule": "string",
         "series_id": "string"
+      },
+      "people_due": {
+        "(type)": "object",
+        "dates": "array",
+        "dates[].date": "string",
+        "dates[].in_days": "integer",
+        "dates[].kind": "string",
+        "dates[].label": "string",
+        "dates[].next": "string",
+        "dates[].person": "object",
+        "dates[].years": "integer",
+        "to_hear_from": "array",
+        "to_hear_from[].days": "integer",
+        "to_hear_from[].every_days": "number",
+        "to_hear_from[].heard": "boolean",
+        "to_hear_from[].person": "object"
+      },
+      "people_same": {
+        "(type)": "object",
+        "pairs": "array",
+        "pairs[].people": "array",
+        "pairs[].people[].id": "string",
+        "pairs[].people[].name": "string",
+        "server_time": "string"
+      },
+      "person": {
+        "(type)": "object",
+        "about": "string",
+        "archived": "boolean",
+        "circle_ids": "array",
+        "created_at": "number",
+        "dates": "array|string",
+        "dates[].date": "string",
+        "dates[].kind": "string",
+        "dates[].label": "string",
+        "deleted_at": "number|null",
+        "details": "array|string",
+        "details[].label": "string",
+        "details[].value": "string",
+        "died_on": "string",
+        "distinct_ids": "array",
+        "every": "number|null",
+        "gifts": "string",
+        "heard_on": "string|null",
+        "id": "string",
+        "lives_in": "string",
+        "merged_ids": "array",
+        "name": "string",
+        "nickname": "string",
+        "pinned": "boolean",
+        "position": "number",
+        "private": "boolean",
+        "quiet_until": "string|null",
+        "remember": "string",
+        "timezone": "string",
+        "ways": "array|string",
+        "ways[].kind": "string",
+        "ways[].label": "string",
+        "ways[].value": "string"
+      },
+      "person_detail": {
+        "(type)": "object",
+        "history": "array",
+        "history[].how": "string",
+        "history[].id": "string",
+        "history[].on": "string",
+        "history[].what": "string",
+        "meetings": "array",
+        "open_tasks": "object",
+        "open_tasks.about": "array",
+        "open_tasks.borrowed": "array",
+        "open_tasks.lent": "array",
+        "open_tasks.talk": "array",
+        "open_tasks.waiting": "array",
+        "person": "object",
+        "ties": "array"
+      },
+      "person_meeting": {
+        "(type)": "object",
+        "event": "object",
+        "people": "array",
+        "people[].open_tasks": "object",
+        "people[].person": "object"
+      },
+      "person_notes": {
+        "(type)": "object",
+        "id": "string",
+        "linked_from": "array",
+        "linked_from[].id": "string",
+        "linked_from[].kind": "any",
+        "linked_from[].title": "string",
+        "name": "string"
+      },
+      "person_reminders": {
+        "(type)": "object",
+        "reminders": "array",
+        "reminders[].days_before": "integer",
+        "reminders[].label": "string",
+        "reminders[].task_id": "string"
+      },
+      "person_tasks": {
+        "(type)": "object",
+        "open_tasks": "object",
+        "open_tasks.about": "array",
+        "open_tasks.borrowed": "array",
+        "open_tasks.lent": "array",
+        "open_tasks.talk": "array",
+        "open_tasks.waiting": "array",
+        "server_time": "string",
+        "timezone": "string",
+        "today": "string"
+      },
+      "person_ties": {
+        "(type)": "object",
+        "server_time": "string",
+        "ties": "array",
+        "ties[].kind": "string",
+        "ties[].name": "string",
+        "ties[].person_id": "string"
       },
       "project": {
         "(type)": "object",
@@ -1527,6 +1998,15 @@
         "reason": "string",
         "rule_id": "string",
         "task_id": "string"
+      },
+      "section": {
+        "(type)": "object",
+        "created_at": "number",
+        "deleted_at": "number|null",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "project_id": "string"
       },
       "skill": {
         "(type)": "object",
@@ -1749,6 +2229,10 @@
       "409",
       "listed"
     ],
+    "already_waved": [
+      "409",
+      "listed"
+    ],
     "assistant_busy": [
       "503",
       "listed"
@@ -1856,6 +2340,14 @@
       "409",
       "listed"
     ],
+    "contacts_refused": [
+      "400",
+      "listed"
+    ],
+    "contacts_unreachable": [
+      "502",
+      "listed"
+    ],
     "default_workspace": [
       "409",
       "listed"
@@ -1957,11 +2449,20 @@
       "409",
       "listed"
     ],
+    "google_client_id_invalid": [
+      "400",
+      "409",
+      "listed"
+    ],
     "google_not_configured": [
       "409",
       "listed"
     ],
     "group_exists": [
+      "409",
+      "listed"
+    ],
+    "habit_shared": [
       "409",
       "listed"
     ],
@@ -2144,12 +2645,20 @@
       "409",
       "listed"
     ],
+    "no_address_book": [
+      "400",
+      "listed"
+    ],
     "no_calendars": [
       "400",
       "listed"
     ],
     "no_key": [
       "409",
+      "listed"
+    ],
+    "not_a_habit": [
+      "400",
       "listed"
     ],
     "not_a_member": [
@@ -2189,12 +2698,20 @@
       "400",
       "listed"
     ],
+    "not_webhook": [
+      "400",
+      "listed"
+    ],
     "note_ahead": [
       "409",
       "listed"
     ],
     "note_required": [
       "400",
+      "listed"
+    ],
+    "nothing_to_do": [
+      "409",
       "listed"
     ],
     "oidc_disabled": [
@@ -2215,6 +2732,10 @@
       "listed"
     ],
     "other_workspace": [
+      "409",
+      "listed"
+    ],
+    "outlook_needs_https": [
       "409",
       "listed"
     ],
@@ -2310,6 +2831,10 @@
       "409",
       "listed"
     ],
+    "routine_off": [
+      "409",
+      "listed"
+    ],
     "run_closed": [
       "409",
       "listed"
@@ -2374,6 +2899,10 @@
       "400",
       "listed"
     ],
+    "token_required": [
+      "403",
+      "listed"
+    ],
     "token_restricted": [
       "403",
       "listed"
@@ -2384,6 +2913,10 @@
       "listed"
     ],
     "too_many_appends": [
+      "listed"
+    ],
+    "too_many_contacts": [
+      "400",
       "listed"
     ],
     "too_many_objectives": [
@@ -2479,6 +3012,16 @@
         "schedule_to": "clock",
         "updated_at": "number"
       },
+      "circles": {
+        "color": "string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "every": "number",
+        "id": "string",
+        "name": "person_name",
+        "position": "number",
+        "rule": "circle_rule"
+      },
       "comments": {
         "anchor": "nullable_text",
         "author_id": "id",
@@ -2566,10 +3109,12 @@
       },
       "labels": {
         "color": "string",
+        "completed": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "group_by": "string",
         "hidden_props": "string_list",
+        "icon": "nullable_string",
         "id": "string",
         "manual_order": "order_list",
         "name": "string",
@@ -2604,6 +3149,35 @@
         "position": "number",
         "title": "objective_title"
       },
+      "people": {
+        "about": "string",
+        "archived": "bool",
+        "card": "string",
+        "circle_ids": "id_list",
+        "cover": "person_picture",
+        "created_at": "number",
+        "dates": "person_dates",
+        "deleted_at": "nullable_number",
+        "details": "person_details",
+        "died_on": "string",
+        "distinct_ids": "id_list",
+        "every": "nullable_number",
+        "gifts": "string",
+        "heard_on": "date",
+        "id": "string",
+        "lives_in": "string",
+        "merged_ids": "id_list",
+        "name": "person_name",
+        "nickname": "string",
+        "photo": "person_picture",
+        "pinned": "bool",
+        "position": "number",
+        "private": "bool",
+        "quiet_until": "date",
+        "remember": "string",
+        "timezone": "string",
+        "ways": "person_ways"
+      },
       "places": {
         "address": "string",
         "created_at": "number",
@@ -2615,11 +3189,16 @@
         "position": "number"
       },
       "project_prefs": {
+        "card_covers": "bool",
         "card_notes": "bool",
+        "completed": "string",
+        "completed_in_place": "string",
+        "empty_sections": "string",
         "feed_seen_at": "number",
         "group_by": "string",
         "hidden_props": "string_list",
         "id": "string",
+        "notify_changes": "bool",
         "review_every": "string",
         "reviewed_at": "number",
         "row_layout": "string",
@@ -2723,8 +3302,10 @@
         "billable": "bool",
         "billing_text": "string",
         "blocked_by": "id_list",
+        "co_assignees": "id_list",
         "completed_at": "nullable_number",
         "completed_by": "nullable_string",
+        "cover": "string",
         "created_at": "number",
         "created_by": "nullable_string",
         "day_part": "day_part",
@@ -2735,6 +3316,8 @@
         "energy": "energy",
         "estimate_minutes": "positive_int",
         "evening": "bool",
+        "event_at": "event_at",
+        "event_link": "nullable_string",
         "flow_mode": "string",
         "habit": "bool",
         "habit_amount": "number",
@@ -2742,6 +3325,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_mode": "string",
         "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
@@ -2770,12 +3354,16 @@
         "sector": "sector",
         "series_id": "nullable_string",
         "skipped": "bool",
+        "slipped": "bool",
         "span": "bool",
         "split_from": "split",
         "start": "start",
         "start_time": "nullable_clock",
+        "time_blocks": "time_blocks",
         "tiny": "bool",
         "title": "string",
+        "waiting_on": "string",
+        "waiting_since": "date",
         "workspace_id": "nullable_string"
       },
       "themes": {
@@ -2802,13 +3390,19 @@
       "user_prefs": {
         "add_position": "string",
         "all_workspaces_hidden": "string",
+        "anytime_done": "string",
+        "anytime_subtasks": "string",
         "app_link_schemes": "string",
+        "apps": "string",
+        "assigned_done": "string",
+        "assigned_subtasks": "string",
         "away": "string",
         "bento_order": "string",
         "billing": "string",
         "billing_snippets": "string",
         "briefing": "string",
         "calendars_hidden": "string",
+        "complete_parent": "string",
         "complete_subtasks": "string",
         "completion_sound": "string",
         "daily_notes": "bool",
@@ -2820,6 +3414,7 @@
         "deadline_dates": "string",
         "density": "string",
         "energy": "string",
+        "energy_own": "string",
         "favourites": "string",
         "first_run": "string",
         "focus_alert": "string",
@@ -2840,8 +3435,10 @@
         "full_titles": "string",
         "goals": "string",
         "habits": "string",
+        "habits_manual_order": "order_list",
         "haptics": "string",
         "id": "string",
+        "inbox_done": "string",
         "inbox_group_by": "string",
         "inbox_hidden_props": "string_list",
         "inbox_row_layout": "string",
@@ -2853,6 +3450,9 @@
         "method_mode": "string",
         "notes_per_day": "number",
         "objectives": "string",
+        "panel_page": "string",
+        "people": "string",
+        "place_done": "string",
         "priority_circle_style": "string",
         "priority_name_1": "string",
         "priority_name_2": "string",
@@ -2871,7 +3471,12 @@
         "sidebar_counts": "string",
         "sidebar_destinations": "string",
         "sidebar_order": "string",
+        "someday_done": "string",
+        "someday_subtasks": "string",
         "start_checklist": "string",
+        "start_time_hold": "string",
+        "tab_bar": "string",
+        "task_fields": "string",
         "task_open": "string",
         "theme_accent": "string",
         "theme_accent_custom": "string",
@@ -2892,7 +3497,9 @@
         "today_sort_by": "string",
         "today_sort_dir": "string",
         "today_subtasks": "string",
+        "today_view": "string",
         "unlinked_mentions": "string",
+        "upcoming_done": "string",
         "upcoming_events": "string",
         "upcoming_hidden_props": "string_list",
         "upcoming_later": "string",
@@ -2902,7 +3509,10 @@
         "upcoming_subtasks": "string",
         "upcoming_today": "string",
         "week_start": "string",
-        "welcome": "string"
+        "welcome": "string",
+        "workspace_priority_names": "string",
+        "workspace_themes": "string",
+        "workspace_titles": "string"
       },
       "views": {
         "card_notes": "bool",
@@ -2935,6 +3545,7 @@
     "members": {
       "attachments": "array",
       "block-groups": "array",
+      "circles": "array",
       "comments": "array",
       "encryption": "object|null",
       "exportedAt": "string",
@@ -2950,6 +3561,10 @@
       "memory": "array",
       "notes": "array",
       "objectives": "array",
+      "people": "array",
+      "person_links": "array",
+      "person_ties": "array",
+      "person_touches": "array",
       "places": "array",
       "project_prefs": "array",
       "projects": "array",
@@ -3015,7 +3630,23 @@
     "complete_tasks": {
       "arguments": {
         "ids": "array",
-        "timezone": "string?"
+        "timezone": "string?",
+        "wont_do": "boolean?"
+      },
+      "kind": "write"
+    },
+    "create_frame": {
+      "arguments": {
+        "client_request_id": "string?",
+        "color": "string?",
+        "end": "string?",
+        "from_date": "string|null?",
+        "id": "string?",
+        "source": "string|null?",
+        "start": "string?",
+        "title": "string",
+        "until_date": "string|null?",
+        "weekdays": "array"
       },
       "kind": "write"
     },
@@ -3023,6 +3654,7 @@
       "arguments": {
         "client_request_id": "string?",
         "color": "string?",
+        "icon": "string|null?",
         "id": "string?",
         "name": "string",
         "workspace_id": "string|null?"
@@ -3036,6 +3668,47 @@
         "label_ids": "array?",
         "project_id": "string?",
         "title": "string?"
+      },
+      "kind": "write"
+    },
+    "create_objective": {
+      "arguments": {
+        "client_request_id": "string?",
+        "id": "string?",
+        "period": "string",
+        "position": "number?",
+        "title": "string"
+      },
+      "kind": "write"
+    },
+    "create_person": {
+      "arguments": {
+        "about": "string?",
+        "archived": "boolean?",
+        "circle_ids": "array?",
+        "client_request_id": "string?",
+        "dates": "array?",
+        "dates[].date": "string",
+        "dates[].kind": "string",
+        "dates[].label": "string?",
+        "details": "array?",
+        "details[].label": "string",
+        "details[].value": "string",
+        "died_on": "string?",
+        "every_days": "integer|null?",
+        "gifts": "string?",
+        "heard_on": "string|null?",
+        "lives_in": "string?",
+        "name": "string",
+        "nickname": "string?",
+        "pinned": "boolean?",
+        "quiet_until": "string|null?",
+        "remember": "string?",
+        "timezone": "string?",
+        "ways": "array?",
+        "ways[].kind": "string",
+        "ways[].label": "string?",
+        "ways[].value": "string"
       },
       "kind": "write"
     },
@@ -3079,6 +3752,19 @@
       },
       "kind": "write"
     },
+    "create_slot": {
+      "arguments": {
+        "client_request_id": "string?",
+        "color": "string?",
+        "date": "string",
+        "id": "string?",
+        "minutes": "integer?",
+        "start": "string?",
+        "task_ids": "array?",
+        "title": "string?"
+      },
+      "kind": "write"
+    },
     "create_tasks": {
       "arguments": {
         "client_request_id": "string?",
@@ -3087,6 +3773,7 @@
         "items[].billable": "boolean?",
         "items[].billing_text": "string?",
         "items[].blocked_by": "array?",
+        "items[].co_assignees": "array|null?",
         "items[].day_part": "string|null?",
         "items[].deadline": "string|null?",
         "items[].description": "string?",
@@ -3105,6 +3792,7 @@
         "items[].habit_amount": "number?",
         "items[].habit_anchor": "string?",
         "items[].habit_ask": "boolean?",
+        "items[].habit_mode": "string?",
         "items[].habit_period": "string?",
         "items[].habit_step": "number?",
         "items[].habit_target": "integer?",
@@ -3131,6 +3819,24 @@
         "items[].start": "string|null?",
         "items[].title": "string",
         "items[].workspace_id": "string|null?"
+      },
+      "kind": "write"
+    },
+    "create_view": {
+      "arguments": {
+        "client_request_id": "string?",
+        "color": "string?",
+        "group_by": "string?",
+        "icon": "string|null?",
+        "id": "string?",
+        "layout": "string?",
+        "name": "string",
+        "pinned": "boolean?",
+        "query": "string",
+        "show_completed": "boolean?",
+        "sort_by": "string?",
+        "sort_dir": "string?",
+        "workspace_id": "string|null?"
       },
       "kind": "write"
     },
@@ -3173,6 +3879,13 @@
       "arguments": {
         "id": "string",
         "kind": "string?"
+      },
+      "kind": "read"
+    },
+    "get_person": {
+      "arguments": {
+        "id": "string",
+        "timezone": "string?"
       },
       "kind": "read"
     },
@@ -3285,6 +3998,44 @@
       },
       "kind": "read"
     },
+    "link_task_to_person": {
+      "arguments": {
+        "group": "string",
+        "person_id": "string",
+        "task_id": "string"
+      },
+      "kind": "write"
+    },
+    "list_activity": {
+      "arguments": {
+        "by": "string?",
+        "cursor": "string?",
+        "kinds": "array?",
+        "limit": "integer?",
+        "project_id": "string?",
+        "since": "string?",
+        "timezone": "string?",
+        "until": "string?",
+        "workspace": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "events": "array",
+        "events[].actor_id": "string",
+        "events[].at": "string",
+        "events[].by_you": "boolean",
+        "events[].category": "string",
+        "events[].entity": "string",
+        "events[].entity_id": "string",
+        "events[].id": "string",
+        "events[].kind": "string",
+        "events[].project_id": "string",
+        "events[].task_id": "string",
+        "events[].untrusted_text": "object",
+        "server_time": "string"
+      }
+    },
     "list_calendar_events": {
       "arguments": {
         "from": "string",
@@ -3338,11 +4089,26 @@
         "truncated": "boolean"
       }
     },
+    "list_note_comments": {
+      "arguments": {
+        "cursor": "string?",
+        "limit": "integer?",
+        "note_id": "string?",
+        "status": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "server_time": "string",
+        "threads": "array"
+      }
+    },
     "list_notes": {
       "arguments": {
         "cursor": "string?",
         "label_id": "string?",
         "limit": "integer?",
+        "pinned": "boolean?",
         "project_id": "string?",
         "source": "string?"
       },
@@ -3367,9 +4133,20 @@
         "timezone": "string"
       }
     },
+    "list_people": {
+      "arguments": {
+        "archived": "boolean?",
+        "maybe_same": "boolean?",
+        "query": "string?",
+        "to_hear_from": "boolean?"
+      },
+      "kind": "read"
+    },
     "list_projects": {
       "arguments": {
+        "cursor": "string?",
         "include_archived": "boolean?",
+        "limit": "integer?",
         "workspace": "string?"
       },
       "kind": "read",
@@ -3407,6 +4184,12 @@
         "_notice": "string",
         "routines": "array"
       }
+    },
+    "list_sections": {
+      "arguments": {
+        "project_id": "string"
+      },
+      "kind": "read"
     },
     "list_slots": {
       "arguments": {
@@ -3490,6 +4273,17 @@
         "total_minutes": "number"
       }
     },
+    "list_views": {
+      "arguments": {
+        "workspace": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "server_time": "string",
+        "views": "array"
+      }
+    },
     "list_workspaces": {
       "kind": "read",
       "result": {
@@ -3526,11 +4320,27 @@
       },
       "kind": "write"
     },
+    "merge_people": {
+      "arguments": {
+        "keep_id": "string",
+        "other_id": "string"
+      },
+      "kind": "write"
+    },
     "move_tasks": {
       "arguments": {
         "ids": "array",
         "project_id": "string|null",
         "section_id": "string|null?"
+      },
+      "kind": "write"
+    },
+    "note_in_touch": {
+      "arguments": {
+        "how": "string?",
+        "on": "string?",
+        "person_id": "string",
+        "what": "string?"
       },
       "kind": "write"
     },
@@ -3564,6 +4374,22 @@
       "arguments": {
         "ids": "array",
         "project_id": "string"
+      },
+      "kind": "write"
+    },
+    "reply_to_note_thread": {
+      "arguments": {
+        "body": "string",
+        "id": "string?",
+        "note_id": "string",
+        "parent_id": "string"
+      },
+      "kind": "write"
+    },
+    "resolve_note_threads": {
+      "arguments": {
+        "ids": "array",
+        "resolved": "boolean?"
       },
       "kind": "write"
     },
@@ -3608,6 +4434,7 @@
       "arguments": {
         "cursor": "string?",
         "include_completed": "boolean?",
+        "include_descriptions": "boolean?",
         "limit": "integer?",
         "query": "string",
         "timezone": "string?",
@@ -3648,6 +4475,14 @@
       "kind": "write"
     },
     "stop_timer": {
+      "kind": "write"
+    },
+    "tie_people": {
+      "arguments": {
+        "kind": "string",
+        "other_id": "string",
+        "person_id": "string"
+      },
       "kind": "write"
     },
     "today_summary": {
@@ -3691,9 +4526,21 @@
         "waiting_time_sensitive": "array"
       }
     },
+    "trash_frame": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
     "trash_note": {
       "arguments": {
         "ids": "array"
+      },
+      "kind": "write"
+    },
+    "trash_objective": {
+      "arguments": {
+        "id": "string"
       },
       "kind": "write"
     },
@@ -3703,9 +4550,22 @@
       },
       "kind": "write"
     },
+    "trash_slot": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
     "trash_tasks": {
       "arguments": {
         "ids": "array"
+      },
+      "kind": "write"
+    },
+    "undo_write": {
+      "arguments": {
+        "confirm": "boolean?",
+        "write_id": "string"
       },
       "kind": "write"
     },
@@ -3727,10 +4587,25 @@
       },
       "kind": "write"
     },
+    "update_frame": {
+      "arguments": {
+        "color": "string?",
+        "end": "string?",
+        "from_date": "string|null?",
+        "id": "string",
+        "source": "string|null?",
+        "start": "string?",
+        "title": "string?",
+        "until_date": "string|null?",
+        "weekdays": "array?"
+      },
+      "kind": "write"
+    },
     "update_labels": {
       "arguments": {
         "updates": "array",
         "updates[].color": "string?",
+        "updates[].icon": "string|null?",
         "updates[].id": "string",
         "updates[].name": "string?",
         "updates[].position": "number?"
@@ -3745,6 +4620,50 @@
         "label_ids": "array?",
         "project_id": "string|null?",
         "title": "string?"
+      },
+      "kind": "write"
+    },
+    "update_objective": {
+      "arguments": {
+        "done": "boolean?",
+        "id": "string",
+        "period": "string?",
+        "position": "number?",
+        "title": "string?"
+      },
+      "kind": "write"
+    },
+    "update_person": {
+      "arguments": {
+        "about": "string?",
+        "archived": "boolean?",
+        "circle_ids": "array?",
+        "dates": "array?",
+        "dates[].date": "string",
+        "dates[].kind": "string",
+        "dates[].label": "string?",
+        "details": "array?",
+        "details[].label": "string",
+        "details[].value": "string",
+        "died_on": "string?",
+        "every_days": "integer|null?",
+        "gifts": "string?",
+        "heard_on": "string|null?",
+        "id": "string",
+        "lives_in": "string?",
+        "name": "string?",
+        "nickname": "string?",
+        "pinned": "boolean?",
+        "quiet_until": "string|null?",
+        "remember": "string?",
+        "remind": "object?",
+        "remind.days_before": "integer",
+        "remind.label": "string?",
+        "timezone": "string?",
+        "ways": "array?",
+        "ways[].kind": "string",
+        "ways[].label": "string?",
+        "ways[].value": "string"
       },
       "kind": "write"
     },
@@ -3815,6 +4734,18 @@
       },
       "kind": "write"
     },
+    "update_slot": {
+      "arguments": {
+        "color": "string?",
+        "date": "string?",
+        "id": "string",
+        "minutes": "integer?",
+        "start": "string?",
+        "task_ids": "array?",
+        "title": "string?"
+      },
+      "kind": "write"
+    },
     "update_tasks": {
       "arguments": {
         "updates": "array",
@@ -3823,6 +4754,7 @@
         "updates[].billable": "boolean?",
         "updates[].billing_text": "string?",
         "updates[].blocked_by": "array?",
+        "updates[].co_assignees": "array|null?",
         "updates[].day_part": "string|null?",
         "updates[].deadline": "string|null?",
         "updates[].description": "string?",
@@ -3837,6 +4769,7 @@
         "updates[].habit_amount": "number?",
         "updates[].habit_anchor": "string?",
         "updates[].habit_ask": "boolean?",
+        "updates[].habit_mode": "string?",
         "updates[].habit_period": "string?",
         "updates[].habit_step": "number?",
         "updates[].habit_target": "integer?",
@@ -3851,6 +4784,7 @@
         "updates[].location.name": "string?",
         "updates[].location.place_id": "string?",
         "updates[].origin_url": "string|null?",
+        "updates[].parent_id": "string|null?",
         "updates[].priority": "integer?",
         "updates[].recurrence": "string|null?",
         "updates[].reopen_subtasks": "boolean?",
@@ -3869,6 +4803,22 @@
         "updates[].id": "string",
         "updates[].note": "string?",
         "updates[].started_at": "string?"
+      },
+      "kind": "write"
+    },
+    "update_view": {
+      "arguments": {
+        "color": "string?",
+        "group_by": "string?",
+        "icon": "string|null?",
+        "id": "string",
+        "layout": "string?",
+        "name": "string?",
+        "pinned": "boolean?",
+        "query": "string?",
+        "show_completed": "boolean?",
+        "sort_by": "string?",
+        "sort_dir": "string?"
       },
       "kind": "write"
     }
@@ -3905,6 +4855,15 @@
       "schedule_from": "clock",
       "schedule_to": "clock",
       "updated_at": "number"
+    },
+    "circle": {
+      "color": "string",
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "every": "number",
+      "name": "person_name",
+      "position": "number",
+      "rule": "circle_rule"
     },
     "comment": {
       "anchor": "nullable_text",
@@ -4013,10 +4972,12 @@
     },
     "label": {
       "color": "string",
+      "completed": "string",
       "created_at": "number",
       "deleted_at": "nullable_number",
       "group_by": "string",
       "hidden_props": "string_list",
+      "icon": "nullable_string",
       "manual_order": "order_list",
       "name": "string",
       "position": "number",
@@ -4054,6 +5015,57 @@
       "position": "number",
       "title": "objective_title"
     },
+    "person": {
+      "about": "string",
+      "archived": "bool",
+      "card": "string",
+      "circle_ids": "id_list",
+      "cover": "person_picture",
+      "created_at": "number",
+      "dates": "person_dates",
+      "deleted_at": "nullable_number",
+      "details": "person_details",
+      "died_on": "string",
+      "distinct_ids": "id_list",
+      "every": "nullable_number",
+      "gifts": "string",
+      "heard_on": "date",
+      "lives_in": "string",
+      "merged_ids": "id_list",
+      "name": "person_name",
+      "nickname": "string",
+      "photo": "person_picture",
+      "pinned": "bool",
+      "position": "number",
+      "private": "bool",
+      "quiet_until": "date",
+      "remember": "string",
+      "timezone": "string",
+      "ways": "person_ways"
+    },
+    "person_link": {
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "name": "string",
+      "person_id": "string",
+      "role": "string",
+      "task_id": "string"
+    },
+    "person_tie": {
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "kind": "string",
+      "other_id": "string",
+      "person_id": "string"
+    },
+    "person_touch": {
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "how": "string",
+      "on": "date",
+      "person_id": "string",
+      "what": "string"
+    },
     "place": {
       "address": "string",
       "created_at": "number",
@@ -4084,10 +5096,15 @@
       "workspace_id": "nullable_string"
     },
     "project_prefs": {
+      "card_covers": "bool",
       "card_notes": "bool",
+      "completed": "string",
+      "completed_in_place": "string",
+      "empty_sections": "string",
       "feed_seen_at": "number",
       "group_by": "string",
       "hidden_props": "string_list",
+      "notify_changes": "bool",
       "review_every": "string",
       "reviewed_at": "number",
       "row_layout": "string",
@@ -4170,8 +5187,10 @@
       "billable": "bool",
       "billing_text": "string",
       "blocked_by": "id_list",
+      "co_assignees": "id_list",
       "completed_at": "nullable_number",
       "completed_by": "nullable_string",
+      "cover": "string",
       "created_at": "number",
       "created_by": "nullable_string",
       "day_part": "day_part",
@@ -4182,6 +5201,8 @@
       "energy": "energy",
       "estimate_minutes": "positive_int",
       "evening": "bool",
+      "event_at": "event_at",
+      "event_link": "nullable_string",
       "flow_mode": "string",
       "habit": "bool",
       "habit_amount": "number",
@@ -4189,6 +5210,7 @@
       "habit_ask": "bool",
       "habit_color": "string",
       "habit_graduated_at": "nullable_number",
+      "habit_mode": "string",
       "habit_paused": "string",
       "habit_period": "string",
       "habit_step": "number",
@@ -4216,12 +5238,16 @@
       "sector": "sector",
       "series_id": "nullable_string",
       "skipped": "bool",
+      "slipped": "bool",
       "span": "bool",
       "split_from": "split",
       "start": "start",
       "start_time": "nullable_clock",
+      "time_blocks": "time_blocks",
       "tiny": "bool",
       "title": "string",
+      "waiting_on": "string",
+      "waiting_since": "date",
       "workspace_id": "nullable_string"
     },
     "theme": {
@@ -4246,13 +5272,19 @@
     "user_prefs": {
       "add_position": "string",
       "all_workspaces_hidden": "string",
+      "anytime_done": "string",
+      "anytime_subtasks": "string",
       "app_link_schemes": "string",
+      "apps": "string",
+      "assigned_done": "string",
+      "assigned_subtasks": "string",
       "away": "string",
       "bento_order": "string",
       "billing": "string",
       "billing_snippets": "string",
       "briefing": "string",
       "calendars_hidden": "string",
+      "complete_parent": "string",
       "complete_subtasks": "string",
       "completion_sound": "string",
       "daily_notes": "bool",
@@ -4264,6 +5296,7 @@
       "deadline_dates": "string",
       "density": "string",
       "energy": "string",
+      "energy_own": "string",
       "favourites": "string",
       "first_run": "string",
       "focus_alert": "string",
@@ -4284,7 +5317,9 @@
       "full_titles": "string",
       "goals": "string",
       "habits": "string",
+      "habits_manual_order": "order_list",
       "haptics": "string",
+      "inbox_done": "string",
       "inbox_group_by": "string",
       "inbox_hidden_props": "string_list",
       "inbox_row_layout": "string",
@@ -4296,6 +5331,9 @@
       "method_mode": "string",
       "notes_per_day": "number",
       "objectives": "string",
+      "panel_page": "string",
+      "people": "string",
+      "place_done": "string",
       "priority_circle_style": "string",
       "priority_name_1": "string",
       "priority_name_2": "string",
@@ -4314,7 +5352,12 @@
       "sidebar_counts": "string",
       "sidebar_destinations": "string",
       "sidebar_order": "string",
+      "someday_done": "string",
+      "someday_subtasks": "string",
       "start_checklist": "string",
+      "start_time_hold": "string",
+      "tab_bar": "string",
+      "task_fields": "string",
       "task_open": "string",
       "theme_accent": "string",
       "theme_accent_custom": "string",
@@ -4335,7 +5378,9 @@
       "today_sort_by": "string",
       "today_sort_dir": "string",
       "today_subtasks": "string",
+      "today_view": "string",
       "unlinked_mentions": "string",
+      "upcoming_done": "string",
       "upcoming_events": "string",
       "upcoming_hidden_props": "string_list",
       "upcoming_later": "string",
@@ -4345,7 +5390,10 @@
       "upcoming_subtasks": "string",
       "upcoming_today": "string",
       "week_start": "string",
-      "welcome": "string"
+      "welcome": "string",
+      "workspace_priority_names": "string",
+      "workspace_themes": "string",
+      "workspace_titles": "string"
     },
     "view": {
       "card_notes": "bool",
@@ -4384,6 +5432,9 @@
       "policy": "signed-in.full-tokens"
     },
     "DELETE /api/v1/app-passwords/{id}": {
+      "policy": "signed-in"
+    },
+    "DELETE /api/v1/apps/self": {
       "policy": "signed-in"
     },
     "DELETE /api/v1/attachments/{id}": {
@@ -4438,6 +5489,9 @@
     "DELETE /api/v1/calendar-sync/connections/{id}/events/{eventId}": {
       "policy": "signed-in"
     },
+    "DELETE /api/v1/circles/{id}": {
+      "policy": "signed-in"
+    },
     "DELETE /api/v1/comments/{id}": {
       "policy": "signed-in",
       "statuses": [
@@ -4474,6 +5528,58 @@
     },
     "DELETE /api/v1/goals/{id}": {
       "policy": "signed-in"
+    },
+    "DELETE /api/v1/habit-partners/{id}": {
+      "policy": "signed-in.session-only",
+      "response": {
+        "partners": "array",
+        "partners[].cheers": "array",
+        "partners[].cheers[].created_at": "number",
+        "partners[].cheers[].id": "string",
+        "partners[].cheers[].kind": "string",
+        "partners[].cheers[].mine": "boolean",
+        "partners[].cheers[].open": "boolean",
+        "partners[].cheers[].opened_at": "number",
+        "partners[].cheers[].opens_in": "number",
+        "partners[].cheers[].text": "string",
+        "partners[].cheers[].thanked": "boolean",
+        "partners[].days_together": "number",
+        "partners[].expires_at": "number",
+        "partners[].habit": "object|null",
+        "partners[].habit.amount": "number",
+        "partners[].habit.color": "string",
+        "partners[].habit.days": "array",
+        "partners[].habit.days[].date": "string",
+        "partners[].habit.days[].state": "string",
+        "partners[].habit.kept_days": "number",
+        "partners[].habit.period": "string",
+        "partners[].habit.rule": "string",
+        "partners[].habit.streak": "number",
+        "partners[].habit.target": "number",
+        "partners[].habit.title": "string",
+        "partners[].habit.today": "string",
+        "partners[].habit.today_state": "string",
+        "partners[].habit.unit": "string",
+        "partners[].habit_id": "string|null",
+        "partners[].id": "string",
+        "partners[].invited": "object|null",
+        "partners[].invited.color": "string",
+        "partners[].invited.period": "string",
+        "partners[].invited.rule": "string",
+        "partners[].invited.target": "number",
+        "partners[].invited.title": "string",
+        "partners[].mode": "string",
+        "partners[].person": "object",
+        "partners[].person.avatar_version": "number",
+        "partners[].person.email": "string",
+        "partners[].person.id": "string",
+        "partners[].person.name": "string",
+        "partners[].status": "string",
+        "partners[].waved_today": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
     },
     "DELETE /api/v1/invitations/{id}": {
       "policy": "admins-only.credential"
@@ -4549,6 +5655,12 @@
     "DELETE /api/v1/notes/{id}/page": {
       "policy": "signed-in.full-tokens"
     },
+    "DELETE /api/v1/notes/{id}/pin": {
+      "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
     "DELETE /api/v1/notes/{id}/presence": {
       "policy": "signed-in",
       "response": {
@@ -4589,6 +5701,39 @@
     },
     "DELETE /api/v1/passkeys/{id}": {
       "policy": "signed-in.credential"
+    },
+    "DELETE /api/v1/people/{id}": {
+      "policy": "signed-in"
+    },
+    "DELETE /api/v1/people/{id}/history/{line}": {
+      "policy": "signed-in.full-tokens",
+      "response": {
+        "how": "string",
+        "id": "string",
+        "on": "string",
+        "what": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "DELETE /api/v1/people/{id}/reminders": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "DELETE /api/v1/people/{id}/tasks/{task}": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "DELETE /api/v1/people/{id}/ties/{other}": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
     },
     "DELETE /api/v1/projects/{id}": {
       "policy": "signed-in"
@@ -4685,6 +5830,9 @@
         "200"
       ]
     },
+    "DELETE /api/v1/push/apple/due": {
+      "policy": "public"
+    },
     "DELETE /api/v1/push/apple/{id}": {
       "policy": "signed-in.session-only"
     },
@@ -4705,6 +5853,9 @@
       "statuses": [
         "200"
       ]
+    },
+    "DELETE /api/v1/rules/{id}/hook": {
+      "policy": "signed-in.full-tokens.recent"
     },
     "DELETE /api/v1/sections/{id}": {
       "policy": "signed-in"
@@ -4940,6 +6091,7 @@
         "events[].projectName": "string",
         "events[].taskId": "string",
         "events[].taskTitle": "string",
+        "events[].taskTitleThen": "string",
         "events[].ts": "number",
         "more": "boolean"
       },
@@ -5005,10 +6157,22 @@
         "200"
       ]
     },
+    "GET /api/v1/agents/{id}/workspaces/{workspaceId}/access": {
+      "policy": "signed-in.full-tokens",
+      "response": {
+        "allProjects": "boolean",
+        "leftOut": "array",
+        "workspaceId": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
     "GET /api/v1/app-passwords": {
       "policy": "signed-in",
       "response": {
         "appPasswords": "array",
+        "appPasswords[].contacts": "boolean",
         "appPasswords[].createdAt": "number",
         "appPasswords[].events": "boolean",
         "appPasswords[].id": "string",
@@ -5020,6 +6184,17 @@
         "appPasswords[].scope.mode": "string",
         "appPasswords[].scope.projects": "array",
         "appPasswords[].scope.workspaces": "array"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/apps": {
+      "policy": "signed-in",
+      "response": {
+        "apps": "array",
+        "apps[].app": "string",
+        "apps[].url": "string"
       },
       "statuses": [
         "200"
@@ -5361,7 +6536,11 @@
         "events[].end.time": "string|null",
         "events[].end.tz": "string|null",
         "events[].free": "boolean",
+        "events[].guests": "array",
+        "events[].guests[].email": "string",
+        "events[].guests[].name": "string",
         "events[].id": "string",
+        "events[].link": "string",
         "events[].location": "string",
         "events[].rev": "string",
         "events[].start": "object",
@@ -5475,6 +6654,7 @@
         "connections[].project_calendars": "object",
         "connections[].provider": "string",
         "connections[].read": "array",
+        "connections[].read_only": "boolean",
         "connections[].scope": "object",
         "connections[].scope.inboxes": "array",
         "connections[].scope.mode": "string",
@@ -5497,6 +6677,33 @@
     "GET /api/v1/calendar-sync/microsoft/callback": {
       "policy": "signed-in.session-only"
     },
+    "GET /api/v1/circles": {
+      "policy": "signed-in",
+      "response": {
+        "circles": "array",
+        "circles[].color": "string",
+        "circles[].created_at": "number",
+        "circles[].deleted_at": "nullable_number",
+        "circles[].every": "number",
+        "circles[].id": "string",
+        "circles[].name": "person_name",
+        "circles[].position": "number",
+        "circles[].rule": "circle_rule"
+      }
+    },
+    "GET /api/v1/circles/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "color": "string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "every": "number",
+        "id": "string",
+        "name": "person_name",
+        "position": "number",
+        "rule": "circle_rule"
+      }
+    },
     "GET /api/v1/email-inbox": {
       "policy": "signed-in.full-tokens",
       "response": {
@@ -5518,6 +6725,7 @@
         "keys.iterations": "number",
         "keys.kdf": "number",
         "keys.salt": "string",
+        "keys.seal": "string",
         "keys.updatedAt": "number",
         "keys.version": "number",
         "keys.wrappedByPassphrase": "string",
@@ -5531,12 +6739,14 @@
       "policy": "signed-in",
       "response": {
         "attachments": "array",
+        "circles": "array",
         "comments": "array",
         "encryption": "object|null",
         "encryption.createdAt": "number",
         "encryption.iterations": "number",
         "encryption.kdf": "number",
         "encryption.salt": "string",
+        "encryption.seal": "string",
         "encryption.updatedAt": "number",
         "encryption.version": "number",
         "encryption.wrappedByPassphrase": "string",
@@ -5546,6 +6756,10 @@
         "forms": "array",
         "habit_tallies": "array",
         "memory": "array",
+        "people": "array",
+        "person_links": "array",
+        "person_ties": "array",
+        "person_touches": "array",
         "places": "array",
         "project_prefs": "array",
         "resurface": "array",
@@ -5765,6 +6979,58 @@
         "title": "objective_title",
         "weight": "number"
       }
+    },
+    "GET /api/v1/habit-partners": {
+      "policy": "signed-in.session-only",
+      "response": {
+        "partners": "array",
+        "partners[].cheers": "array",
+        "partners[].cheers[].created_at": "number",
+        "partners[].cheers[].id": "string",
+        "partners[].cheers[].kind": "string",
+        "partners[].cheers[].mine": "boolean",
+        "partners[].cheers[].open": "boolean",
+        "partners[].cheers[].opened_at": "number",
+        "partners[].cheers[].opens_in": "number",
+        "partners[].cheers[].text": "string",
+        "partners[].cheers[].thanked": "boolean",
+        "partners[].days_together": "number",
+        "partners[].expires_at": "number",
+        "partners[].habit": "object|null",
+        "partners[].habit.amount": "number",
+        "partners[].habit.color": "string",
+        "partners[].habit.days": "array",
+        "partners[].habit.days[].date": "string",
+        "partners[].habit.days[].state": "string",
+        "partners[].habit.kept_days": "number",
+        "partners[].habit.period": "string",
+        "partners[].habit.rule": "string",
+        "partners[].habit.streak": "number",
+        "partners[].habit.target": "number",
+        "partners[].habit.title": "string",
+        "partners[].habit.today": "string",
+        "partners[].habit.today_state": "string",
+        "partners[].habit.unit": "string",
+        "partners[].habit_id": "string|null",
+        "partners[].id": "string",
+        "partners[].invited": "object|null",
+        "partners[].invited.color": "string",
+        "partners[].invited.period": "string",
+        "partners[].invited.rule": "string",
+        "partners[].invited.target": "number",
+        "partners[].invited.title": "string",
+        "partners[].mode": "string",
+        "partners[].person": "object",
+        "partners[].person.avatar_version": "number",
+        "partners[].person.email": "string",
+        "partners[].person.id": "string",
+        "partners[].person.name": "string",
+        "partners[].status": "string",
+        "partners[].waved_today": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
     },
     "GET /api/v1/habits": {
       "policy": "signed-in",
@@ -6001,10 +7267,12 @@
       "response": {
         "labels": "array",
         "labels[].color": "string",
+        "labels[].completed": "string",
         "labels[].created_at": "number",
         "labels[].deleted_at": "nullable_number",
         "labels[].group_by": "string",
         "labels[].hidden_props": "string_list",
+        "labels[].icon": "nullable_string",
         "labels[].id": "string",
         "labels[].manual_order": "order_list",
         "labels[].name": "string",
@@ -6020,10 +7288,12 @@
       "policy": "signed-in",
       "response": {
         "color": "string",
+        "completed": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "group_by": "string",
         "hidden_props": "string_list",
+        "icon": "nullable_string",
         "id": "string",
         "manual_order": "order_list",
         "name": "string",
@@ -6100,6 +7370,7 @@
         "encryption.enabled": "boolean",
         "encryption.keyVersion": "number",
         "energy_levels": "boolean",
+        "favourites": "array",
         "keep_open_subtasks": "boolean",
         "maps": "boolean",
         "mfa": "object|null",
@@ -6147,6 +7418,7 @@
     "GET /api/v1/me/agent-access": {
       "policy": "signed-in.full-tokens",
       "response": {
+        "allow_people": "boolean",
         "allow_writes": "boolean",
         "mcp_enabled": "boolean",
         "owner_allows_writes": "boolean"
@@ -6613,6 +7885,7 @@
         "notes[].id": "string",
         "notes[].labels": "string_list",
         "notes[].notes_doc": "doc",
+        "notes[].pinned": "boolean",
         "notes[].position": "number",
         "notes[].project_id": "nullable_string",
         "notes[].shelved_at": "nullable_number",
@@ -6633,6 +7906,7 @@
         "id": "string",
         "labels": "string_list",
         "notes_doc": "doc",
+        "pinned": "boolean",
         "position": "number",
         "project_id": "nullable_string",
         "shelved_at": "nullable_number",
@@ -6848,6 +8122,101 @@
         "200"
       ]
     },
+    "GET /api/v1/people": {
+      "policy": "signed-in",
+      "response": {
+        "people": "array",
+        "people[].about": "string",
+        "people[].archived": "bool",
+        "people[].card": "string",
+        "people[].circle_ids": "id_list",
+        "people[].cover": "person_picture",
+        "people[].created_at": "number",
+        "people[].dates": "person_dates",
+        "people[].deleted_at": "nullable_number",
+        "people[].details": "person_details",
+        "people[].died_on": "string",
+        "people[].distinct_ids": "id_list",
+        "people[].every": "nullable_number",
+        "people[].gifts": "string",
+        "people[].heard_on": "date",
+        "people[].id": "string",
+        "people[].lives_in": "string",
+        "people[].merged_ids": "id_list",
+        "people[].name": "person_name",
+        "people[].nickname": "string",
+        "people[].photo": "person_picture",
+        "people[].pinned": "bool",
+        "people[].position": "number",
+        "people[].private": "bool",
+        "people[].quiet_until": "date",
+        "people[].remember": "string",
+        "people[].timezone": "string",
+        "people[].ways": "person_ways"
+      }
+    },
+    "GET /api/v1/people/same": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/people/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "about": "string",
+        "archived": "bool",
+        "card": "string",
+        "circle_ids": "id_list",
+        "cover": "person_picture",
+        "created_at": "number",
+        "dates": "person_dates",
+        "deleted_at": "nullable_number",
+        "details": "person_details",
+        "died_on": "string",
+        "distinct_ids": "id_list",
+        "every": "nullable_number",
+        "gifts": "string",
+        "heard_on": "date",
+        "id": "string",
+        "lives_in": "string",
+        "merged_ids": "id_list",
+        "name": "person_name",
+        "nickname": "string",
+        "photo": "person_picture",
+        "pinned": "bool",
+        "position": "number",
+        "private": "bool",
+        "quiet_until": "date",
+        "remember": "string",
+        "timezone": "string",
+        "ways": "person_ways"
+      }
+    },
+    "GET /api/v1/people/{id}/history": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/people/{id}/reminders": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/people/{id}/tasks": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/people/{id}/ties": {
+      "policy": "signed-in.full-tokens",
+      "statuses": [
+        "200"
+      ]
+    },
     "GET /api/v1/places": {
       "policy": "signed-in",
       "response": {
@@ -6947,6 +8316,7 @@
         "events[].projectName": "string",
         "events[].taskId": "string",
         "events[].taskTitle": "string",
+        "events[].taskTitleThen": "string",
         "events[].ts": "number",
         "more": "boolean"
       },
@@ -7228,6 +8598,17 @@
         "mode.blocked.step": "string",
         "mode.blocked.what": "string",
         "mode.reason": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/rules/{id}/hook": {
+      "policy": "signed-in.full-tokens",
+      "response": {
+        "hook": "object|null",
+        "hook.created_at": "number",
+        "hook.last_used_at": "number|null"
       },
       "statuses": [
         "200"
@@ -7855,6 +9236,7 @@
     "GET /api/v1/tasks": {
       "policy": "signed-in",
       "response": {
+        "task_state": "object?",
         "tasks": "array",
         "tasks[].appends": "array",
         "tasks[].assignee_id": "nullable_string",
@@ -7862,8 +9244,10 @@
         "tasks[].billing_text": "string",
         "tasks[].blocked_by": "id_list",
         "tasks[].body_version": "string",
+        "tasks[].co_assignees": "id_list",
         "tasks[].completed_at": "nullable_number",
         "tasks[].completed_by": "nullable_string",
+        "tasks[].cover": "string",
         "tasks[].created_at": "number",
         "tasks[].created_by": "nullable_string",
         "tasks[].day_part": "day_part",
@@ -7874,6 +9258,8 @@
         "tasks[].energy": "energy",
         "tasks[].estimate_minutes": "positive_int",
         "tasks[].evening": "bool",
+        "tasks[].event_at": "event_at",
+        "tasks[].event_link": "nullable_string",
         "tasks[].fields": "object",
         "tasks[].flow_mode": "string",
         "tasks[].habit": "bool",
@@ -7882,6 +9268,7 @@
         "tasks[].habit_ask": "bool",
         "tasks[].habit_color": "string",
         "tasks[].habit_graduated_at": "nullable_number",
+        "tasks[].habit_mode": "string",
         "tasks[].habit_paused": "string",
         "tasks[].habit_period": "string",
         "tasks[].habit_step": "number",
@@ -7910,12 +9297,16 @@
         "tasks[].sector": "sector",
         "tasks[].series_id": "nullable_string",
         "tasks[].skipped": "bool",
+        "tasks[].slipped": "bool",
         "tasks[].span": "bool",
         "tasks[].split_from": "split",
         "tasks[].start": "start",
         "tasks[].start_time": "nullable_clock",
+        "tasks[].time_blocks": "time_blocks",
         "tasks[].tiny": "bool",
         "tasks[].title": "string",
+        "tasks[].waiting_on": "string",
+        "tasks[].waiting_since": "date",
         "tasks[].workspace_id": "nullable_string"
       }
     },
@@ -7928,8 +9319,10 @@
         "billing_text": "string",
         "blocked_by": "id_list",
         "body_version": "string",
+        "co_assignees": "id_list",
         "completed_at": "nullable_number",
         "completed_by": "nullable_string",
+        "cover": "string",
         "created_at": "number",
         "created_by": "nullable_string",
         "day_part": "day_part",
@@ -7940,6 +9333,8 @@
         "energy": "energy",
         "estimate_minutes": "positive_int",
         "evening": "bool",
+        "event_at": "event_at",
+        "event_link": "nullable_string",
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
@@ -7948,6 +9343,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_mode": "string",
         "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
@@ -7976,12 +9372,16 @@
         "sector": "sector",
         "series_id": "nullable_string",
         "skipped": "bool",
+        "slipped": "bool",
         "span": "bool",
         "split_from": "split",
         "start": "start",
         "start_time": "nullable_clock",
+        "time_blocks": "time_blocks",
         "tiny": "bool",
         "title": "string",
+        "waiting_on": "string",
+        "waiting_since": "date",
         "workspace_id": "nullable_string"
       }
     },
@@ -8007,6 +9407,7 @@
         "events[].projectName": "string",
         "events[].taskId": "string",
         "events[].taskTitle": "string",
+        "events[].taskTitleThen": "string",
         "events[].ts": "number",
         "more": "boolean"
       },
@@ -8454,6 +9855,7 @@
         "events[].projectName": "string",
         "events[].taskId": "string",
         "events[].taskTitle": "string",
+        "events[].taskTitleThen": "string",
         "events[].ts": "number",
         "more": "boolean"
       },
@@ -8544,6 +9946,7 @@
       },
       "response": {
         "appPassword": "object|null",
+        "appPassword.contacts": "boolean",
         "appPassword.createdAt": "number",
         "appPassword.events": "boolean",
         "appPassword.id": "string",
@@ -8668,6 +10071,7 @@
         "password": "string|null?",
         "project_calendars": "object|null?",
         "read": "array?",
+        "read_only": "boolean|null?",
         "scope": "object|null?",
         "scope.inboxes": "array",
         "scope.mode": "string",
@@ -8714,6 +10118,7 @@
         "connection.project_calendars": "object",
         "connection.provider": "string",
         "connection.read": "array",
+        "connection.read_only": "boolean",
         "connection.scope": "object",
         "connection.scope.inboxes": "array",
         "connection.scope.mode": "string",
@@ -8760,7 +10165,11 @@
         "event.end.time": "string|null",
         "event.end.tz": "string|null",
         "event.free": "boolean",
+        "event.guests": "array",
+        "event.guests[].email": "string",
+        "event.guests[].name": "string",
         "event.id": "string",
+        "event.link": "string",
         "event.location": "string",
         "event.rev": "string",
         "event.start": "object",
@@ -8775,6 +10184,28 @@
       "statuses": [
         "200"
       ]
+    },
+    "PATCH /api/v1/circles/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "color": "string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "every": "number?",
+        "name": "person_name?",
+        "position": "number?",
+        "rule": "circle_rule?"
+      },
+      "response": {
+        "color": "string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "every": "number",
+        "id": "string",
+        "name": "person_name",
+        "position": "number",
+        "rule": "circle_rule"
+      }
     },
     "PATCH /api/v1/comments/{id}": {
       "policy": "signed-in",
@@ -8995,10 +10426,12 @@
       "policy": "signed-in",
       "request": {
         "color": "string?",
+        "completed": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "group_by": "string?",
         "hidden_props": "string_list?",
+        "icon": "nullable_string?",
         "manual_order": "order_list?",
         "name": "string?",
         "position": "number?",
@@ -9010,10 +10443,12 @@
       },
       "response": {
         "color": "string",
+        "completed": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "group_by": "string",
         "hidden_props": "string_list",
+        "icon": "nullable_string",
         "id": "string",
         "manual_order": "order_list",
         "name": "string",
@@ -9073,6 +10508,7 @@
         "id": "string",
         "labels": "string_list",
         "notes_doc": "doc",
+        "pinned": "boolean",
         "position": "number",
         "project_id": "nullable_string",
         "shelved_at": "nullable_number",
@@ -9156,6 +10592,83 @@
         "passkey.lastUsedAt": "number|null",
         "passkey.name": "string",
         "passkey.suspiciousAt": "number|null"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PATCH /api/v1/people/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "about": "string?",
+        "archived": "bool?",
+        "card": "string?",
+        "circle_ids": "id_list?",
+        "cover": "person_picture?",
+        "created_at": "number?",
+        "dates": "person_dates?",
+        "deleted_at": "nullable_number?",
+        "details": "person_details?",
+        "died_on": "string?",
+        "distinct_ids": "id_list?",
+        "every": "nullable_number?",
+        "gifts": "string?",
+        "heard_on": "date?",
+        "lives_in": "string?",
+        "merged_ids": "id_list?",
+        "name": "person_name?",
+        "nickname": "string?",
+        "photo": "person_picture?",
+        "pinned": "bool?",
+        "position": "number?",
+        "private": "bool?",
+        "quiet_until": "date?",
+        "remember": "string?",
+        "timezone": "string?",
+        "ways": "person_ways?"
+      },
+      "response": {
+        "about": "string",
+        "archived": "bool",
+        "card": "string",
+        "circle_ids": "id_list",
+        "cover": "person_picture",
+        "created_at": "number",
+        "dates": "person_dates",
+        "deleted_at": "nullable_number",
+        "details": "person_details",
+        "died_on": "string",
+        "distinct_ids": "id_list",
+        "every": "nullable_number",
+        "gifts": "string",
+        "heard_on": "date",
+        "id": "string",
+        "lives_in": "string",
+        "merged_ids": "id_list",
+        "name": "person_name",
+        "nickname": "string",
+        "photo": "person_picture",
+        "pinned": "bool",
+        "position": "number",
+        "private": "bool",
+        "quiet_until": "date",
+        "remember": "string",
+        "timezone": "string",
+        "ways": "person_ways"
+      }
+    },
+    "PATCH /api/v1/people/{id}/history/{line}": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "how": "string|null?",
+        "on": "string|null?",
+        "what": "string|null?"
+      },
+      "response": {
+        "how": "string",
+        "id": "string",
+        "on": "string",
+        "what": "string"
       },
       "statuses": [
         "200"
@@ -9363,8 +10876,10 @@
         "billable": "bool?",
         "billing_text": "string?",
         "blocked_by": "id_list?",
+        "co_assignees": "id_list?",
         "completed_at": "nullable_number?",
         "completed_by": "nullable_string?",
+        "cover": "string?",
         "created_at": "number?",
         "created_by": "nullable_string?",
         "day_part": "day_part?",
@@ -9375,6 +10890,8 @@
         "energy": "energy?",
         "estimate_minutes": "positive_int?",
         "evening": "bool?",
+        "event_at": "event_at?",
+        "event_link": "nullable_string?",
         "flow_mode": "string?",
         "habit": "bool?",
         "habit_amount": "number?",
@@ -9382,6 +10899,7 @@
         "habit_ask": "bool?",
         "habit_color": "string?",
         "habit_graduated_at": "nullable_number?",
+        "habit_mode": "string?",
         "habit_paused": "string?",
         "habit_period": "string?",
         "habit_step": "number?",
@@ -9409,12 +10927,16 @@
         "sector": "sector?",
         "series_id": "nullable_string?",
         "skipped": "bool?",
+        "slipped": "bool?",
         "span": "bool?",
         "split_from": "split?",
         "start": "start?",
         "start_time": "nullable_clock?",
+        "time_blocks": "time_blocks?",
         "tiny": "bool?",
         "title": "string?",
+        "waiting_on": "string?",
+        "waiting_since": "date?",
         "workspace_id": "nullable_string?"
       },
       "response": {
@@ -9424,8 +10946,10 @@
         "billing_text": "string",
         "blocked_by": "id_list",
         "body_version": "string",
+        "co_assignees": "id_list",
         "completed_at": "nullable_number",
         "completed_by": "nullable_string",
+        "cover": "string",
         "created_at": "number",
         "created_by": "nullable_string",
         "day_part": "day_part",
@@ -9436,6 +10960,8 @@
         "energy": "energy",
         "estimate_minutes": "positive_int",
         "evening": "bool",
+        "event_at": "event_at",
+        "event_link": "nullable_string",
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
@@ -9444,6 +10970,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_mode": "string",
         "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
@@ -9472,12 +10999,16 @@
         "sector": "sector",
         "series_id": "nullable_string",
         "skipped": "bool",
+        "slipped": "bool",
         "span": "bool",
         "split_from": "split",
         "start": "start",
         "start_time": "nullable_clock",
+        "time_blocks": "time_blocks",
         "tiny": "bool",
         "title": "string",
+        "waiting_on": "string",
+        "waiting_since": "date",
         "workspace_id": "nullable_string"
       }
     },
@@ -9746,6 +11277,7 @@
     "POST /api/v1/app-passwords": {
       "policy": "signed-in.credential.recent",
       "request": {
+        "contacts": "boolean",
         "events": "boolean",
         "name": "string",
         "scope": "object|null?",
@@ -9756,6 +11288,7 @@
       },
       "response": {
         "appPassword": "object|null",
+        "appPassword.contacts": "boolean",
         "appPassword.createdAt": "number",
         "appPassword.events": "boolean",
         "appPassword.id": "string",
@@ -10294,6 +11827,7 @@
         "connection.project_calendars": "object",
         "connection.provider": "string",
         "connection.read": "array",
+        "connection.read_only": "boolean",
         "connection.scope": "object",
         "connection.scope.inboxes": "array",
         "connection.scope.mode": "string",
@@ -10327,7 +11861,11 @@
         "event.end.time": "string|null",
         "event.end.tz": "string|null",
         "event.free": "boolean",
+        "event.guests": "array",
+        "event.guests[].email": "string",
+        "event.guests[].name": "string",
         "event.id": "string",
+        "event.link": "string",
         "event.location": "string",
         "event.rev": "string",
         "event.start": "object",
@@ -10384,6 +11922,7 @@
         "connection.project_calendars": "object",
         "connection.provider": "string",
         "connection.read": "array",
+        "connection.read_only": "boolean",
         "connection.scope": "object",
         "connection.scope.inboxes": "array",
         "connection.scope.mode": "string",
@@ -10423,6 +11962,28 @@
       "statuses": [
         "200"
       ]
+    },
+    "POST /api/v1/circles": {
+      "policy": "signed-in",
+      "request": {
+        "color": "string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "every": "number?",
+        "name": "person_name?",
+        "position": "number?",
+        "rule": "circle_rule?"
+      },
+      "response": {
+        "color": "string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "every": "number",
+        "id": "string",
+        "name": "person_name",
+        "position": "number",
+        "rule": "circle_rule"
+      }
     },
     "POST /api/v1/demo/sandbox": {
       "policy": "public",
@@ -10644,8 +12205,195 @@
         "weight": "number"
       }
     },
+    "POST /api/v1/habit-partners/{id}/accept": {
+      "policy": "signed-in.session-only",
+      "request": {
+        "habit_id": "string"
+      },
+      "response": {
+        "partners": "array",
+        "partners[].cheers": "array",
+        "partners[].cheers[].created_at": "number",
+        "partners[].cheers[].id": "string",
+        "partners[].cheers[].kind": "string",
+        "partners[].cheers[].mine": "boolean",
+        "partners[].cheers[].open": "boolean",
+        "partners[].cheers[].opened_at": "number",
+        "partners[].cheers[].opens_in": "number",
+        "partners[].cheers[].text": "string",
+        "partners[].cheers[].thanked": "boolean",
+        "partners[].days_together": "number",
+        "partners[].expires_at": "number",
+        "partners[].habit": "object|null",
+        "partners[].habit.amount": "number",
+        "partners[].habit.color": "string",
+        "partners[].habit.days": "array",
+        "partners[].habit.days[].date": "string",
+        "partners[].habit.days[].state": "string",
+        "partners[].habit.kept_days": "number",
+        "partners[].habit.period": "string",
+        "partners[].habit.rule": "string",
+        "partners[].habit.streak": "number",
+        "partners[].habit.target": "number",
+        "partners[].habit.title": "string",
+        "partners[].habit.today": "string",
+        "partners[].habit.today_state": "string",
+        "partners[].habit.unit": "string",
+        "partners[].habit_id": "string|null",
+        "partners[].id": "string",
+        "partners[].invited": "object|null",
+        "partners[].invited.color": "string",
+        "partners[].invited.period": "string",
+        "partners[].invited.rule": "string",
+        "partners[].invited.target": "number",
+        "partners[].invited.title": "string",
+        "partners[].mode": "string",
+        "partners[].person": "object",
+        "partners[].person.avatar_version": "number",
+        "partners[].person.email": "string",
+        "partners[].person.id": "string",
+        "partners[].person.name": "string",
+        "partners[].status": "string",
+        "partners[].waved_today": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "POST /api/v1/habit-partners/{id}/cheers": {
+      "policy": "signed-in.session-only",
+      "request": {
+        "after_days": "number",
+        "kind": "string",
+        "text": "string"
+      },
+      "response": {
+        "partners": "array",
+        "partners[].cheers": "array",
+        "partners[].cheers[].created_at": "number",
+        "partners[].cheers[].id": "string",
+        "partners[].cheers[].kind": "string",
+        "partners[].cheers[].mine": "boolean",
+        "partners[].cheers[].open": "boolean",
+        "partners[].cheers[].opened_at": "number",
+        "partners[].cheers[].opens_in": "number",
+        "partners[].cheers[].text": "string",
+        "partners[].cheers[].thanked": "boolean",
+        "partners[].days_together": "number",
+        "partners[].expires_at": "number",
+        "partners[].habit": "object|null",
+        "partners[].habit.amount": "number",
+        "partners[].habit.color": "string",
+        "partners[].habit.days": "array",
+        "partners[].habit.days[].date": "string",
+        "partners[].habit.days[].state": "string",
+        "partners[].habit.kept_days": "number",
+        "partners[].habit.period": "string",
+        "partners[].habit.rule": "string",
+        "partners[].habit.streak": "number",
+        "partners[].habit.target": "number",
+        "partners[].habit.title": "string",
+        "partners[].habit.today": "string",
+        "partners[].habit.today_state": "string",
+        "partners[].habit.unit": "string",
+        "partners[].habit_id": "string|null",
+        "partners[].id": "string",
+        "partners[].invited": "object|null",
+        "partners[].invited.color": "string",
+        "partners[].invited.period": "string",
+        "partners[].invited.rule": "string",
+        "partners[].invited.target": "number",
+        "partners[].invited.title": "string",
+        "partners[].mode": "string",
+        "partners[].person": "object",
+        "partners[].person.avatar_version": "number",
+        "partners[].person.email": "string",
+        "partners[].person.id": "string",
+        "partners[].person.name": "string",
+        "partners[].status": "string",
+        "partners[].waved_today": "boolean"
+      },
+      "statuses": [
+        "201"
+      ]
+    },
+    "POST /api/v1/habit-partners/{id}/cheers/{cheerId}/thanks": {
+      "policy": "signed-in.session-only",
+      "response": {
+        "partners": "array",
+        "partners[].cheers": "array",
+        "partners[].cheers[].created_at": "number",
+        "partners[].cheers[].id": "string",
+        "partners[].cheers[].kind": "string",
+        "partners[].cheers[].mine": "boolean",
+        "partners[].cheers[].open": "boolean",
+        "partners[].cheers[].opened_at": "number",
+        "partners[].cheers[].opens_in": "number",
+        "partners[].cheers[].text": "string",
+        "partners[].cheers[].thanked": "boolean",
+        "partners[].days_together": "number",
+        "partners[].expires_at": "number",
+        "partners[].habit": "object|null",
+        "partners[].habit.amount": "number",
+        "partners[].habit.color": "string",
+        "partners[].habit.days": "array",
+        "partners[].habit.days[].date": "string",
+        "partners[].habit.days[].state": "string",
+        "partners[].habit.kept_days": "number",
+        "partners[].habit.period": "string",
+        "partners[].habit.rule": "string",
+        "partners[].habit.streak": "number",
+        "partners[].habit.target": "number",
+        "partners[].habit.title": "string",
+        "partners[].habit.today": "string",
+        "partners[].habit.today_state": "string",
+        "partners[].habit.unit": "string",
+        "partners[].habit_id": "string|null",
+        "partners[].id": "string",
+        "partners[].invited": "object|null",
+        "partners[].invited.color": "string",
+        "partners[].invited.period": "string",
+        "partners[].invited.rule": "string",
+        "partners[].invited.target": "number",
+        "partners[].invited.title": "string",
+        "partners[].mode": "string",
+        "partners[].person": "object",
+        "partners[].person.avatar_version": "number",
+        "partners[].person.email": "string",
+        "partners[].person.id": "string",
+        "partners[].person.name": "string",
+        "partners[].status": "string",
+        "partners[].waved_today": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
     "POST /api/v1/habits/{id}/log": {
       "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
+    "POST /api/v1/habits/{id}/partners": {
+      "policy": "signed-in.session-only",
+      "request": {
+        "email": "string",
+        "mode": "string"
+      },
+      "response": {
+        "pending": "boolean"
+      },
+      "statuses": [
+        "202"
+      ]
+    },
+    "POST /api/v1/hooks/{secret}": {
+      "policy": "public",
+      "response": {
+        "outcome": "string",
+        "run_id": "string"
+      },
       "statuses": [
         "200"
       ]
@@ -10707,6 +12455,15 @@
       },
       "statuses": [
         "202"
+      ]
+    },
+    "POST /api/v1/import/jobs/{id}/reminders": {
+      "policy": "signed-in",
+      "response": {
+        "tasks": "number"
+      },
+      "statuses": [
+        "200"
       ]
     },
     "POST /api/v1/import/jobs/{id}/undo": {
@@ -11027,10 +12784,12 @@
       "policy": "signed-in",
       "request": {
         "color": "string?",
+        "completed": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "group_by": "string?",
         "hidden_props": "string_list?",
+        "icon": "nullable_string?",
         "manual_order": "order_list?",
         "name": "string?",
         "position": "number?",
@@ -11042,10 +12801,12 @@
       },
       "response": {
         "color": "string",
+        "completed": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "group_by": "string",
         "hidden_props": "string_list",
+        "icon": "nullable_string",
         "id": "string",
         "manual_order": "order_list",
         "name": "string",
@@ -11578,6 +13339,7 @@
         "id": "string",
         "labels": "string_list",
         "notes_doc": "doc",
+        "pinned": "boolean",
         "position": "number",
         "project_id": "nullable_string",
         "shelved_at": "nullable_number",
@@ -11808,6 +13570,116 @@
       "request": {
         "password": "string"
       }
+    },
+    "POST /api/v1/people": {
+      "policy": "signed-in",
+      "request": {
+        "about": "string?",
+        "archived": "bool?",
+        "card": "string?",
+        "circle_ids": "id_list?",
+        "cover": "person_picture?",
+        "created_at": "number?",
+        "dates": "person_dates?",
+        "deleted_at": "nullable_number?",
+        "details": "person_details?",
+        "died_on": "string?",
+        "distinct_ids": "id_list?",
+        "every": "nullable_number?",
+        "gifts": "string?",
+        "heard_on": "date?",
+        "lives_in": "string?",
+        "merged_ids": "id_list?",
+        "name": "person_name?",
+        "nickname": "string?",
+        "photo": "person_picture?",
+        "pinned": "bool?",
+        "position": "number?",
+        "private": "bool?",
+        "quiet_until": "date?",
+        "remember": "string?",
+        "timezone": "string?",
+        "ways": "person_ways?"
+      },
+      "response": {
+        "about": "string",
+        "archived": "bool",
+        "card": "string",
+        "circle_ids": "id_list",
+        "cover": "person_picture",
+        "created_at": "number",
+        "dates": "person_dates",
+        "deleted_at": "nullable_number",
+        "details": "person_details",
+        "died_on": "string",
+        "distinct_ids": "id_list",
+        "every": "nullable_number",
+        "gifts": "string",
+        "heard_on": "date",
+        "id": "string",
+        "lives_in": "string",
+        "merged_ids": "id_list",
+        "name": "person_name",
+        "nickname": "string",
+        "photo": "person_picture",
+        "pinned": "bool",
+        "position": "number",
+        "private": "bool",
+        "quiet_until": "date",
+        "remember": "string",
+        "timezone": "string",
+        "ways": "person_ways"
+      }
+    },
+    "POST /api/v1/people/contacts": {
+      "policy": "signed-in.full-tokens.recent",
+      "request": {
+        "connection_id": "string?",
+        "password": "string?",
+        "server_url": "string?",
+        "username": "string?"
+      },
+      "response": {
+        "contacts": "array",
+        "contacts[].about": "string",
+        "contacts[].dates": "array",
+        "contacts[].dates[].date": "string",
+        "contacts[].dates[].kind": "string",
+        "contacts[].dates[].label": "string",
+        "contacts[].name": "string",
+        "contacts[].nickname": "string",
+        "contacts[].remember": "string",
+        "contacts[].ways": "array",
+        "contacts[].ways[].kind": "string",
+        "contacts[].ways[].label": "string",
+        "contacts[].ways[].value": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "POST /api/v1/people/{id}/history": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "how": "string|null?",
+        "on": "string|null?",
+        "what": "string|null?"
+      },
+      "response": {
+        "how": "string",
+        "id": "string",
+        "on": "string",
+        "what": "string"
+      }
+    },
+    "POST /api/v1/people/{id}/merge": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "other": "string"
+      },
+      "statuses": [
+        "200"
+      ]
     },
     "POST /api/v1/project-invites/{token}/accept": {
       "policy": "signed-in",
@@ -12104,6 +13976,7 @@
       "response": {
         "error": "string",
         "outcome": "string",
+        "relay": "string",
         "status": "number",
         "subscription": "object",
         "subscription.createdAt": "number",
@@ -12364,6 +14237,18 @@
       },
       "statuses": [
         "200"
+      ]
+    },
+    "POST /api/v1/rules/{id}/hook": {
+      "policy": "signed-in.full-tokens.recent",
+      "response": {
+        "hook": "object|null",
+        "hook.created_at": "number",
+        "hook.last_used_at": "number|null",
+        "url": "string"
+      },
+      "statuses": [
+        "201"
       ]
     },
     "POST /api/v1/rules/{id}/run": {
@@ -12725,9 +14610,6 @@
         "ops[].seq": "number",
         "ops[].ts": "number",
         "ops[].value": "string",
-        "pastKinds": "object|null?",
-        "pastKinds.after": "number",
-        "pastKinds.kinds": "array",
         "tzOffset": "number|null?"
       },
       "response": {
@@ -12765,19 +14647,6 @@
         "ops[].seq": "number",
         "ops[].ts": "number",
         "ops[].value": "string",
-        "pastKinds": "object",
-        "pastKinds.after": "number",
-        "pastKinds.more": "boolean",
-        "pastKinds.ops": "array",
-        "pastKinds.ops[].actor": "string",
-        "pastKinds.ops[].device": "string",
-        "pastKinds.ops[].entity": "string",
-        "pastKinds.ops[].entityId": "string",
-        "pastKinds.ops[].field": "string",
-        "pastKinds.ops[].id": "string",
-        "pastKinds.ops[].seq": "number",
-        "pastKinds.ops[].ts": "number",
-        "pastKinds.ops[].value": "string",
         "purged": "array",
         "purged[].entity": "string",
         "purged[].entityId": "string",
@@ -12817,8 +14686,10 @@
         "billable": "bool?",
         "billing_text": "string?",
         "blocked_by": "id_list?",
+        "co_assignees": "id_list?",
         "completed_at": "nullable_number?",
         "completed_by": "nullable_string?",
+        "cover": "string?",
         "created_at": "number?",
         "created_by": "nullable_string?",
         "day_part": "day_part?",
@@ -12829,6 +14700,8 @@
         "energy": "energy?",
         "estimate_minutes": "positive_int?",
         "evening": "bool?",
+        "event_at": "event_at?",
+        "event_link": "nullable_string?",
         "flow_mode": "string?",
         "habit": "bool?",
         "habit_amount": "number?",
@@ -12836,6 +14709,7 @@
         "habit_ask": "bool?",
         "habit_color": "string?",
         "habit_graduated_at": "nullable_number?",
+        "habit_mode": "string?",
         "habit_paused": "string?",
         "habit_period": "string?",
         "habit_step": "number?",
@@ -12863,12 +14737,16 @@
         "sector": "sector?",
         "series_id": "nullable_string?",
         "skipped": "bool?",
+        "slipped": "bool?",
         "span": "bool?",
         "split_from": "split?",
         "start": "start?",
         "start_time": "nullable_clock?",
+        "time_blocks": "time_blocks?",
         "tiny": "bool?",
         "title": "string?",
+        "waiting_on": "string?",
+        "waiting_since": "date?",
         "workspace_id": "nullable_string?"
       },
       "response": {
@@ -12878,8 +14756,10 @@
         "billing_text": "string",
         "blocked_by": "id_list",
         "body_version": "string",
+        "co_assignees": "id_list",
         "completed_at": "nullable_number",
         "completed_by": "nullable_string",
+        "cover": "string",
         "created_at": "number",
         "created_by": "nullable_string",
         "day_part": "day_part",
@@ -12890,6 +14770,8 @@
         "energy": "energy",
         "estimate_minutes": "positive_int",
         "evening": "bool",
+        "event_at": "event_at",
+        "event_link": "nullable_string",
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
@@ -12898,6 +14780,7 @@
         "habit_ask": "bool",
         "habit_color": "string",
         "habit_graduated_at": "nullable_number",
+        "habit_mode": "string",
         "habit_paused": "string",
         "habit_period": "string",
         "habit_step": "number",
@@ -12926,14 +14809,33 @@
         "sector": "sector",
         "series_id": "nullable_string",
         "skipped": "bool",
+        "slipped": "bool",
         "span": "bool",
         "split_from": "split",
         "start": "start",
         "start_time": "nullable_clock",
+        "time_blocks": "time_blocks",
         "tiny": "bool",
         "title": "string",
+        "waiting_on": "string",
+        "waiting_since": "date",
         "workspace_id": "nullable_string"
       }
+    },
+    "POST /api/v1/tasks/query": {
+      "policy": "signed-in",
+      "request": {
+        "query": "string",
+        "show_completed": "boolean?",
+        "workspace_id": "string|null?"
+      },
+      "response": {
+        "tasks": "array",
+        "warnings": "array"
+      },
+      "statuses": [
+        "200"
+      ]
     },
     "POST /api/v1/tasks/{id}/attachments": {
       "policy": "signed-in",
@@ -13496,6 +15398,32 @@
         "200"
       ]
     },
+    "PUT /api/v1/agents/{id}/workspaces/{workspaceId}/access": {
+      "policy": "signed-in.full-tokens",
+      "response": {
+        "allProjects": "boolean",
+        "leftOut": "array",
+        "workspaceId": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PUT /api/v1/apps/self": {
+      "policy": "signed-in",
+      "request": {
+        "app": "string",
+        "url": "string"
+      },
+      "response": {
+        "apps": "array",
+        "apps[].app": "string",
+        "apps[].url": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
     "PUT /api/v1/attachments/{id}/content": {
       "policy": "signed-in"
     },
@@ -13590,6 +15518,7 @@
         "iterations": "number",
         "kdf": "number",
         "salt": "string",
+        "seal": "string?",
         "updatedAt": "number",
         "version": "number",
         "wrappedByPassphrase": "string",
@@ -13603,6 +15532,7 @@
         "keys.iterations": "number",
         "keys.kdf": "number",
         "keys.salt": "string",
+        "keys.seal": "string",
         "keys.updatedAt": "number",
         "keys.version": "number",
         "keys.wrappedByPassphrase": "string",
@@ -13621,6 +15551,7 @@
     "PUT /api/v1/me/agent-access": {
       "policy": "signed-in.full-tokens",
       "response": {
+        "allow_people": "boolean",
         "allow_writes": "boolean",
         "mcp_enabled": "boolean",
         "owner_allows_writes": "boolean"
@@ -13715,6 +15646,12 @@
         "200"
       ]
     },
+    "PUT /api/v1/notes/{id}/pin": {
+      "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
     "PUT /api/v1/notes/{id}/presence": {
       "policy": "signed-in",
       "request": {
@@ -13728,6 +15665,34 @@
         "clients[].name": "string",
         "clients[].state": "object",
         "clients[].user_id": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PUT /api/v1/people/{id}/reminders": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "days_before": "number|null?",
+        "label": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PUT /api/v1/people/{id}/tasks/{task}": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "group": "string"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PUT /api/v1/people/{id}/ties/{other}": {
+      "policy": "signed-in.full-tokens",
+      "request": {
+        "kind": "string"
       },
       "statuses": [
         "200"
@@ -13756,6 +15721,15 @@
       "response": {
         "inherited_from": "any",
         "kept_away": "boolean"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
+    "PUT /api/v1/projects/{id}/agents/{agentId}/left-out": {
+      "policy": "signed-in.full-tokens",
+      "response": {
+        "leftOut": "boolean"
       },
       "statuses": [
         "200"
