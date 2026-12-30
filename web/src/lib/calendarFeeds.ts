@@ -87,16 +87,13 @@ async function calendarsOn(): Promise<boolean> {
 
 /** The running fetch; it answers for each caller's range. */
 let inflight: Promise<(range?: DayRange) => boolean> | null = null
-/** Ranges asked for while the running fetch lasts, oldest first; `again` when it does not load one. */
+/** Ranges asked for while the running fetch lasts, oldest first. */
 let asked: DayRange[] = []
-let again = false
 
 // Only ranges that get fetched go on the list: a range one of them holds moves that one to the
 // end. Its own padded range would be counted as held without ever being requested.
 function ask(range: DayRange): void {
-  const held = keptRanges(asked).find((r) => within([r], range))
-  if (!held) again = true
-  asked.push(held ?? fetchRange(range))
+  asked.push(keptRanges(asked).find((r) => within([r], range)) ?? fetchRange(range))
 }
 
 /** Fetch these ranges and replace the cache with them. */
@@ -160,14 +157,15 @@ async function fetchAsked(refresh: boolean): Promise<(range?: DayRange) => boole
     let ok = true
     let next = keptRanges(asked)
     while (next.length) {
-      again = false
+      // Another round when one asked from here on is not in this request: a range already waiting counts too.
+      const sent = asked.length
       try {
         await load(next)
         fetched.push(...next)
-        next = again ? keptRanges(asked) : []
+        next = asked.slice(sent).every((r) => within(next, r)) ? [] : keptRanges(asked)
       } catch {
         ok = false
-        if (next.length === 1) asked = asked.filter((r) => !within(next, r)) // it failed on its own
+        if (!next[1]) asked = asked.filter((r) => !within(next, r)) // it failed on its own
         const held = await cachedWindow()
         next = keptRanges(asked).filter((r) => !covers(held, r)).slice(0, 1)
       }
