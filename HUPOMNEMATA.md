@@ -211,6 +211,10 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
   - `web/src/app/Shell.tsx`: an import and the `useNotedTitles()` call.
   - `web/bundle-budget.json`: `initialGzipKB` 619, against upstream's 616 in 1.34.0, and the sentences that say why. Keep the higher of the two at a merge.
+- Note text typed as the app closes is kept (`openspec/changes/archive/2026-12-30-save-note-on-leave/`). The new files are `web/src/lib/hupo/noteJournal.ts` and `noteLeft.ts`, started from `web/src/app/hupoNotedTitles.ts`; a new requirement in `openspec/specs/web-app/`. Offer it upstream; drop these when upstream has its own fix:
+  - `web/src/app/NotesEditor.tsx`: an import, `whileKept` around `saveNote` in `flush`, and `sourceRef.current.leave()` in the `onLeave` call.
+  - `web/src/lib/ops.ts`: `at` in `MutateOptions`, `opts.at` in `mutateMany`, and the stored clock there, which never goes below `hlcLast()`.
+  - `web/src/app/signOut.ts`: one key in `ACCOUNT_KEYS`, and its line in `accountStorage.test.ts`.
 - The whole export comes back (`openspec/changes/archive/2026-12-27-hupo-import-everything/`). New code in `internal/importer/hupo_ownkinds.go`, `internal/importer/hupo_dailynotes.go`, `web/src/lib/hupo/dailyNoteImport.ts`, `internal/httpapi/hupo_export_files.go` and `web/src/lib/hupo/importKinds.ts`; a changed requirement in `openspec/specs/data-import/`. Offer it upstream:
   - `internal/importer/`: the embedded `hupoOwnDoc` and `hupoReadOwn` in `profile_opentodo.go`; `hupo` in `State`, `fileNotes`, `dailyNotes` and `dailyKept` in `planner`, and the `hupoIndex` and `hupoDailyNote` calls (`plan.go`); `hupoOwnFields` and the dropped `file_id` in `plan_own.go`; `hupoOwnAuthor`, `hupoReauthor` and `hupoNoteCommentSkip` in `plan_own_comments.go`; `hupoLoadState` and `hupoUndoKinds` in `service.go`.
   - `internal/httpapi/attachments.go`: `hupoNoFile` in the file loop of `writeExportZip`.

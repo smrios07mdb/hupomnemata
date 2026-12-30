@@ -441,6 +441,8 @@ export interface MutateOptions {
    * the value cap goes as its document alone instead of being refused (note-text-byte-cap D3).
    */
   docAlone?: boolean
+  /** Stamp the batch with this earlier time of this device: when an edit finished late was made (hupo/noteLeft.ts). */
+  at?: number
 }
 
 /** The op device of a batch with this origin. */
@@ -581,7 +583,7 @@ export async function mutateMany(changes: Change[], opts: MutateOptions = {}): P
   changes = [...changes, ...(await reminderFollowUps(changes))]
   if (!changes.some((c) => Object.keys(c.patch).length > 0)) return
   const rt = await richTextFor(changes)
-  const ts = hlcNow()
+  const ts = opts.at ?? hlcNow()
   await db.transaction('rw', mutationTables(), async () => {
     if (rt) {
       changes = await withNotePairs(rt, changes, ts, device, opts.docAlone === true)
@@ -612,7 +614,7 @@ export async function mutateMany(changes: Change[], opts: MutateOptions = {}): P
       if (stale.length) await db.outbox.bulkDelete(stale)
     }
     await db.outbox.bulkAdd(opts.seal ? ops.map((o): OutboxOp => ({ ...o, seal: true })) : ops)
-    await db.meta.put({ key: HLC_META, value: ts })
+    await db.meta.put({ key: HLC_META, value: Math.max(ts, hlcLast()) })
   })
   const info = { push: opts.push ?? 'now' }
   for (const fn of mutationListeners) fn(info)
