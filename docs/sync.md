@@ -437,7 +437,7 @@ Response:
 }
 ```
 
-`rejected` and `memberships` are additive (see [Sharing scopes](#sharing-scopes)); so are `purged` and `trashRetentionDays` (see [Purge](#purge)), `backfillSeq`, present only on a replay page served to a device that sent `backfill_ack`, and `pastKinds`, present only for a device that asked ([Kinds new in an app update](#kinds-new-in-an-app-update)). Older clients ignore them.
+`rejected` and `memberships` are additive (see [Sharing scopes](#sharing-scopes)); so are `purged` and `trashRetentionDays` (see [Purge](#purge)), and `backfillSeq`, present only on a replay page served to a device that sent `backfill_ack`. Older clients ignore them.
 
 Client loop (`web/src/lib/sync.ts`):
 
