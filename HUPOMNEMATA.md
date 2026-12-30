@@ -236,6 +236,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/limits.ts`: `HELD_KEY` exported, `COMMENT_WAIT_MS`, `RATE_LIMITED` and its use in `isHeldReason`, `creationsOf`, `heldCreations` and `creations` in `requeueHeld` and `fateOf`. `web/src/lib/attachments.ts`: an import and the `held` lines in `uploadPass`. 
   - `docs/sync.md`, `docs/api.md`. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`.
   - The change's own catch-up for new record kinds (`pastKinds`) is gone: upstream 1.34.0 pulls them again itself (`rewindForNewKinds` in `sync.ts`). A device on the old app is still served: sync ignores the field it sends.
+- `web/src/app/task-detail/waitingOn.test.tsx`: the personal-project test waits for the picker's field, and runs a second time with a late read (two imports). Offer it upstream.
 - Note headings drawn one level down, under the page's one `h1` (`hupo-floor`, `web/src/brand/`):
   - `web/src/lib/richtextEditor.ts`: the heading node's `parseDOM` and `toDOM`.
   - `web/src/index.css`: each heading selector of the note editor names the next level. Do the same for upstream's new ones.

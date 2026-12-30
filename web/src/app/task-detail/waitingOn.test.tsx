@@ -4,10 +4,11 @@
 // new one; picking one makes the task wait on them and takes the members off, and
 // picking a member ends the wait. A personal task reaches it from the Add menu.
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { createProject, createTask, updateTask } from '../../lib/ops'
 import { logicalToday } from '../../lib/dates'
+import type { Task } from '../../lib/types'
 import { click, type } from '../../ui/test-utils'
 import { ME, membership, open, setupTaskDetailTests, waitFor } from './taskDetail.testkit'
 
@@ -48,14 +49,28 @@ describe('waiting on someone outside the app', () => {
     await v.unmount()
   })
 
-  it('in a personal project: from the Add menu, beside Show in Assigned to me', async () => {
+  // The picker reads the task itself, so on a busy machine its box is there before its field.
+  it.each([
+    ['', false],
+    [', when the picker reads the task late', true],
+  ])('in a personal project: from the Add menu, beside Show in Assigned to me%s', async (_when, late) => {
     const mine = await createProject({ name: 'Errands' })
     const id = await createTask({ title: 'Get the drill back', project_id: mine })
     const v = await open(id)
+    let answer = () => {}
+    if (late) {
+      const held = new Promise<void>((resolve) => { answer = resolve })
+      const get = db.tasks.get.bind(db.tasks) as (key: string) => Promise<Task | undefined>
+      vi.spyOn(db.tasks, 'get').mockImplementation(((key: string) => get(key).then((task) => held.then(() => task))) as unknown as typeof db.tasks.get)
+    }
     await v.add('Waiting on someone')
-    await waitFor(() => !!v.editor()?.querySelector('[data-waiting-on]'), 'the waiting picker')
+    const box = () => v.editor()?.querySelector('[data-waiting-on]')
+    await waitFor(() => !!box(), 'the waiting picker')
+    if (late) expect(box()!.querySelector('input')).toBeNull()
+    answer()
+    await waitFor(() => !!box()?.querySelector('input'), 'the field of the waiting picker')
     expect(v.editor()!.textContent).toContain('Show in Assigned to me')
-    const input = v.editor()!.querySelector('[data-waiting-on] input') as HTMLInputElement
+    const input = box()!.querySelector('input') as HTMLInputElement
     await type(input, 'Luca')
     await v.pick('assignee', 'Luca')
     await waitFor(async () => (await row(id)).waiting_on === 'Luca', 'waiting on Luca')
