@@ -87,16 +87,12 @@ async function calendarsOn(): Promise<boolean> {
 
 /** The running fetch; it answers for each caller's range. */
 let inflight: Promise<(range?: DayRange) => boolean> | null = null
-/** Ranges asked for while the running fetch lasts, oldest first; `again` when `loading` does not hold one. */
+/** Ranges asked for while the running fetch lasts, oldest first. */
 let asked: DayRange[] = []
-/** The ranges the running request is loading. A range waiting on `asked` may not be one of them. */
-let loading: DayRange[] = []
-let again = false
 
 // Only ranges that get fetched go on the list: a range one of them holds moves that one to the
 // end. Its own padded range would be counted as held without ever being requested.
 function ask(range: DayRange): void {
-  if (!within(loading, range)) again = true
   asked.push(keptRanges(asked).find((r) => within([r], range)) ?? fetchRange(range))
 }
 
@@ -159,18 +155,19 @@ async function fetchAsked(refresh: boolean): Promise<(range?: DayRange) => boole
     }
     const fetched: DayRange[] = []
     let ok = true
-    loading = keptRanges(asked)
-    while (loading.length) {
-      again = false
+    let next = keptRanges(asked)
+    while (next.length) {
+      // Another round when one asked from here on is not in this request: a range already waiting counts too.
+      const sent = asked.length
       try {
-        await load(loading)
-        fetched.push(...loading)
-        loading = again ? keptRanges(asked) : []
+        await load(next)
+        fetched.push(...next)
+        next = asked.slice(sent).every((r) => within(next, r)) ? [] : keptRanges(asked)
       } catch {
         ok = false
-        if (loading.length === 1) asked = asked.filter((r) => !within(loading, r)) // it failed on its own
+        if (!next[1]) asked = asked.filter((r) => !within(next, r)) // it failed on its own
         const held = await cachedWindow()
-        loading = keptRanges(asked).filter((r) => !covers(held, r)).slice(0, 1)
+        next = keptRanges(asked).filter((r) => !covers(held, r)).slice(0, 1)
       }
     }
     return (range) => ok || (!!range && within(fetched, range))
