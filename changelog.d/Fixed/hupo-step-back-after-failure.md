@@ -1,0 +1,1 @@
+- **Going back to a week or month after a failed calendar request loads it.** If one request failed and you stepped back while another loaded, the events could stay missing until you moved again.

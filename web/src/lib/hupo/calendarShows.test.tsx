@@ -185,6 +185,41 @@ describe('a range asked while a request fails', () => {
     expect(covers(await cachedWindow(), april)).toBe(true)
   })
 
+  it('loads a waiting range asked for again while a newer one is tried alone', async () => {
+    const september: DayRange = { from: '2027-09-06', to: '2027-09-12' }
+    calendar.push(event('sep', '2027-09-08'))
+    const fail = failingList()
+    const first = refreshEvents(november)
+    await asked()
+    const second = refreshEvents(april)
+    const third = refreshEvents(september)
+    const release = slowList()
+    fail()
+    await vi.waitFor(() => expect(server.list).toHaveBeenCalledTimes(2))
+    const back = refreshEvents(april)
+    release()
+    expect(await Promise.all([first, second, third, back])).toEqual([false, true, true, true])
+    expect(await cached()).toEqual(['far', 'sep'])
+    expect(covers(await cachedWindow(), april)).toBe(true)
+  })
+
+  it('loads a fetched range again when it is asked for while another is tried alone', async () => {
+    const release = slowList()
+    const first = refreshEvents(november)
+    await asked()
+    const second = refreshEvents(april)
+    // November loads; asking for April and November together then fails.
+    server.list.mockImplementationOnce(async () => { throw new FakeApiError(500, 'internal') })
+    const releaseAlone = slowList()
+    release()
+    await vi.waitFor(() => expect(server.list).toHaveBeenCalledTimes(3))
+    const back = refreshEvents(november)
+    releaseAlone()
+    expect(await Promise.all([first, second, back])).toEqual([true, true, true])
+    expect(await cached()).toEqual(['a', 'far'])
+    expect(covers(await cachedWindow(), november)).toBe(true)
+  })
+
   it('gives up when its own request fails too, and leaves the cache alone', async () => {
     await ensureEventsFor(november)
     server.list.mockClear()
