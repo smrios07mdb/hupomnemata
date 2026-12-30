@@ -8,7 +8,7 @@ import { applyBulk } from '../bulk'
 import { encryptionSnapshot } from '../e2ee'
 import { taskIndexOf } from '../liveTasks'
 import type { Priority, Task } from '../types'
-import { completeUndoable, trashUndoable, type UndoableResult } from '../undoActions'
+import { completeUndoable, titleUndoable, trashUndoable, type UndoableResult } from '../undoActions'
 import { undoBatch } from '../undo'
 import { setTodayEventsShown, setUpcomingEventsShown, USER_PREFS_ID } from '../userPrefs'
 import { requestPageMenu, requestSection } from '../surfaceRequests'
@@ -23,6 +23,8 @@ export interface IntentContext {
   dayOrder: () => readonly Task[]
   /** A drag's drop in the `list` view of `route` (native-list-reorder): written as that list's drop; null when it writes nothing. */
   reorder: (route: string, id: string, above?: string, below?: string, section?: string) => Promise<UndoableResult | null>
+  /** Ticked rows dragged together in the `list` view of `route` (native-list-select): written as the web list's drag of ticked rows; null when it writes nothing. */
+  gather?: (route: string, ids: readonly string[], above?: string, below?: string, section?: string) => Promise<UndoableResult | null>
   /** A drag's drop in another group of Today (native-list-move); undefined when it stayed in its own group, null when refused. */
   todayMove?: (id: string, section: string, above?: string, below?: string) => Promise<UndoableResult | null | undefined>
   /** Move up (-1) or Move down (1) in the row's section of the list `route` names (absent: Today), as the web row menu's Reorder (native-row-menu); null at the edge. */
@@ -79,7 +81,7 @@ export async function runTaskIntent(args: ShellTaskIntent, ctx: IntentContext): 
       // One task: the row's own completion, which moves a repeating task to its next occurrence.
       if (ids.length === 1) {
         const r = await completeUndoable(ids[0], args.action === 'complete')
-        return answer(r.label, r.entry?.id)
+        return answer(r.toast ?? r.label, r.entry?.id)
       }
       const r = await applyBulk(ids, { kind: 'complete' })
       return answer(r.label, r.undoId)
@@ -89,6 +91,13 @@ export async function runTaskIntent(args: ShellTaskIntent, ctx: IntentContext): 
       if (args.action === 'reschedule' && !args.date) return { error: 'invalid', message: 'reschedule needs a date' }
       const r = await applyBulk(ids, { kind: 'due', pick: args.action === 'reschedule' ? args.date! : null })
       return answer(r.label, r.undoId)
+    }
+    case 'rename': {
+      // The task sheet's title (native-task-sheet D2): as the task page saves it, with its Undo.
+      const title = args.title?.trim()
+      if (!title || ids.length !== 1) return { error: 'invalid', message: 'rename needs one task and a title' }
+      const r = await titleUndoable(ids[0], title)
+      return answer(r.label, r.entry?.id)
     }
     case 'priority': {
       const p = args.priority
@@ -105,6 +114,12 @@ export async function runTaskIntent(args: ShellTaskIntent, ctx: IntentContext): 
       return answer(r.label, r.undoId)
     }
     case 'reorder': {
+      // Ticked rows carried together (native-list-select): every one that is still there, in the list's order.
+      if (args.ids.length > 1) {
+        if (args.route === undefined || !ctx.gather || (!args.before && !args.after && !args.section)) return { error: 'invalid', message: 'the list does not drag ticked rows together' }
+        const r = await ctx.gather(args.route, ids, args.before, args.after, args.section)
+        return r ? answer(r.label, r.entry?.id) : { error: 'invalid', message: 'the list does not place the tasks there' }
+      }
       if (args.route !== undefined) {
         if (ids.length !== 1 || (!args.before && !args.after && !args.section)) return { error: 'invalid', message: 'reorder needs one placed task and a neighbour' }
         const r = await ctx.reorder(args.route, ids[0], args.before, args.after, args.section)

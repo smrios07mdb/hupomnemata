@@ -20,7 +20,7 @@ import { ActionFields, ConditionFields } from '../rules/RuleFields'
 import { pickerNames, type RoutineNames } from './data'
 
 export const ENUM_LABEL = translatedMap<string>({
-  deep: msg('Deep'), medium: msg('Medium'), low: msg('Low'), due: msg('date'), deadline: msg('deadline'), priority: msg('priority'), created: msg('creation'),
+  deep: msg('Deep'), medium: msg('Medium'), low: msg('Low'), minimal: msg('Minimal'), due: msg('date'), deadline: msg('deadline'), priority: msg('priority'), created: msg('creation'),
   title: msg('title'), text: msg('text'), asc: msg('ascending'), desc: msg('descending'), start: msg('the start'), end: msg('the end'),
   lines: msg('lines'), short: msg('short'), changed: msg('last change'),
   at_risk: msg('at risk'), back_on_track: msg('back on track'), done: msg('done'), tiny: msg('the tiny version'), skipped: msg('skipped'),
@@ -286,7 +286,7 @@ export function LiteralPicker({ step, def, ctx, onSet, me }: { step: RoutineStep
     case 'actions':
       // A shared routine moves tasks within its own project only (issue #3024).
       return <ActionFields value={(v ?? {}) as RuleActions} onChange={(x) => onSet({ literal: x })} encrypted={encrypted} webhooks={n.webhooks}
-        names={ctx.project ? { ...n, projects: ctx.names.projects.filter((p) => p.id === ctx.project) } : n} sharedProjects={ctx.project ? NONE : shared} />
+        names={ctx.project ? { ...n, projects: ctx.names.projects.filter((p) => p.id === ctx.project) } : n} sharedProjects={ctx.project ? NONE : shared} trash={step.kind === 'change_tasks'} />
     case 'condition':
       return <ConditionFields value={(v ?? {}) as RuleCondition} onChange={(x) => onSet({ literal: x })} names={n} />
     case 'where': {

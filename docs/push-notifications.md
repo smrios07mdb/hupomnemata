@@ -17,7 +17,7 @@ Push notifications deliver [reminders](notifications.md) even when OpenTodo isn'
 
 1. Open **Settings → Notifications → Push notifications** on the device.
 2. Turn on **Enable notifications on this device** and allow notifications when the browser asks.
-3. Select **Send test notification**. Your server sends a real push to this device, the same way it sends reminders, and a notification appears even while OpenTodo is open.
+3. Select **Send test notification**. A notification appears, even while OpenTodo is open.
 
 Repeat this on every device where you want them. Turning it off, or signing out, removes that device.
 
@@ -29,9 +29,11 @@ Below the options, **Delivery check** lists everything push needs on this device
 
 Push needs iOS or iPadOS 16.4 or later, and only works in the installed app. Add OpenTodo to your home screen first ([Install on your phone](install-phone.md#iphone-and-ipad)), open it from there, then turn on notifications in its settings. Allowing them also lets the icon show today's open tasks ([App icon badge](app-icon-badge.md)).
 
+The [iPhone app](ios-app.md) needs none of this; see [Reminders on time on iPhone](push-relay.md).
+
 ## In the Android app
 
-The [Android app](android-app.md) uses no push service: **Notifications through the app** is on from the start, with task names, and the app schedules your next seven days of reminders on the phone, refreshing them about hourly. For reminders on time, allow **Alarms & reminders** for OpenTodo (the app offers **Allow**), and exempt it from battery optimisation if your phone delays alarms. With a UnifiedPush app such as ntfy on the phone, **Deliver instantly through UnifiedPush** has your server push each reminder to the app the moment it is due ([On time through UnifiedPush](android-app.md#on-time-through-unifiedpush)).
+The [Android app](android-app.md) uses no push service: **Notifications through the app** is on from the start, with task names, and the app schedules your next seven days of reminders on the phone, refreshing them about hourly. For reminders on time, allow **Alarms & reminders** for OpenTodo (the app offers **Allow**), and set its battery use to **Unrestricted** when the app asks. With a UnifiedPush app such as ntfy on the phone, **Deliver instantly through UnifiedPush** has your server push each reminder to the app the moment it is due ([On time through UnifiedPush](android-app.md#on-time-through-unifiedpush)).
 
 ## Privacy
 

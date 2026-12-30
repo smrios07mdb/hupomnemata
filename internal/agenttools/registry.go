@@ -73,6 +73,8 @@ type Caller struct {
 	// user's "Allow AI assistants to make changes" switch.
 	OwnerAllowsWrites bool
 	UserAllowsWrites  bool
+	// UserAllowsPeople is the user's "Let AI apps see my people" switch (people D8).
+	UserAllowsPeople bool
 	// Encrypted is true for an account with end-to-end encryption.
 	Encrypted bool
 	// IsAgentAccount is true when the authenticated user is a dedicated
@@ -202,6 +204,10 @@ type Registry struct {
 	limits   *Limiter
 	extraOps ExtraOps
 	log      *slog.Logger
+	// today is the calendar date of server-side completions (REST parity).
+	today0 func() string
+	// userToday is Options.UserToday (nil: today0).
+	userToday func(ctx context.Context, uid string) string
 	// mark, set on the per-call copy of a relayed read, replaces loaded
 	// ciphertext by markers (relay.go).
 	mark *marker
@@ -216,6 +222,10 @@ type Registry struct {
 	events EventSource
 	// eventEditor serves the calendar event tools (calendar-event-edits); nil: unavailable.
 	eventEditor EventEditor
+	// geocoder finds the point of an address an assistant wrote (agent-locations); nil: none.
+	geocoder Geocoder
+	// applied runs after a write applied ops (Options.Applied).
+	applied func(ctx context.Context, uid string, ops []opsync.Op)
 }
 
 // Options configure a Registry.
@@ -225,6 +235,12 @@ type Options struct {
 	Limits   *Limiter         // write limits (nil: NewLimiter with Now)
 	ExtraOps ExtraOps         // optional
 	Log      *slog.Logger     // nil: discard
+	// LocalToday is "today" for completing recurring tasks when the caller
+	// passes no time zone (nil: the server's local date, as REST does).
+	LocalToday func() string
+	// UserToday is "today" for completing a user's recurring tasks: their own
+	// date in the zone their devices report (#3501). Nil: LocalToday.
+	UserToday func(ctx context.Context, uid string) string
 	// Exclusions are the projects kept away from AI assistants (nil: none).
 	Exclusions *Exclusions
 	// UserZone is the user's time zone, in which relative, deadline and
@@ -232,11 +248,22 @@ type Options struct {
 	UserZone func(ctx context.Context, uid string) *time.Location
 	// Events are the user's calendar events find_free_time counts (nil: none).
 	Events EventSource
+	// Applied runs after a write applied ops, with the ops (nil: nothing):
+	// the server reconciles agent workspace access when a project changed.
+	Applied func(ctx context.Context, uid string, ops []opsync.Op)
+}
+
+// userDay is "today" for the caller's recurring tasks (#3501).
+func (r *Registry) userDay(ctx context.Context, uid string) string {
+	if r.userToday != nil {
+		return r.userToday(ctx, uid)
+	}
+	return r.today0()
 }
 
 // New wires a Registry.
 func New(syncSvc *opsync.Service, opts Options) *Registry {
-	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events}
+	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, userToday: opts.UserToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, applied: opts.Applied}
 	if r.now == nil {
 		r.now = time.Now
 	}
@@ -306,6 +333,8 @@ var agentAccountAllowedWrites = map[string]bool{
 	"schedule_tasks": true,
 	"trash_tasks":    true,
 	"add_comment":    true,
+	// Replying in and resolving a note's thread write only comments (agent-note-comments D4).
+	"reply_to_note_thread": true, "resolve_note_threads": true,
 }
 
 // Definitions returns the tools offered to this caller.
@@ -316,6 +345,9 @@ func (r *Registry) Definitions(c Caller) []Definition {
 			continue
 		}
 		d := t.def(c)
+		if peopleTools[d.Name] && !c.SeesPeople() {
+			continue
+		}
 		if d.Kind == KindWrite && (!c.CanWrite() || (c.IsAgentAccount && !agentAccountAllowedWrites[d.Name])) {
 			continue
 		}
@@ -340,6 +372,9 @@ func (r *Registry) Lookup(name string, c Caller) (Definition, bool) {
 // assistant); MCP passes none.
 func (r *Registry) Plan(ctx context.Context, c Caller, name string, rawArgs json.RawMessage, overlay ChangeSet) (Plan, error) {
 	if err := reachRefused(ctx, name); err != nil {
+		return Plan{}, err
+	}
+	if err := peopleRefused(c, name); err != nil {
 		return Plan{}, err
 	}
 	t, d, ok := lookup(name, c)
@@ -386,6 +421,9 @@ func parseArgs(raw json.RawMessage) (args, error) {
 // call by an agent token is audited (design D3-D6).
 func (r *Registry) Call(ctx context.Context, c Caller, name string, rawArgs json.RawMessage) (map[string]any, error) {
 	if err := reachRefused(ctx, name); err != nil {
+		return nil, err
+	}
+	if err := peopleRefused(c, name); err != nil {
 		return nil, err
 	}
 	_, d, ok := lookup(name, c)
@@ -438,15 +476,27 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 	if p.exec != nil {
 		return r.execute(ctx, c, p, count)
 	}
+	var planned []map[string]json.RawMessage
 	if c.relayed() {
-		if err := relayEncrypt(ctx, c, name, p.Changes); err != nil {
+		planned = copyPatches(p.Changes)
+		if err := relayEncrypt(ctx, c, name, p.Changes, 0); err != nil {
 			return nil, err
 		}
 	}
 	if ok, retry := r.limits.ReserveFor(c.UserID, c.TokenID, p.Count); !ok {
 		return nil, rateLimited(retry, fmt.Sprintf("at most %d changed items per UTC day for each token and %d for each account", PerDay, AccountPerDay))
 	}
-	res, err := r.Apply(ctx, c, p.Changes)
+	res, ts, err := r.applyAt(ctx, c, p.Changes)
+	if cur, stale := staleCurrentTs(err); stale && planned != nil {
+		// A field changed after the device sealed: it seals again past it,
+		// once (e2ee-rollback D3).
+		for i := range p.Changes {
+			p.Changes[i].Patch = planned[i]
+		}
+		if err = relayEncrypt(ctx, c, name, p.Changes, cur); err == nil {
+			res, ts, err = r.applyAt(ctx, c, p.Changes)
+		}
+	}
 	if err != nil {
 		r.limits.RefundFor(c.UserID, c.TokenID, p.Count)
 		return nil, err
@@ -457,6 +507,12 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 	}
 	*count = p.Count
 	out := p.Result
+	// The write's id, for undo_write (mcp-undo-write D1): only an agent
+	// token's own writes that stored something can be undone.
+	if res.Applied > 0 && c.Scope == ScopeAgent {
+		out["write_id"] = writeID{TS: ts, Seq: res.Seq, N: res.Applied}.String()
+		out["undo"] = "To take this call back, pass write_id to undo_write (it previews first). Every change is also in the task's history."
+	}
 	out["server_time"] = r.serverTime()
 	out["_notice"] = Notice
 	return out, nil

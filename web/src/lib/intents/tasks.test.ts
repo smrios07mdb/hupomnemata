@@ -114,6 +114,20 @@ describe('the task intent', () => {
     expect((await task(live)).completed_at).toBeFalsy()
   })
 
+  it('renames one task from the quick sheet, and the answer undoes it (native-task-sheet D2)', async () => {
+    const id = await createTask({ title: 'Call Ada', due: { date: TODAY } })
+    await refresh()
+    const r = await runTaskIntent({ action: 'rename', ids: [id], title: '  Call Ada at 5  ' }, ctx())
+    expect(r).toMatchObject({ status: 'applied', undo: expect.any(String) })
+    expect((await task(id)).title).toBe('Call Ada at 5')
+    expect(await runUndo({ token: (r as { undo: string }).undo })).toEqual({ status: 'applied' })
+    expect((await task(id)).title).toBe('Call Ada')
+    expect(await runTaskIntent({ action: 'rename', ids: [id], title: '   ' }, ctx())).toMatchObject({ error: 'invalid' })
+    const other = await createTask({ title: 'Other' })
+    await refresh()
+    expect(await runTaskIntent({ action: 'rename', ids: [id, other], title: 'Both' }, ctx())).toMatchObject({ error: 'invalid' })
+  })
+
   it('answers queued while offline, the write waiting in the outbox', async () => {
     const id = await createTask({ title: 'Offline', due: { date: TODAY } })
     await refresh()
@@ -159,6 +173,24 @@ describe('the task intent', () => {
     expect(await runTaskIntent({ action: 'reorder', ids: [a], section: 'evening' }, today)).toEqual({ status: 'applied', message: 'Moved to Evening' })
     expect(await runTaskIntent({ action: 'reorder', ids: [a], section: 'gone' }, today)).toMatchObject({ error: 'invalid' })
     expect(moves).toEqual([[a, 'evening', undefined, undefined], [a, 'gone', undefined, undefined]])
+  })
+
+  it('carries ticked rows together through the list its route names, and nowhere else (native-list-select)', async () => {
+    const a = await createTask({ title: 'A' })
+    const b = await createTask({ title: 'B' })
+    const c = await createTask({ title: 'C' })
+    await refresh()
+    const gathers: unknown[][] = []
+    const lists = { ...ctx(), gather: async (...g: unknown[]) => { gathers.push(g); return g[4] === 'gone' ? null : { entry: null, label: '2 tasks moved' } } }
+    expect(await runTaskIntent({ action: 'reorder', ids: [a, b], section: 'later', route: '/inbox', after: c }, lists)).toEqual({ status: 'applied', message: '2 tasks moved' })
+    expect(await runTaskIntent({ action: 'reorder', ids: [a, b], section: 'gone', route: '/inbox' }, lists)).toMatchObject({ error: 'invalid' })
+    // Today drags no ticked rows together, and a drop needs a place.
+    expect(await runTaskIntent({ action: 'reorder', ids: [a, b], section: 'evening' }, lists)).toMatchObject({ error: 'invalid' })
+    expect(await runTaskIntent({ action: 'reorder', ids: [a, b], route: '/inbox' }, lists)).toMatchObject({ error: 'invalid' })
+    expect(gathers).toEqual([['/inbox', [a, b], undefined, c, 'later'], ['/inbox', [a, b], undefined, undefined, 'gone']])
+    // More actions: the web selection with the ticks.
+    expect(await runTaskIntent({ action: 'sheet', ids: [a, b], sheet: 'select', view: 'inbox' }, ctx())).toEqual({ status: 'applied' })
+    expect(sheets).toEqual([['select', [a, b], 'inbox']])
   })
 
   it('steps a row and opens its web menu (native-row-menu)', async () => {

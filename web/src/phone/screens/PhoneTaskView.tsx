@@ -16,6 +16,8 @@ export interface PhoneTaskViewProps {
   /** The task's title for the page's heading, where `title` is a field. */
   heading?: string
   done: boolean
+  /** Closed as Won't do (wont-do D4): a dash instead of the check. */
+  wontDo?: boolean
   priority: 1 | 2 | 3 | 4
   /** A task the person may not change: the check is off. */
   readOnly?: boolean
@@ -74,10 +76,10 @@ export function PhoneTaskView(p: PhoneTaskViewProps) {
         {p.heading !== undefined && <h1 className="sr-only">{p.heading}</h1>}
         {p.notice}
         <div className="flex items-start gap-1">
-          <button type="button" aria-pressed={p.done} disabled={p.readOnly} aria-label={p.done ? t('Reopen task') : t('Complete task')} onClick={p.onToggle} data-phone-check
+          <button type="button" aria-pressed={p.done} disabled={p.readOnly} aria-label={p.wontDo ? t("Reopen task, marked Won't do") : p.done ? t('Reopen task') : t('Complete task')} onClick={p.onToggle} data-phone-check
             className="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
             <span aria-hidden className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${p.done ? 'border-transparent bg-faint text-on-accent' : PRIORITY_RING[p.priority]}`}>
-              {p.done && <Icon name="check" size="sm" />}
+              {p.done && <Icon name={p.wontDo ? 'minus' : 'check'} size="sm" />}
             </span>
           </button>
           <div className="min-w-0 flex-1 pt-1.5" data-task-content>

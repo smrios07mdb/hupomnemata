@@ -6,10 +6,10 @@
 // capabilities both sides know. The bridge comes from the platform port.
 import { resettable } from './moduleState'
 import { platform } from './platform'
-import type { ShellCapability, ShellFocus, ShellGeofencePayload, ShellHaptic, ShellLocationPermission, ShellPermission, ShellQuickAddRequest, ShellQuickAddState, ShellReminder, ShellReminderWithdrawal, ShellSystemBars, ShellWidgetData } from '../generated/bridge'
+import type { ShellCapability, ShellCapture, ShellFocus, ShellGeofencePayload, ShellHaptic, ShellLocationPermission, ShellPermission, ShellPlace, ShellQuickAddRequest, ShellQuickAddState, ShellReminder, ShellReminderWithdrawal, ShellSystemBars, ShellWidgetData, ShellWidgetSlice } from '../generated/bridge'
 
 // The payload types come from the bridge contract (mobile/contract/schema, bridge-contract D2).
-export type { ShellCapability, ShellFocus, ShellGeofence, ShellGeofencePayload, ShellHaptic, ShellLocationPermission, ShellPermission, ShellPushError, ShellPushState, ShellPushSubscription, ShellQuickAddRequest, ShellQuickAddState, ShellReminder, ShellReminderWithdrawal, ShellSystemBars, ShellWidgetData } from '../generated/bridge'
+export type { ShellApplePushError, ShellApplePushRegistration, ShellApplePushState, ShellApplePushToken, ShellCapability, ShellCapture, ShellFocus, ShellGeofence, ShellGeofencePayload, ShellHaptic, ShellLocationPermission, ShellPermission, ShellPlace, ShellPushError, ShellPushState, ShellPushSubscription, ShellQuickAddRequest, ShellQuickAddState, ShellReminder, ShellReminderWithdrawal, ShellSystemBars, ShellWidgetData } from '../generated/bridge'
 
 /** What a widget row may carry besides its own fields: its deadline and subtask progress. */
 export type ShellWidgetDetails = Pick<import('../generated/bridge').ShellWidgetTodayRow, 'deadline' | 'subtasks'>
@@ -79,6 +79,10 @@ export interface OpenTodoShell {
   playCompletionSound?(): void
   /** shell-reminders-on D3: opens the system page where exact alarms are allowed (Android, the visible app). */
   openAlarmSettings?(): void
+  /** android-reminders-on-time: whether Android restricts the app in the background (not exempt from battery optimisation). */
+  batteryRestricted?(): Promise<boolean> | boolean
+  /** android-reminders-on-time: opens the app's system page, where the user lets it run unrestricted (the visible app). */
+  openBatterySettings?(): void
   /**
    * android-urgent-alarms D4: the user turned Urgent on; the shell opens the system page
    * for what an urgent reminder still lacks (exact alarms, full-screen), each once per device.
@@ -105,6 +109,17 @@ export interface OpenTodoShell {
   pushState?(): Promise<string> | string
   /** shell-push D5: unregisters from the UnifiedPush app and deletes the keys. */
   pushUnsubscribe?(): void
+  /**
+   * ios-push-relay D9: asks for notifications if needed, registers with Apple and mints the due
+   * token; answers a JSON `ShellApplePushRegistration` or `{"error": ShellApplePushError}`. The visible app only.
+   */
+  applePushRegister?(): Promise<string> | string
+  /** ios-push-relay D7: the phone's address again, a JSON `ShellApplePushToken` or an error, never the due token. */
+  applePushRenew?(): Promise<string> | string
+  /** ios-push-relay D9: a JSON `ShellApplePushState`. Asks the user nothing; works in a background run. */
+  applePushState?(): Promise<string> | string
+  /** ios-push-relay D7: deletes the due token. */
+  applePushForget?(): void
   /** focus-live-activity D1: the whole Focus session as a JSON `ShellFocus`; the shell replaces what it shows. */
   publishFocus?(json: string): void
   /**
@@ -113,11 +128,44 @@ export interface OpenTodoShell {
    */
   quickAddNotification?(json: string): Promise<string> | string
   /**
+   * fastest-capture D3: asks the system to add a `ShellPlace`, the quick settings tile
+   * (`add-tile`) or the home screen widget (`add-widget`); answers a `ShellPlaced`.
+   */
+  addToPhone?(place: ShellPlace): Promise<string> | string
+  /**
    * android-app-lock D1: `on` turns this phone's app lock on (the shell asks for a
    * fingerprint or the screen lock first), `off` turns it off, nothing reads it.
    * Answers the state after it, `on` or `off`.
    */
   appLock?(state?: 'on' | 'off'): Promise<string> | string
+  /** apple-shortcuts D3: the lines added outside the web view that wait to become tasks, a JSON `ShellCaptures`. */
+  readCaptures?(): Promise<string> | string
+  /** apple-shortcuts D3: a JSON `ShellCaptureIds`, the captures that are tasks now; the shell forgets them. */
+  ackCaptures?(json: string): void
+  /** apple-shortcuts D1: sign-out; the shell forgets every capture. */
+  forgetCaptures?(): void
+}
+
+/** The most captures a shell keeps, and the longest line of one (apple-shortcuts D1). */
+const MAX_CAPTURES = 50
+const MAX_CAPTURE_TEXT = 500
+
+/** The captures that wait in a shell that lists `capture`; none elsewhere or when the answer cannot be read. */
+export async function readCaptures(): Promise<ShellCapture[]> {
+  const s = shell()
+  if (!s || !has('capture') || !s.readCaptures) return []
+  try {
+    const list: unknown = JSON.parse(await s.readCaptures())
+    if (!Array.isArray(list)) return []
+    return list.filter((c): c is ShellCapture => !!c && typeof c.id === 'string' && typeof c.text === 'string' && c.text.length <= MAX_CAPTURE_TEXT && Number.isFinite(c.createdAt)).slice(0, MAX_CAPTURES)
+  } catch {
+    return []
+  }
+}
+
+/** Tells the shell these captures are tasks now. */
+export function ackCaptures(ids: string[]): void {
+  if (ids.length && has('capture')) shell()?.ackCaptures?.(JSON.stringify(ids))
 }
 
 /** The app lock on this phone (`app-lock`); null outside a shell that lists it. */
@@ -134,6 +182,13 @@ export async function quickAddNotification(req: ShellQuickAddRequest): Promise<S
   if (!s || !has('quick-add-notification') || !s.quickAddNotification) return null
   const out = await s.quickAddNotification(JSON.stringify(req))
   return out === 'on' || out === 'denied' ? out : 'off'
+}
+
+/** Asks the system to add the tile or the widget, in a shell that lists it; whether it was added. */
+export async function addToPhone(place: ShellPlace): Promise<boolean> {
+  const s = shell()
+  if (!s || !has(place === 'tile' ? 'add-tile' : 'add-widget') || !s.addToPhone) return false
+  return (await s.addToPhone(place)) === 'added'
 }
 
 /** What the shell is handed when no session runs (sign-out, lock, nothing stored). */
@@ -230,10 +285,34 @@ export async function testNotification(): Promise<boolean | null> {
 }
 
 /** Publishes the widgets' Today list; false when the shell has no widgets. */
+/** WidgetStore's limit on one publication, in UTF-16 units as both sides measure it. */
+const WIDGET_LIMIT = 512 * 1024
+
+/**
+ * The publication within WidgetStore's limit. The workspace lists give up rows first, so
+ * the other widgets keep theirs; only if that is not enough does every list keep fewer
+ * rows. Counts and links always stay.
+ */
+export function widgetJson(data: ShellWidgetData, limit = WIDGET_LIMIT): string {
+  let json = JSON.stringify(data)
+  const lists = data.workspaceLists
+  if (!lists || json.length <= limit) return json
+  for (const rows of [10, 5, 2, 1, 0]) {
+    const cut = (slice: ShellWidgetSlice): ShellWidgetSlice => ({ count: slice.count, tasks: slice.tasks.slice(0, rows) })
+    json = JSON.stringify({ ...data, workspaceLists: lists.map((w) => ({ ...w, today: cut(w.today), inbox: cut(w.inbox) })) })
+    if (json.length <= limit) return json
+  }
+  for (const rows of [10, 5, 2, 1, 0]) {
+    json = JSON.stringify(data, (key, value: unknown) => key === 'tasks' && Array.isArray(value) ? value.slice(0, rows) : value)
+    if (json.length <= limit) return json
+  }
+  return json
+}
+
 export function publishWidget(data: ShellWidgetData): boolean {
   const s = shell()
   if (!s || !has('widgets') || !s.publishWidget) return false
-  s.publishWidget(JSON.stringify(data))
+  s.publishWidget(widgetJson(data))
   return true
 }
 
@@ -258,7 +337,7 @@ export function biometricForget(): void {
   if (s && has('biometric')) s.biometricForget?.()
 }
 
-/** Sign-out: the shell drops the schedule, the widget data, the icon badge, the key behind the biometrics and the quick-add notification. */
+/** Sign-out: the shell drops the schedule, the widget data, the icon badge, the key behind the biometrics, the quick-add notification and the captures. */
 export function forgetShellData(): void {
   const s = shell()
   if (!s) return
@@ -271,8 +350,11 @@ export function forgetShellData(): void {
   if (has('widgets')) s.publishWidget?.(JSON.stringify({ updatedAt: Date.now(), locked: true, count: 0, overdue: 0, tasks: [], ...(has('badge') ? { badge: { counts: {} } } : {}) }))
   if (has('biometric')) s.biometricForget?.()
   if (has('push')) s.pushUnsubscribe?.()
+  // The phone tells its server to drop the registration too (ios-push-relay D7).
+  if (has('apple-push')) s.applePushForget?.()
   if (has('focus')) publishFocus(NO_FOCUS, true)
   if (has('quick-add-notification')) void quickAddNotification({ on: false, reply: false }).catch(() => undefined)
+  if (has('capture')) s.forgetCaptures?.()
 }
 
 let focusSent: string | null = null
@@ -307,6 +389,28 @@ export function openAlarmSettings(): boolean {
   const s = shell()
   if (!s || !has('alarm-settings') || !s.openAlarmSettings) return false
   s.openAlarmSettings()
+  return true
+}
+
+/**
+ * Whether Android holds the app back in the background, in a shell that lists `battery-settings`
+ * (android-reminders-on-time); false elsewhere and when the shell does not answer.
+ */
+export async function batteryRestricted(): Promise<boolean> {
+  const s = shell()
+  if (!s || !has('battery-settings') || !s.batteryRestricted) return false
+  try {
+    return (await s.batteryRestricted()) === true
+  } catch {
+    return false
+  }
+}
+
+/** Opens the app's system page in a shell that lists `battery-settings`; false elsewhere. */
+export function openBatterySettings(): boolean {
+  const s = shell()
+  if (!s || !has('battery-settings') || !s.openBatterySettings) return false
+  s.openBatterySettings()
   return true
 }
 

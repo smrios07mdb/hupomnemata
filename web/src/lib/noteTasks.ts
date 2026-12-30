@@ -5,28 +5,29 @@
 import { parseClock, resolveDateTime, systemDateTime } from './dates'
 import { db } from './db'
 import { dayPartsOn } from './dayParts'
-import { energyLevelsOn } from './energy'
+import { energyLevelsOn, ownEnergy } from './energy'
 import { preferredLanguages } from './i18n'
 import { findLabel, loadQuickAddSettings, parse, resolveDayMonthOrder, resolveLanguages, type ParseContext } from './nlp'
 import { planTask, type Change, type NewTaskInput } from './ops'
 import { parseRule } from './recurrence'
 import { timeSectorsOn } from './sectorNames'
 
-/** The quick-add options of a line read now on this device, or null while parsing is off. */
-async function parseContext(): Promise<Omit<ParseContext, 'dismissed'> | null> {
+/** The quick-add options of a line read on this device as of `at`, or null while parsing is off. */
+export async function parseContext(at: number = Date.now()): Promise<Omit<ParseContext, 'dismissed'> | null> {
   const settings = loadQuickAddSettings()
   if (!settings.enabled) return null
   const prefs = await db.userPrefs.get('me')
   const langs = preferredLanguages()
   return {
-    ...parseClock(),
+    ...parseClock(at),
     languages: resolveLanguages(settings, langs),
     dayMonthOrder: resolveDayMonthOrder(settings, langs, prefs),
     weekStart: resolveDateTime({ date_format: prefs?.date_format ?? 'system', time_format: prefs?.time_format ?? 'system', week_start: prefs?.week_start ?? 'system' }, systemDateTime()).weekStart,
     projects: (await db.projects.toArray()).map((p) => ({ id: p.id, name: p.name, archived: p.archived, deleted_at: p.deleted_at, parent_id: p.parent_id })),
     dayParts: dayPartsOn(prefs),
-    energy: energyLevelsOn(prefs),
+    energy: energyLevelsOn(prefs), energyOwn: ownEnergy(),
     sectors: timeSectorsOn(prefs),
+    keepDates: settings.keepDates,
   }
 }
 

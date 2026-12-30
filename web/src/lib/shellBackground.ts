@@ -17,6 +17,8 @@ export const BACKGROUND_NO_SYNC_MS = 10_000
 export const BACKGROUND_SETTLE_MS = 1_000
 /** The push subscription gets this long to follow the shell's registration. */
 export const BACKGROUND_PUSH_MS = 10_000
+/** Filing the captures from Siri gets this long before the run goes on without them. */
+export const BACKGROUND_CAPTURE_MS = 10_000
 const POLL_MS = 250
 
 export interface BackgroundState {
@@ -59,6 +61,8 @@ export async function startBackgroundRun(opts: { now?: () => number; sleep?: (ms
   const wantsAction = action?.kind === 'reminder' || action?.kind === 'complete' || (action?.kind === 'add' && !!action.text.trim())
   const appliedAtStart = reminderActionsApplied()
   const failedAtStart = reminderActionsFailed()
+  // Captures from Siri are filed first, so the run also waits for their sync (apple-shortcuts D2).
+  if (has('capture')) await Promise.race([import('./shellCaptures').then((m) => m.fileCaptures()).catch(() => undefined), sleep(BACKGROUND_CAPTURE_MS)])
   for (;;) {
     const snap = syncSnapshot()
     const outbox = await db.outbox.count().catch(() => 0)
@@ -74,6 +78,8 @@ export async function startBackgroundRun(opts: { now?: () => number; sleep?: (ms
   await sleep(BACKGROUND_SETTLE_MS)
   // A new endpoint from the UnifiedPush app is subscribed before the run ends (shell-push D6).
   if (has('push')) await Promise.race([import('./shellPush').then((m) => m.syncShellPush()).catch(() => undefined), sleep(BACKGROUND_PUSH_MS)])
+  // How far the schedule handed over in this run reaches is told before it ends (ios-push-relay D8).
+  if (has('apple-push')) await Promise.race([import('./applePush').then((m) => m.syncApplePush()).catch(() => undefined), sleep(BACKGROUND_PUSH_MS)])
   // A reply that is not in `added` comes back as a notification (android-quick-add-notification D4).
   // An action not applied by now (it failed, or is still waiting) is `failed`: the shell runs it
   // again, so one still waiting stops rather than write as well (#2183).

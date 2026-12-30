@@ -40,7 +40,7 @@ func (f *planningFlags) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&f.span, "span", false, "draw it across the days from --start to --due, both included (a span needs a start date before the due date)")
 	fs.BoolVar(&f.noSpan, "no-span", false, "draw it on its due date only (edit: takes a span back to one day; the start date stays)")
 	fs.StringVar(&f.part, "part", "", "the part of the day: morning, afternoon, evening or none")
-	fs.StringVar(&f.energy, "energy", "", "the energy the task asks for: deep, medium, low (edit: `none` clears)")
+	fs.StringVar(&f.energy, "energy", "", "the energy the task asks for: deep, medium, low, minimal (edit: `none` clears)")
 	fs.StringVar(&f.sector, "sector", "", "the time sector: this-week, next-week, this-month, next-month, this-quarter, next-quarter or a period such as 2026-W45 (edit: `none` clears)")
 	fs.Var(&f.blockedBy, "blocked-by", "a task this one waits for, id or unique id prefix (repeatable; edit replaces the list)")
 	fs.StringVar(&f.location, "location", "", "a saved location's name or id, or lat,lon (edit: `none` clears)")
@@ -82,8 +82,8 @@ func (f *planningFlags) validateLocal(set map[string]bool, now time.Time, edit b
 	}
 	if set["energy"] {
 		e := strings.ToLower(strings.TrimSpace(f.energy))
-		if e != "deep" && e != "medium" && e != "low" && e != "none" {
-			return usageErr("invalid --energy %q: use deep, medium, low or none", f.energy)
+		if e != "deep" && e != "medium" && e != "low" && e != "minimal" && e != "none" {
+			return usageErr("invalid --energy %q: use deep, medium, low, minimal or none", f.energy)
 		}
 	}
 	if set["sector"] {
@@ -376,8 +376,24 @@ func filterSector(tasks []task, want, today string) []task {
 }
 
 // filterPlanning keeps the tasks of one planning filter; available is needed only for "available".
-func filterPlanning(tasks, all []task, which string, available func(task) bool) []task {
+func filterPlanning(tasks, all []task, which string, available func(task) bool, today string) []task {
 	blocked := blockedRule(all)
+	byID := make(map[string]task, len(all))
+	for _, t := range all {
+		byID[t.ID] = t
+	}
+	// A subtask follows its parent in Anytime (anytime-follows-parent).
+	above := func(id string) (inbox.Above, bool) {
+		t, ok := byID[id]
+		if !ok {
+			return inbox.Above{}, false
+		}
+		a := inbox.Above{Planned: plannedOf(t), Blocked: t.CompletedAt == nil && blocked(t)}
+		if t.ParentID != nil {
+			a.ParentID = *t.ParentID
+		}
+		return a, true
+	}
 	out := tasks[:0]
 	for _, t := range tasks {
 		keep := false
@@ -385,7 +401,7 @@ func filterPlanning(tasks, all []task, which string, available func(task) bool) 
 		case "someday":
 			keep = inbox.Someday(plannedOf(t))
 		case "anytime":
-			keep = inbox.Anytime(plannedOf(t))
+			keep = inbox.Anytime(plannedOf(t)) && (t.ParentID == nil || !inbox.HeldBack(*t.ParentID, above))
 		case "blocked":
 			keep = t.CompletedAt == nil && blocked(t)
 		case "available":

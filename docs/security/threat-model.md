@@ -47,7 +47,7 @@ The model describes the code on `main` at the time of writing. An external revie
    - request forms (`/f/{token}`, `/api/v1/forms/{token}`, its submit and logo, `/api/v1/forms/confirm`), when the owner has turned service desks on;
    - the embedded web app and its service worker;
    - `/.well-known/security.txt`, which names where to report vulnerabilities in the software.
-2. **Server to the outside.** Outbound requests go only to targets the owner or a user configured: webhooks, notification channels, calendar feeds, issue hosts, calendar sync, assistant providers, speech to text, the map provider, the OIDC issuer, SMTP, IMAP, backup destinations and push services. User-typed addresses go through `internal/outbound`.
+2. **Server to the outside.** Outbound requests go only to targets the owner or a user configured: webhooks, notification channels, calendar feeds, issue hosts, calendar sync, assistant providers, speech to text, the map provider, the OIDC issuer, SMTP, IMAP, backup destinations, push services and, while the owner has it on, the push relay. User-typed addresses go through `internal/outbound`.
 3. **Server to device.** The server delivers the web app's code and the op log. For an end-to-end encrypted account, the server is outside the trust boundary for content, with the limits in [Malicious server for an encrypted account](#malicious-server-for-an-encrypted-account).
 4. **Device to native shell.** The Android and iOS apps expose a bridge (`window.opentodoShell`) to pages of the configured server's origin only.
 5. **Files the server reads.** Imports (ZIP, CSV, JSON, SQLite), email messages, iCalendar feeds, CalDAV bodies, backup archives during a restore.
@@ -72,7 +72,7 @@ The model describes the code on `main` at the time of writing. An external revie
 - Rate limits per client address and per account, with account lockout after 10 failures in 15 minutes (`ratelimit.go`, `accountlock.go`). Their windows survive a restart: the tenant's `limits` job writes them to `limit_windows` with keys hashed under a per-database salt, and the tenant writes them once more when it closes (`internal/ratelimit`).
 - Session cookies are `HttpOnly` and `SameSite=Lax`. Cookie writes must carry a matching `Origin` (`originAllowed` in `middleware.go`). Without `Origin`, a cookie write needs `Sec-Fetch-Site: same-origin` or, with no Fetch Metadata either, a JSON body, which a cross-site form or navigation cannot declare (`cookieWriteAllowed`). With `OPENTODO_BASE_URL` set, the request must also be addressed to the base URL's host, which defends against DNS rebinding.
 - Forwarded addresses are believed only from trusted proxies (`clientip.go`).
-- First run: `OPENTODO_SETUP_TOKEN` or `OPENTODO_SETUP_CODE=required`. Without `OPENTODO_BASE_URL`, a first registration addressed to a domain name (not an IP address, a dotless name or a local-only suffix) needs the setup code from the log even with the code off, so a rebound name cannot create the owner (`setupHostVerified` in `setuphost.go`).
+- First run: `OPENTODO_SETUP_TOKEN`, or the one-time setup code from the log, on unless `OPENTODO_SETUP_CODE=off`. Without `OPENTODO_BASE_URL`, a first registration addressed to a domain name (not an IP address, a dotless name or a local-only suffix) needs the setup code from the log even with the code off, so a rebound name cannot create the owner (`setupHostVerified` in `setuphost.go`).
 
 **Verified by.**
 - `TestEveryRouteDeclaresAPolicy`, `TestSecurityRoutePolicies` (`internal/httpapi/policy_test.go`).
@@ -219,6 +219,7 @@ Tokens have one scope: `read`, `agent`, `full` or `admin`.
 - A device whose session was revoked (sign out everywhere, the account deactivated or deleted) removes its local copy when it next contacts the server.
 - A forged "revoked" answer wipes nothing.
 - An encrypted account's locked device holds no key.
+- The iPhone app's due token never leaves the phone in a backup, reads only the reminders due now, and stops working with the session that registered it.
 
 **Mechanism.**
 - `.recent()` routes need a password or code within 10 minutes (`mfa.go`, `FreshWindow`): new tokens, app passwords, passkeys, TOTP, SSO links, invitations, user administration, the key record.
@@ -346,6 +347,44 @@ The person turned on end-to-end encryption and does not trust the server, its op
 - The SMTP and IMAP connections, the OIDC issuer and backup destinations are configured by the operator and do not go through `internal/outbound`'s deny list, so they may be on the operator's own network. This is accepted: only the operator sets these targets, and host mode refuses backup settings to tenants. Their HTTP clients still take no proxy from the environment, the OIDC client follows no redirect, and the backup client follows at most 3, each to the destination's own scheme and host (`outbound.OperatorTransport`, `outbound.SameHostRedirects`; `TestOperatorTransportIgnoresEnvironmentProxy`, `TestSameHostRedirects`, `TestBackupClientIgnoresEnvironmentProxy`, `TestBackupDestinationRedirectsStayOnHost`, `TestProviderClientIgnoresEnvironmentProxy`, `TestProviderClientFollowsNoRedirect`).
 - The outbound dialer tries only the first allowed address of a name.
 
+### Malicious or compromised push relay
+
+**Defended.**
+- Reading tasks, titles, reminder ids or accounts: none is sent.
+- Asking a user's server as the iPhone: the relay never holds the due token, and the server keeps only its hash.
+- Opening another site from a notification, or putting words into one: the app's notification extension builds the notification from the user's own server and uses nothing of the push, neither its text nor a link.
+- Being contacted at all while the owner's switch is off.
+
+**Mechanism.**
+- Payloads carry no content. The extension asks the configured server with a due token kept in the Keychain (`ThisDeviceOnly`) together with the server's address, follows no redirect and gives up after 8 seconds (`mobile/ios/OpenTodo/DueReminders.swift`). The token can do two things: read that device's due reminders and remove its registration, which the app does when it drops the token.
+
+**Verified by.**
+- `TestWakeCarriesNoContent`, `TestRegistrationKeepsNoToken`, `TestRelayThroughOutbound` (`internal/push`); `TestNoRelayCallWhileOff`, `TestEnvOverrideNeverTurnsOn`, `TestDeliveryCheckNoProbeWhileOff` (`internal/httpapi`).
+- iOS: `NotifyTests`, `ApplePushTests` (`mobile/ios/OpenTodoTests/ApplePushTests.swift`).
+
+**Not defended.**
+- A push without the flag that starts the extension shows as it was sent, under OpenTodo's name. Who holds the key at Apple can send one to every registered iPhone; the remedy is revoking the key.
+- The relay learns a server's address, how many iPhones it wakes and when.
+- It can stop delivering. The phone keeps its own schedule.
+
+### Push relay abuser
+
+**Defended.**
+- Sending text, sounds or links through the relay.
+- Waking an iPhone through its registration without its wake key.
+- More than 3 refreshes and 4 reminders an hour, or 24 reminders a day, to one iPhone.
+
+**Mechanism.**
+- Fixed payloads, sealed handles, signed wakes, limits per iPhone and per address.
+
+**Verified by.**
+- `TestRelayPayloadsAreFixed`, `TestWakeNeedsSignature`, `TestForgedHandleLooksLikeBadSignature`, `TestHandleKeyIdInAAD`, `TestLimits` (`internal/pushrelay`).
+
+**Not defended.**
+- Someone who knows an iPhone's address at Apple can register it and send those limited wakes without content, or use up its hour.
+- Someone with a server's database can do the same for its iPhones until their handles expire.
+- A restart of the relay resets its limits.
+
 ### Malicious AI agent or prompt injection
 
 The model behind an MCP client or the in-app assistant follows instructions hidden in data: task text, comments from other members, email-to-task bodies, imports, calendar items.
@@ -463,6 +502,33 @@ The model behind an MCP client or the in-app assistant follows instructions hidd
 **Not defended.**
 - A demo is public, so anything typed into it may be seen by its operator until the reset.
 
+### Compromised maintainer account or repository
+
+Someone takes over a GitHub account with write access to the repository, or the maintainer's own account, and tries to ship their code to everyone who installs or updates OpenTodo.
+
+**Defended.**
+- Publishing from write access alone: release tags are created only by organization owners, and every job that reads a signing key or publishes to a store waits for a person to approve it in a protected environment.
+- Releasing a commit that never reached `main`.
+- Using a cache another run wrote to change a release build.
+- Quietly giving a workflow a new secret, environment, write permission or a trigger that runs untrusted code with secrets.
+- Switching signed web app refusal back off once a release turned it on.
+
+**Mechanism.**
+- The `release tags` ruleset and the protected environments `web-signing`, `signing`, `release` and `promote` ([RELEASING.md](../../RELEASING.md)).
+- `scripts/release/check-tag-origin.sh`, first in `web-sign` and `android-sign`; every publishing job waits on them.
+- No cache on release tags, and `npm ci --ignore-scripts` for the shipped web build ([Release pipeline](#release-pipeline)).
+- The trust list in `scripts/repo-checks.test.mjs` and zizmor in the `checks` job.
+- A signed web app list that says `refuse: true` keeps every device that installed it refusing unsigned updates ([Signed app code](signed-app.md)).
+
+**Verified by.**
+- `scripts/repo-checks.test.mjs`: "workflows hold only the listed secrets, environments and write permissions", "no workflow runs on pull_request_target…", "the signing jobs refuse a tag that is not on main", "release builds use no cache another run wrote…", "signed web app refusal, once on, stays on".
+- `scripts/release/check-tag-origin.test.mjs`; `make workflow-lint`.
+
+**Not defended.**
+- Whoever controls the maintainer's account can approve the environments: the signatures and attestations then prove which workflow built a release, not that the maintainer meant to publish it. Hardware keys on that account are the control. Google Play production and the App Store keep their own human gate (promotion in the Play Console, Apple's review).
+- Code merged to `main` publishes the `main` and `latest` images without an approval. The `stable` tag and version tags move only with a release.
+- Until signed web app refusal is on, a changed web app reaches installed apps and is only recorded.
+
 ## Components in the review scope
 
 Each item of the [review scope](review-scope.md) has a section here: where the code is, and which profiles above cover it.
@@ -513,17 +579,19 @@ Each item of the [review scope](review-scope.md) has a section here: where the c
   - App passwords only, and `/api/v1` refuses them.
   - Writes go through `ApplyStrict` with device `caldav:<app-password-id>`, so sharing rules apply.
   - Refused for encrypted accounts.
-- **Tests:** `TestAppPasswordIsNotAnAPIToken`, `TestDavRejectsAccountPasswordAndTokens`, `TestDavRateLimit`, `TestCaldavRefusedForEncryptedAccount`, `FuzzParseXML`, `FuzzParseICal`.
+  - A report answers each task or card once, with each property once, however often the request repeats them, so a small request cannot make an answer that fills the server's memory.
+- **Tests:** `TestDavAnswersEachResourceOnce`, `TestAppPasswordIsNotAnAPIToken`, `TestDavRejectsAccountPasswordAndTokens`, `TestDavRateLimit`, `TestCaldavRefusedForEncryptedAccount`, `FuzzParseXML`, `FuzzParseICal`.
 
 ### MCP and the agent write gate
 
 - **Code:** `internal/mcp`, `internal/agenttools`, `internal/httpapi/mcp.go`, `internal/mcpoauth`, `internal/httpapi/mcp_oauth.go`.
 - **Covered in:** [Malicious AI agent or prompt injection](#malicious-ai-agent-or-prompt-injection).
 - **OAuth for MCP:**
-  - Dynamic registration is allowed only for the redirect addresses of the known connector platforms (Gemini, ChatGPT, Claude; `mcpoauth.Platforms`), all of one platform, so only those providers' own hosts can receive a code. An owner can add a custom address only as an exact `https` address; a stored address matches more than itself only when it is a platform's own prefix, followed by exactly one segment (OpenSpec `mcp-oauth-connector-redirects`).
+  - Dynamic registration is allowed only for the redirect addresses of the known connector platforms (Gemini, ChatGPT, Claude; `mcpoauth.Platforms`), all of one platform, or for RFC 8252 §7.3 loopback redirects (`http://127.0.0.1` or `http://[::1]`, any port, exact host, path and query), all loopback (OpenSpec `mcp-oauth-connector-redirects`, `mcp-oauth-loopback-redirects`). Only those providers' own hosts or the person's own computer can receive a code; `http://localhost`, non-loopback `http`, `https` loopback and mixed requests are refused. An owner can add a custom address only as an exact `https` address; a stored address matches more than itself only when it is a platform's own prefix followed by exactly one segment, or a loopback redirect matched with the port ignored.
+  - Loopback clients are public clients with no secret; PKCE S256 is required at authorize and exchange, and the token and revocation endpoints take `client_id` alone for them. The consent screen names a self-registered loopback client **Local app on this computer**, never a connector platform, and quotes any different claimed name; Connected apps and the `MCP:` token use the same local name.
   - Consent is required, with PKCE S256 and single-use codes.
   - Refresh tokens rotate on every refresh. A refresh token that was already exchanged revokes the whole grant and records `mcp_oauth.refresh_reused` (OpenSpec `mcp-oauth-refresh-rotation`).
-  - Tests: `TestMCPOAuthAuthorizeNeedsConsent`, `TestMCPOAuthDynamicRegistrationIsGoogleOnly`, `TestMCPOAuthDynamicRegistrationPlatforms`, `TestMCPOAuthCustomRedirect`, `TestLookAlikeRedirectsAreRefused`, `TestMCPOAuthRevokeIsScopedToTheClient`, `TestMCPOAuthRefreshRotates`, `TestMCPOAuthRefreshReuseRevokesTheGrant`, `TestMCPOAuthRefreshReuseNeedsTheClient`, `TestMCPOAuthConcurrentRotatingRefreshRevokes`.
+  - Tests: `TestMCPOAuthAuthorizeNeedsConsent`, `TestMCPOAuthDynamicRegistrationIsGoogleOnly`, `TestMCPOAuthDynamicRegistrationPlatforms`, `TestMCPOAuthCustomRedirect`, `TestLookAlikeRedirectsAreRefused`, `TestMCPOAuthRevokeIsScopedToTheClient`, `TestMCPOAuthRefreshRotates`, `TestMCPOAuthRefreshReuseRevokesTheGrant`, `TestMCPOAuthRefreshReuseNeedsTheClient`, `TestMCPOAuthConcurrentRotatingRefreshRevokes`, `TestValidLoopbackRedirect`, `TestLoopbackRedirectPortAgnosticMatching`, `TestLoopbackClientIsPublic`, `TestMCPOAuthLoopbackRegistrationAndFlow`, `TestMCPOAuthLoopbackRejectsNonLoopbackHTTP`, `TestMCPOAuthLoopbackRedirectMatching`, `TestMCPOAuthLoopbackConsentCannotImpersonatePlatform`.
   - **Not defended:** a client registered only for Google's connector addresses (the Gemini preset and every dynamic client) keeps one refresh token, because Google's guide for connected apps requires the same token back on a refresh. It lasts 180 days from the last refresh, and deleting the client or revoking the grant stops it (`TestMCPOAuthGoogleClientKeepsItsRefreshToken`).
 
 ### App sign-in
@@ -608,6 +676,7 @@ Each item of the [review scope](review-scope.md) has a section here: where the c
   - Android: `BridgeFixtureTest`, `SignInFlowTest`, `WebMicrophoneTest` (`mobile/android/app/src/test/java/app/opentodo/`).
   - iOS: `BridgeTests` (`mobile/ios/OpenTodoTests/ShellDataTests.swift`). `testMessagesAreAnsweredOnlyFromTheConfiguredOrigin` checks the message handler's origin decision (`Bridge.accepts`): the main frame of the configured origin only, by scheme, host and port. `testScriptIsGuardedByOriginAndAdvertisesTheContract` checks the page script's guard. These run in CI on every iOS change (the `iOS (build and test)` job, `make ios`).
 - **Gap:** the iOS test checks the origin decision on the parts WebKit reports, not a real `WKWebView` loading another origin.
+- **Network:** the Android app trusts the system's and the user's certificate authorities, so a server with a private CA works; the platform allows plain http, and the app limits it to local addresses (`SignInFlow.secureEnough`).
 
 ### Container image
 
@@ -618,6 +687,28 @@ Each item of the [review scope](review-scope.md) has a section here: where the c
   - The image is scanned for known vulnerabilities before it is pushed (a critical one with a fix stops the release) and smoke-tested.
   - Signed with cosign (keyless), with an SBOM and build provenance; release files carry provenance attestations.
 - **Checks in `scripts/repo-checks.test.mjs`:** "base and job images are pinned by digest", "the image under test is the one built in the run, scanned and smoke-tested", "published artefacts are signed and attested, with OIDC only where needed".
+
+### Release pipeline
+
+- **Code:** `.github/workflows/ci.yml`, `packages.yml`, `ios-testflight.yml`, `scripts/release/`, `internal/websign`.
+- **Controls:**
+  - Release tags only from organization owners; signing and publishing jobs in protected environments.
+  - The tag's commit must be on `main` before a key is read.
+  - Release builds use no dependency or image cache, and the shipped web app installs without package scripts.
+  - Each workflow's secrets, environments and write permissions are listed in the repository checks; zizmor fails CI on a high finding.
+  - GitHub App tokens of the package managers ask for `contents: write` only.
+- **Covered in:** [Compromised maintainer account or repository](#compromised-maintainer-account-or-repository).
+
+### Push relay
+
+- **Code:** `cmd/opentodo-push-relay`, `internal/pushrelay`, `internal/push/apple.go`, `mobile/ios/OpenTodoNotify` ([protocol](../../internal/pushrelay/PROTOCOL.md)).
+- **Controls:**
+  - It stores nothing: what it needs to wake a device is sealed into a handle (XChaCha20-Poly1305) only the relay can open, valid for 30 days.
+  - A wake needs a signature with the device's wake key; payloads carry no content and are built from the kind alone.
+  - It sends only to Apple's push hosts.
+  - A phone over its limit, an unreachable Apple or invented tokens do not use up what other phones need.
+- **Not defended.** Someone who knows a phone's APNs token can use up its alerts for the hour. The phone's own schedule still rings.
+- **Tests:** `TestOnlyAPNsHosts`, `TestProtocolDoc`, `TestCappedPhoneLeavesTheInstanceFree`, `TestInventedTokensDoNotFillTheCounters`, `TestFailedPushesAreNotCounted` and the handle, limit and isolation tests in `internal/pushrelay`.
 
 ### Audit log
 
@@ -643,6 +734,7 @@ Each item of the [review scope](review-scope.md) has a section here: where the c
 - **The operator.** Whoever runs the server can read the database and the secrets files. TOTP secrets are stored in plain form because the server computes codes from them. End-to-end encryption protects content only, and only while the operator does not change the served code, which installed apps check against the signed release where the platform allows; report-only for now ([Signed app code](signed-app.md)).
 - **The audit log is tamper-evident, not tamper-proof.** Someone with write access to the database file can rewrite the whole hash chain or cut off its newest events. Only a chain head kept outside the server reveals that ([Audit log](#audit-log)).
 - **Rolling back** to a binary older than a security fix re-opens that issue. For example, deactivated accounts could sign in again on a server older than user administration. There are no down-migrations.
+- **The project's push relay and its key at Apple** are one point that, if compromised, can send notifications to every registered iPhone ([Malicious or compromised push relay](#malicious-or-compromised-push-relay)).
 - **Availability** rests on one process. Host mode shares that process between tenants.
 - **Leaked capability links** (public lists, task pages, calendar feeds) give their access to anyone holding them until revoked.
 - **Backups made before a purge** still contain plaintext history and permanently deleted items.

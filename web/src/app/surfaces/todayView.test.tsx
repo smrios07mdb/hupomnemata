@@ -9,6 +9,7 @@ import { setDateTime } from '../../lib/dates'
 import { publishEncryption } from '../../lib/e2ee'
 import { createLabel } from '../../lib/labels'
 import { completeTask, createProject, createTask, resetDeviceId } from '../../lib/ops'
+import { setListDisplay } from '../../lib/listDisplay'
 import { mockFetch, noPublicLinks, render, waitFor } from '../../ui/test-utils'
 import type { ShellListView } from '../../generated/bridge'
 import { resetPanel } from '../panel'
@@ -118,6 +119,17 @@ describe('the today view', () => {
     expect(view.locked).toBe(false)
   })
 
+  it('gives a nested Today parent its fold when Nest subtasks is on (nest-subtasks-more-views)', async () => {
+    const ids = await seed()
+    await setListDisplay({ kind: 'today' }, { subtasks: true })
+    await open()
+    await waitFor(() => !!seen && seen.sections.some((s) => s.rows.some((r) => r.id === ids.parent && r.fold)), 'the nested parent')
+    const rows = seen!.sections.flatMap((s) => s.rows)
+    expect(rows.find((r) => r.id === ids.parent)?.fold).toEqual({ open: true, collapse: 'Collapse subtasks', expand: 'Expand subtasks' })
+    // The open undated direct subtask is a contextual leaf, indented under its parent.
+    expect(rows.find((r) => r.title === 'Book hotel')).toMatchObject({ depth: 1, contextual: true })
+  })
+
   it('says the day is empty, and carries the title alone while locked', async () => {
     await open()
     await waitFor(() => !!seen, 'the view')
@@ -161,6 +173,23 @@ describe('the today view', () => {
     }
     expect(todayView({ ...input, habitsKept: { done: 1, total: 3 } }).cards[0]).toEqual({ kind: 'habits', title: 'Habits', summary: '1 of 3', route: '/habits' })
     expect(todayView({ ...input, habitsKept: { done: 0, total: 0 } }).cards.map((c) => c.kind)).toEqual(['close-day'])
+    // Habits still to keep are due today, so an otherwise empty Today does not say
+    // nothing is due (#3891); once every habit is kept, the empty line is true again.
+    expect(todayView({ ...input, habitsKept: { done: 0, total: 2 } }).empty).toBeUndefined()
+    expect(todayView({ ...input, habitsKept: { done: 2, total: 2 } }).empty).toEqual({ title: 'Nothing due today.' })
+  })
+
+  it('moves the Habits card to the end, above Close the day, once every habit is kept (habits-kept-below, #3422)', () => {
+    const input: TodayInput = {
+      title: 'Today', groups: [{ key: 'today', heading: null, rows: [] }], today: TODAY,
+      projectMap: new Map(), labelMap: new Map(), progress: new Map(), collapsedGroups: new Set(), reorderable: () => false,
+      glance: null, formatTime: (x) => x, briefing: null, habits: true, locked: false,
+    }
+    expect(todayView({ ...input, habitsKept: { done: 2, total: 2 } }).cards).toEqual([
+      { kind: 'habits', title: 'Habits', summary: '2 of 2', end: true, route: '/habits' },
+      { kind: 'close-day', title: 'Close the day', end: true, route: '/review/close' },
+    ])
+    expect(todayView({ ...input, habitsKept: { done: 1, total: 2 } }).cards[0].end).toBeUndefined()
   })
 
   it('offers Show calendar events in the menu while the web menu does (today-agenda, #2849)', () => {
@@ -174,5 +203,8 @@ describe('the today view', () => {
     expect(todayView(input).menu[1].task).toEqual({ action: 'sheet', ids: [], sheet: 'display', view: 'today' })
     expect(todayView({ ...input, eventsShown: false }).menu[2]).toEqual({ id: 'events', label: 'Show calendar events', icon: 'calendar-range', task: { action: 'events', ids: [], view: 'today', open: true } })
     expect(todayView({ ...input, eventsShown: true }).menu[2]).toMatchObject({ label: 'Hide calendar events', task: { open: false } })
+    // A shell that selects on the native screen gets the selection's words (native-list-select).
+    expect(todayView(input).select).toBeUndefined()
+    expect(todayView({ ...input, select: true }).select).toMatchObject({ title: '{count} selected', done: 'Done', actions: [{ id: 'complete' }, { id: 'more', task: { sheet: 'select', view: 'today' } }, { id: 'delete' }] })
   })
 })
