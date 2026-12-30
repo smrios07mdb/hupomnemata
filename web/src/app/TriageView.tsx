@@ -30,6 +30,7 @@ import { useViewerZone } from './useViews'
 import { isActivationTarget, useShortcutScope } from './shortcuts'
 import { selectTask } from './signals'
 import { completeWithUndo, deleteWithUndo, moveToNewProjectWithUndo, moveWithUndo, parkWithUndo, setDueWithUndo } from './undoable'
+import { tickIgnored } from '../lib/hupo/avoidTick'
 import { t } from '../lib/i18n'
 import { keysOf } from '../lib/shortcuts'
 import { act } from './actionError'
@@ -280,6 +281,8 @@ function Triage({ embedded }: { embedded?: { onLeave: () => void; onLeft?: (n: n
   const decide = useCallback(async (kind: 'today' | 'complete' | 'trash' | 'someday' | 'skip') => {
     const item = task
     if (!item) return
+    // Hupomnemata: nothing is written for a habit to avoid, so the card stays and only the message shows.
+    if (kind === 'complete' && tickIgnored(item)) return completeWithUndo(item.id, true)
     if (kind !== 'skip') hold(item.id)
     switch (kind) {
       case 'today': await setDueWithUndo(item.id, { ...(item.due ?? {}), date: logicalToday() }); next(t('Due today: {title}.', { title: item.title || t('Untitled') })); break
@@ -339,7 +342,12 @@ function Triage({ embedded }: { embedded?: { onLeave: () => void; onLeft?: (n: n
     readOnly: () => false,
     manual: () => false,
     focusQuickAdd: () => false,
-    toggleComplete: async (id, completed) => { if (completed) hold(id); await completeWithUndo(id, completed); if (completed) next() },
+    toggleComplete: async (id, completed) => {
+      if (completed && tickIgnored(byId.get(id))) return completeWithUndo(id, completed) // Hupomnemata: as `decide`
+      if (completed) hold(id)
+      await completeWithUndo(id, completed)
+      if (completed) next()
+    },
   }), [byId, openId, leave, next, hold])
 
   // Keys (design D3): the mode's `view` entries of the shortcut registry (keyboard-

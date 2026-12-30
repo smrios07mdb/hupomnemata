@@ -10,7 +10,8 @@ import type { PersonRole } from '../lib/persons'
 import { hideBulkToast, showActionToast, showBulkToast, showUndoToast, TIP_TOAST_MS } from './bulk/toastStore'
 import { habitsChoice } from '../lib/habits'
 import { trackAsHabit } from '../lib/habitPrefs'
-import { currentUserPrefsRow } from '../lib/localData'
+import { tickIgnored } from '../lib/hupo/avoidTick'
+import { currentUserPrefsRow, getTask } from '../lib/localData'
 import { habitTipFor, markTipOffered } from '../lib/tips'
 import { t } from '../lib/i18n'
 import { act } from './actionError'
@@ -23,6 +24,8 @@ import { prepareCompletionSound } from './completionSound'
  */
 export async function completeWithUndo(id: string, completed: boolean): Promise<void> {
   const cue = prepareCompletionSound(completed)
+  // Hupomnemata: a tick that writes nothing gets a message in place of the success feedback.
+  if (completed && tickIgnored(await getTask(id))) return showBulkToast(t('Slips are logged in Habits.'), null)
   if (completed) {
     markCompleted(id)
     success()

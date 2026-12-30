@@ -5,7 +5,7 @@ import { addDaysISO, logicalToday } from '../dates'
 import { db, useDatabase } from '../db'
 import { habitStats } from '../habits'
 import { lineageRows } from '../lineageRows'
-import { createTask, getDeviceId, resetDeviceId, setTaskCompleted, updateTask } from '../ops'
+import { createTask, getDeviceId, resetDeviceId, setRecurrence, setTaskCompleted, updateTask } from '../ops'
 import { completeUndoable } from '../undoActions'
 
 let n = 0
@@ -38,5 +38,17 @@ describe('ticking a habit to avoid as a task', () => {
     expect(series.due?.date).toBe(start)
     expect(series.completed_at).toBeNull()
     expect((await lineageRows(id)).filter((x) => x.series_id === id)).toEqual([])
+  })
+
+  // Stop repeating leaves the habit flag and mode: with no rule there are no clean days to keep.
+  it.each(ticks)('%s completes it once the repeat is stopped', async (_name, tick) => {
+    const id = await createTask({ title: 'No sweets', due: { date: logicalToday() }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_mode: 'avoid' })
+    await setRecurrence(id, null)
+    expect(await db.tasks.get(id)).toMatchObject({ habit: true, habit_mode: 'avoid' })
+
+    await tick(id)
+
+    expect((await db.tasks.get(id))!.completed_at).not.toBeNull()
   })
 })

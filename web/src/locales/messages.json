@@ -8403,7 +8403,6 @@
   ],
   "Former member": [
     "web/src/app/AssigneePicker.tsx",
-    "web/src/app/surfaces/useRowDetails.ts",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-detail/usePropertiesModel.ts",
     "web/src/lib/sharing.ts",
@@ -13847,7 +13846,8 @@
   ],
   "Not saved to your calendar": [
     "web/src/app/calendar/EventBlock.tsx",
-    "web/src/app/calendar/EventEditor.tsx"
+    "web/src/app/calendar/EventEditor.tsx",
+    "web/src/lib/hupo/notSaved.ts"
   ],
   "Not saved yet: this theme is a draft on this device until you save it.": [
     "web/src/app/themes/ThemeEditor.tsx"
@@ -19850,6 +19850,9 @@
   "Slipped today": [
     "web/src/app/habits/HabitPage.tsx"
   ],
+  "Slips are logged in Habits.": [
+    "web/src/app/undoable.ts"
+  ],
   "Slot": [
     "web/src/app/calendar/SlotDetails.tsx",
     "web/src/lib/slots.ts"
@@ -24583,10 +24586,10 @@
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/HabitsSidebar.tsx",
     "web/src/app/habits/TodayStrip.tsx",
-    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/habits/partners/HabitPartnersRow.tsx",
     "web/src/app/habits/partners/PartnerPage.tsx",
     "web/src/app/habits/partners/PartnerSections.tsx",
+    "web/src/app/hupo/HabitPaused.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/notes/NoteSheet.tsx",
     "web/src/app/notes/NoteTasks.tsx",
@@ -25905,7 +25908,6 @@
     "web/src/app/noteCommentsView.tsx",
     "web/src/app/people/Orbit.tsx",
     "web/src/app/settingsSections.ts",
-    "web/src/app/surfaces/useRowDetails.ts",
     "web/src/app/task-detail/ActivityTab.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/HistoryTab.tsx",
