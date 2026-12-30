@@ -29,6 +29,7 @@ import { navigate, routeBeforeFocus } from '../router'
 import { isActivationTarget, useShortcutScope } from '../shortcuts'
 import { useShortcutHints } from '../../lib/shortcutHints'
 import { completeWithUndo } from '../undoable'
+import { tickIgnored } from '../../lib/hupo/avoidTick'
 import { useToday } from '../useViews'
 import { FocusDetails, FocusStage, LengthDialog, modeName, StageControls, TaskPickerDialog, type DoneAction } from './FocusParts'
 import { useFocusClock } from './useFocusTimer'
@@ -195,6 +196,8 @@ export function FocusView({ id }: { id?: string }) {
   }
   const complete = async () => {
     if (!task) return
+    // Hupomnemata: nothing is written for a habit to avoid, so the session goes on and only the message shows.
+    if (tickIgnored(task)) return completeWithUndo(task.id, true)
     const after = nextFocusTask(focusIds, list, task.id)
     await completeSession(task.id, after, prefs)
     await completeWithUndo(task.id, true)

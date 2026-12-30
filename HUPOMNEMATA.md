@@ -241,7 +241,8 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `.github/workflows/scorecard.yml`: the `if:` on its job.
   - `internal/codesize/codesize_test.go`: `agenttools/data.go` in `allowFile`.
   - `internal/cli/mcp_decrypt_notes.go`: `projectAppend` seals with `d.stamp.seal`.
-- A tick on a habit to avoid writes nothing, so its clean days stay: `completeUndoable` in `web/src/lib/undoActions.ts` and `setTaskCompleted` in `web/src/lib/ops.ts`, each with one import.
+- A tick on a habit to avoid writes nothing, so its clean days stay: `completeUndoable` in `web/src/lib/undoActions.ts` and `setTaskCompleted` in `web/src/lib/ops.ts`, each with one import. No screen then shows it as done: `completeWithUndo` in `web/src/app/undoable.ts` (two imports), `toggleComplete` in `web/src/app/task-list/useListScreen.tsx`, `decide` and the list state's `toggleComplete` in `web/src/app/TriageView.tsx`, and `complete` in `web/src/app/focus/FocusView.tsx`, each of those three with one import.
+  - `web/src/locales/`: "Slips are logged in Habits." in each catalog.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

@@ -63,6 +63,7 @@ import { useDropSelect } from './useDropSelect'
 import { type AddingBelow } from './belowLine'
 import { useListModel, type ListRoute } from './useListModel'
 import { markPendingDone } from '../../lib/pendingDone'
+import { tickIgnored } from '../../lib/hupo/avoidTick'
 import { useListShortcuts, type ListUi } from './useListShortcuts'
 import { noteTodayOpened } from '../../lib/firstDay'
 import { useTodayAgenda } from '../calendar/TodayAgenda'
@@ -389,7 +390,10 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   rowsById.current = taskMap
   /** Complete or reopen; after completing the last open subtask, offer the parent (design D5). */
   const toggleComplete = useCallback(async (id: string, completed: boolean) => {
-    markPendingDone(rowsById.current.get(id), completed)
+    const row = rowsById.current.get(id)
+    // Hupomnemata: nothing is written for a habit to avoid, so the row stays open and only the message shows.
+    if (completed && tickIgnored(row)) return completeWithUndo(id, completed)
+    markPendingDone(row, completed)
     await completeWithUndo(id, completed)
     if (!completed) return setPrompt((p) => (p?.id === id ? null : p))
     const parent = await parentReadyToComplete(id)
