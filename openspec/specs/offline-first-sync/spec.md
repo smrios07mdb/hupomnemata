@@ -600,29 +600,6 @@ A client that receives an operation on a kind of entity it does not know SHALL s
 - **WHEN** an updated device that skipped nothing syncs
 - **THEN** it pulls only what is new
 
-### Requirement: Kinds new in an app update are fetched once
-The client SHALL record the entity kinds it knows. When an app update adds kinds, the client SHALL ask, with its ordinary authenticated exchange, for the operations of only those kinds recorded up to its cursor, and SHALL keep its cursor where it is. The server SHALL answer in bounded pages, once the regular pull has nothing more, with only operations the caller can see. The client SHALL continue after the last page it applied, also after a restart, and SHALL not ask again once it has them all. The operations SHALL converge like any others: a newer value on the device wins. Offline, the request waits for the next exchange. An exchange between a client or server without this addition and one with it SHALL work as before.
-
-#### Scenario: Goals added while a tablet ran the old app
-- **WHEN** a tablet running an app without goals syncs past two goals made on a laptop, and the tablet's app is then updated
-- **THEN** its next exchange brings both goals, its other data is not fetched again, and later exchanges do not ask for goals again
-
-#### Scenario: Connection lost between pages
-- **WHEN** the connection drops after the first page and returns
-- **THEN** the device continues after that page and ends with every item
-
-#### Scenario: Older server
-- **WHEN** the server ignores the request for past kinds
-- **THEN** the exchange completes as before and the device asks again with a later exchange
-
-#### Scenario: Another account's items
-- **WHEN** a device asks for the past operations of a kind another account also has
-- **THEN** it receives only those in its own data and in projects shared with it
-
-#### Scenario: Not signed in
-- **WHEN** a request for past kinds carries no valid session or token
-- **THEN** the server answers 401 and sends no operation
-
 ### Requirement: Comments over the limit wait on the device
 The server SHALL accept 60 new comments a minute from one account and refuse further ones with reason `rate_limited`; once it refused one in a request, it SHALL refuse the later new comments of that request too. The client SHALL keep a comment refused with that reason, count it as pending, and send it again when the minute is over, without an action by the user. While a new comment waits, later new comments SHALL wait behind it, and edits, deletions and files of a waiting comment SHALL wait with it; all other changes SHALL keep syncing. Waiting comments SHALL survive a restart, and each SHALL be stored once, in the order written. Offline, they stay on the device.
 

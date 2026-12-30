@@ -1,7 +1,6 @@
 import type { PersonInput } from './personActions'
 import type { HabitMessage, HabitPartnerMode, HabitPartners } from './habitPartners'
 import { errorMessage } from './i18n/errors'
-import type { PastKinds } from './hupo/pastKinds'
 import { t } from './i18n/catalog'
 import { fetchWithTimeout, FileReadError, NetworkError, RequestTimeoutError, timeouts } from './http'
 import type { Branding } from './branding'
@@ -365,11 +364,10 @@ export const api = {
   /** `tzOffset` (minutes east of UTC) lets REST writes recompute relative reminders in this zone. */
   // `features` tells the server which protocol additions this client handles
   // (sync-convergence): `clock_skew` refusals and confirmed backfill pages.
-  sync: (device: string, cursor: number, ops: Op[], tzOffset?: number, backfillAck = 0, signal?: AbortSignal, firstCopy = false, pastKinds?: PastKinds) =>
+  sync: (device: string, cursor: number, ops: Op[], tzOffset?: number, backfillAck = 0, signal?: AbortSignal, firstCopy = false) =>
     request<SyncResponse>('POST', '/api/v1/sync', {
       device, cursor, ops, ...(tzOffset === undefined ? {} : { tzOffset }),
       features: firstCopy ? [...SYNC_FEATURES, FIRST_COPY_FEATURE] : SYNC_FEATURES, ...(backfillAck > 0 ? { backfillAck } : {}),
-      ...(pastKinds ? { pastKinds } : {}),
     }, false, { signal }),
   // Project sharing: membership is server-side authorization data, changed only through these routes.
   // Keep a project away from AI assistants (agent-planning-fields D9).

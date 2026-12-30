@@ -49,14 +49,6 @@ const EVENTS_PATH = '/api/v1/sync/events'
 /** Meta key: this device is making its first copy of the account (notes-compaction-at-scale D3). */
 export const FIRST_COPY_META = 'firstCopy'
 
-/** Meta key: the entity kinds this device's data covers (hupo/pastKinds). */
-export const KNOWN_KINDS_META = 'knownKinds'
-
-async function knowsEveryKind(): Promise<boolean> {
-  const known = await getMeta<string[]>(KNOWN_KINDS_META, [])
-  return known.length === ENTITIES.length && ENTITIES.every((k) => known.includes(k))
-}
-
 /**
  * The kinds this device was sent and did not know, each with the cursor to pull again
  * from once it does (OpenSpec change new-kinds-after-update): `{ person: 1200 }`.
@@ -424,19 +416,12 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       // (notes-compaction-at-scale D3); kept across reloads until it ends.
       if (cursor === 0 && !(await getMeta<boolean>(FIRST_COPY_META, false))) await setMeta(FIRST_COPY_META, true)
       const firstCopy = await getMeta<boolean>(FIRST_COPY_META, false)
-      // Loaded on demand, only after an update that brought new kinds; without the
-      // file, a later exchange asks. From cursor 0 the regular pull brings every kind.
-      const past = cursor === 0 || await knowsEveryKind() ? undefined : await import('./hupo/pastKinds').catch(() => undefined)
-      const pastKinds = await past?.pastKindsWanted()
       alive()
-      const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy, pastKinds)
+      const res: unknown = await api.sync(device, cursor, wireOps, -new Date().getTimezoneOffset(), backfillAck, signal, firstCopy)
       alive()
       // A proxy or captive portal can answer 200 with a page of its own: nothing
       // was synced, so the outbox stays as it is (client-data-safety).
       if (!isSyncResponse(res)) throw new Error(t('The server sent an answer this app does not understand. Your changes stay on this device.'))
-      // Past ops of kinds this app did not know before its update take the same path.
-      const page = pastKinds && past?.pageOf(res.pastKinds)
-      if (page) res.ops = [...page.ops, ...res.ops]
       // A long pull (more pages follow) holds the screen's live data, read
       // every few seconds instead of after every page (performance-10k D6).
       if (res.hasMore) {
@@ -586,17 +571,15 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
         continue
       }
       alive()
-      if (cursor === 0) await setMeta(KNOWN_KINDS_META, [...ENTITIES])
       // A joined project's history (backfill) lies anywhere before the cursor.
       await noteUnknownKinds(res.ops, res.backfillSeq ? 0 : cursor)
       await setMeta('cursor', res.cursor)
-      await past?.pastKindsApplied(pastKinds, page)
       if (firstCopy && !res.hasMore) await setMeta(FIRST_COPY_META, false)
       // Confirms a page of a joined project's history once it was applied (sync-convergence).
       await setMeta('backfillAck', res.backfillSeq ?? 0)
       const left = await db.outbox.count()
       publish({ pending: left })
-      if (!res.hasMore && !page?.more && left === 0) break
+      if (!res.hasMore && left === 0) break
     }
     await afterPull(alive, received)
   } catch (err) {

@@ -2767,8 +2767,6 @@ export interface SyncResponse {
   trashRetentionDays?: number
   /** A served page of a joined project's history; echoed as `backfillAck` once applied (sync-convergence). */
   backfillSeq?: number
-  /** Past ops of kinds this app did not know before its update (sync-keeps-every-change); absent from older servers. */
-  pastKinds?: { ops: Op[]; after: number; more: boolean }
 }
 
 /** One field write in a history change set (trash-and-history). */

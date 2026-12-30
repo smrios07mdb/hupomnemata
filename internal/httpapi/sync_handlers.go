@@ -28,9 +28,6 @@ type syncRequest struct {
 	Features []string `json:"features,omitempty"`
 	// BackfillAck echoes the backfillSeq of the last backfill page applied.
 	BackfillAck int64 `json:"backfillAck,omitempty"`
-	// PastKinds asks for the past ops of kinds an updated app did not know
-	// before (optional, additive; OpenSpec change sync-keeps-every-change).
-	PastKinds *opsync.PastKinds `json:"pastKinds,omitempty"`
 }
 
 func (in syncRequest) supports(feature string) bool {
@@ -158,15 +155,6 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	if pull.BackfillSeq > 0 {
 		// Additive (sync-convergence): echoed as backfillAck once applied.
 		out["backfillSeq"] = pull.BackfillSeq
-	}
-	if in.PastKinds != nil && !more {
-		// Additive (sync-keeps-every-change), once the regular pull is done.
-		past, err := s.sync.PastKinds(r.Context(), uid, in.Cursor, *in.PastKinds)
-		if err != nil {
-			s.internal(w, err)
-			return
-		}
-		out["pastKinds"] = past
 	}
 	writeJSON(w, http.StatusOK, out)
 }
