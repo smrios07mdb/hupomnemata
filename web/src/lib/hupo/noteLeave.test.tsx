@@ -157,12 +157,33 @@ describe('a save that fails', () => {
     expect(kept()).toBeNull()
   })
 
-  it('is kept when the phone closed the database, until a later save lands', async () => {
-    await expect(whileKept('task', 't1', { notes_doc: 'y1:x' }, refuse(new Error('Connection lost')))).rejects.toThrow()
-    expect(kept()).toContain('y1:x')
-    await whileKept('task', 't2', { notes_doc: 'y1:z' }, async () => {})
-    expect(kept()).toContain('y1:x')
-    await whileKept('task', 't1', { notes_doc: 'y1:xy' }, async () => {})
+  /** A save of the stored note with ` in grey` added, refused by a database the phone closed. */
+  async function failedSave() {
+    const id = await noteOf('task')
+    const stored = (await row('task', id)).notes_doc!
+    const doc = typed(stored, ' in grey')
+    await expect(whileKept('task', id, { notes_doc: doc }, refuse(new Error('Connection lost')))).rejects.toThrow()
+    expect(kept()).toContain(doc)
+    return { id, stored, doc }
+  }
+  const save = (id: string, doc: string) => whileKept('task', id, { notes_doc: doc }, (patch) => ops.saveNote('task', id, patch))
+
+  it('is kept when the phone closed the database, until the open editor saves again', async () => {
+    const { id, doc } = await failedSave()
+    await save(await noteOf('task'), doc)
+    expect(kept()).toContain(doc)
+    await save(id, typed(doc, ' and blue'))
+    expect(kept()).toBeNull()
+    expect(await text('task', id)).toBe('Tiles in grey and blue')
+  })
+
+  it('is kept past a save of the note opened again, which starts without its words', async () => {
+    const { id, stored, doc } = await failedSave()
+    await save(id, typedBefore(stored, 'Call the shop. '))
+    expect(await text('task', id)).toBe('Call the shop. Tiles')
+    expect(kept()).toContain(doc)
+    await saveKeptNotes()
+    expect(await text('task', id)).toBe('Call the shop. Tiles in grey')
     expect(kept()).toBeNull()
   })
 })

@@ -7,6 +7,7 @@ import { DocTooLargeError } from '../docfields'
 import { hlcNow } from '../hlc'
 import { resettable } from '../moduleState'
 import { PlaintextTooLongError } from '../ops'
+import { adds } from '../richtext'
 import type { Entity } from '../types'
 
 /** Holds the account's text: sign-out removes it (app/signOut.ts). */
@@ -24,7 +25,8 @@ const forget = (note: UnsavedNote) => write(read().filter((e) => !same(e, note))
 const refused = (err: unknown) => err instanceof DocTooLargeError || err instanceof PlaintextTooLongError
 
 // Saves of this page that failed for another reason, such as a database the phone closed.
-// They stay for the next start, until the open editor saves a newer document over them.
+// They stay for the next start, unless a newer document that holds all of their text is saved:
+// an editor opened again starts from the stored note, which lacks it.
 let failed: UnsavedNote[] = []
 let running: Promise<void> | null = null
 resettable('hupoNotedNotes', () => { failed = []; running = null })
@@ -35,7 +37,9 @@ export async function whileKept<P extends { notes_doc?: unknown }>(entity: Entit
   // Signed out, here or in another tab: nothing of the account may be stored again.
   if (typeof doc !== 'string' || readString('opentodo.user') === null) return save(patch)
   const note: UnsavedNote = { entity, id, doc, at: hlcNow() }
-  write([...read().filter((e) => !failed.some((f) => f.id === id && same(e, f))), note])
+  const held = failed.filter((f) => f.entity === entity && f.id === id && !adds(doc, f.doc))
+  failed = failed.filter((f) => !held.includes(f))
+  write([...read().filter((e) => !held.some((f) => same(e, f))), note])
   try {
     await save(patch)
   } catch (err) {
