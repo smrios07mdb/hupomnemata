@@ -225,12 +225,13 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/sync.ts`: `commentTimer` with `armCommentTimer`, `outboxToSend`, and in `exchange` the `holdBehindComments` and `RATE_LIMITED` lines.
   - `web/src/lib/limits.ts`: `HELD_KEY` exported, `COMMENT_WAIT_MS`, `RATE_LIMITED` and its use in `isHeldReason`, `creationsOf`, `heldCreations` and `creations` in `requeueHeld` and `fateOf`. `web/src/lib/attachments.ts`: an import and the `held` lines in `uploadPass`. 
   - `docs/sync.md`, `docs/api.md`. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`.
-  - The change's own catch-up for new record kinds (`pastKinds`) is gone: upstream 1.34.0 pulls them again itself (`rewindForNewKinds` in `sync.ts`). It was never deployed.
+  - The change's own catch-up for new record kinds (`pastKinds`) is gone: upstream 1.34.0 pulls them again itself (`rewindForNewKinds` in `sync.ts`). A device on the old app is still served: sync ignores the field it sends.
 - Note headings drawn one level down, under the page's one `h1` (`hupo-floor`, `web/src/brand/`):
   - `web/src/lib/richtextEditor.ts`: the heading node's `parseDOM` and `toDOM`.
   - `web/src/index.css`: each heading selector of the note editor names the next level. Do the same for upstream's new ones.
   - `web/src/app/notes/NoteDetails.tsx`: the outline's selector, `h2, h3, h4`.
 - Edits made for the 1.34.0 merge:
+  - `scripts/repo-checks.test.mjs`: the fork workflows in `workflowTrust`, and OFL-1.1 for the `@fontsource` packages.
   - `.github/workflows/scorecard.yml`: the `if:` on its job.
   - `internal/codesize/codesize_test.go`: `agenttools/data.go` in `allowFile`.
   - `internal/cli/mcp_decrypt_notes.go`: `projectAppend` seals with `d.stamp.seal`.

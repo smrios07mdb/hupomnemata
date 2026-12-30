@@ -1397,6 +1397,10 @@ const workflowTrust = {
   'nightly.yml': { secrets: ['GITHUB_TOKEN'], write: ['alert:issues'] },
   'packages.yml': { secrets: ['AUR_SSH_KEY', 'CHOCOLATEY_API_KEY', 'PACKAGES_APP_ID', 'PACKAGES_APP_KEY', 'PACKAGES_R2_ACCESS_KEY_ID', 'PACKAGES_R2_ACCOUNT_ID', 'PACKAGES_R2_SECRET_ACCESS_KEY', 'PACKAGES_SIGNING_KEY', 'PACKAGES_SIGNING_PASSPHRASE', 'WINGET_TOKEN'], environments: ['release'] },
   'post-reply.yml': { secrets: ['BOT_PRIVATE_KEY'] },
+  // Hupomnemata fork only: what its own workflows already hold.
+  'hupo-image.yml': { secrets: ['FLY_API_TOKEN'] },
+  'hupo-upstream.yml': { write: ['*:actions'] },
+  'hupo-watch.yml': { secrets: ['HUPO_WATCH_S3_BUCKET', 'HUPO_WATCH_S3_ENDPOINT', 'HUPO_WATCH_S3_KEY', 'HUPO_WATCH_S3_KEY_ID'], write: ['*:actions'] },
   'promote-stable.yml': { secrets: ['GITHUB_TOKEN'], write: ['promote:packages'], environments: ['promote'] },
   'scorecard.yml': { write: ['analysis:id-token', 'analysis:security-events'] },
   'security.yml': { write: ['codeql:security-events', 'gosec:security-events', 'govulncheck:security-events'] },
@@ -1506,6 +1510,8 @@ test('npm packages have a compatible licence and no new install script', () => {
       if (p.dev) continue
       const licence = p.license ?? licenceFromFile[key]
       assert.ok(licence, `${lock}: ${key} names no licence`)
+      // Hupomnemata: the brand fonts, under the free licence for fonts bundled beside the code.
+      if (licence === 'OFL-1.1' && key.startsWith('node_modules/@fontsource')) continue
       const options = String(licence).replace(/[()]/g, '').split(/\s+OR\s+/)
       assert.ok(options.some((l) => compatibleLicences.has(l.trim())), `${lock}: ${key} is ${licence}, not on the AGPL-3.0-compatible list`)
     }
