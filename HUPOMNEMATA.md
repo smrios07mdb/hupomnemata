@@ -241,6 +241,7 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `.github/workflows/scorecard.yml`: the `if:` on its job.
   - `internal/codesize/codesize_test.go`: `agenttools/data.go` in `allowFile`.
   - `internal/cli/mcp_decrypt_notes.go`: `projectAppend` seals with `d.stamp.seal`.
+- A tick on a habit to avoid writes nothing, so its clean days stay: `completeUndoable` in `web/src/lib/undoActions.ts` and `setTaskCompleted` in `web/src/lib/ops.ts`, each with one import.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

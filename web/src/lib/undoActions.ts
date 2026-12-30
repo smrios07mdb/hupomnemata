@@ -6,6 +6,7 @@
 // every device converges by last-writer-wins.
 import { bulkLabel, planComplete, planLabels, planMove, planPriority, planReopen, planTrash, readTicked, repeatingStays, staysScheduled, staysScheduledLabel, toProposed, unschedulePatch } from './bulk'
 import { db, type AssistantUndo } from './db'
+import { isAvoidHabit } from './habits'
 import { describeDue, formatDate, logicalToday } from './dates'
 import { planSkip, seriesRule } from './recurring'
 import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
@@ -117,6 +118,8 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
     : await readTicked([id])
   const task = tasks[0]
   if (!task) return { entry: null, label: '' }
+  // Ticking a habit to avoid writes nothing, as its check-in: its clean days count from its date.
+  if (completed && task.habit && isAvoidHabit(task)) return { entry: null, label: '' }
   const now = opts.now ?? Date.now()
   // Completing an overdue habit from a list, the panel or a key is its check-in (#3564):
   // today gets the record, not the day it fell behind on. Loaded only for a habit.

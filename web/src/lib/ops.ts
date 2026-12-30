@@ -27,6 +27,7 @@ import { encryptionSnapshot, isContentField } from './e2ee'
 import type { Membership, RowEncryption } from './types'
 import { t } from './i18n'
 import { uuid } from './ids'
+import { isAvoidHabit } from './habits'
 import { lineageRows } from './lineageRows'
 import { keepProjectWorkspace, keepWorkspaceFor, workspaceFields, type KeepWorkspace } from './workspaces'
 import { resettable } from './moduleState'
@@ -1463,6 +1464,8 @@ export async function setTaskCompleted(id: string, completed: boolean): Promise<
   }
   // An overdue habit's completion is its check-in for today (#3564), as in completeUndoable.
   const task = await db.tasks.get(id)
+  // Ticking a habit to avoid writes nothing, as its check-in: its clean days count from its date.
+  if (task?.habit && isAvoidHabit(task)) return
   if (task?.habit && !task.completed_at) {
     const { isOverdueToday, planOverdueCheckIn, withEndedSubtasks } = await import('./habitActions')
     const now = Date.now()

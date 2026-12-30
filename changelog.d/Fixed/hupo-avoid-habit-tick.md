@@ -1,0 +1,1 @@
+- **Ticking a habit to avoid no longer resets its clean days.** A tick leaves the habit as it is. Log a slip from Habits.
