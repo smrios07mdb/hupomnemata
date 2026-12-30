@@ -19,7 +19,7 @@ Both lists are in `internal/agenttools/read_hupo_settings.go`. `TestEverySetting
 
 ## Pausing a habit
 
-`pause_habit` takes a return date or none; `resume_habit` ends the pause today.
+`pause_habit` takes a return date or none; `resume_habit` ends the pause today. A habit to avoid cannot be paused: its clean days count from its date, which a pause moves.
 
 | Pause | What is written | On an older client |
 | --- | --- | --- |

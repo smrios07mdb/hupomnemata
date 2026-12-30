@@ -6,7 +6,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 
 - Upstream: https://github.com/OpenTodoApp/OpenTodo
 - This fork: https://github.com/smrios07mdb/hupomnemata
-- Based on: OpenTodo v1.25.2 (`8faf155`)
+- Based on: OpenTodo v1.34.0 (`bdb3190`)
 
 ## Branches
 
@@ -70,7 +70,7 @@ copyright notices are kept unchanged (`LICENSE`). This fork is also AGPL-3.0-onl
 - Watch: `.github/workflows/hupo-watch.yml` checks each day that the server answers and that the newest backup arrived. Its four Actions secrets are `HUPO_WATCH_S3_ENDPOINT`, `HUPO_WATCH_S3_BUCKET`, `HUPO_WATCH_S3_KEY_ID` and `HUPO_WATCH_S3_KEY`. `hupo/make-watch-key.sh` makes them, with a Backblaze key (`hupo-watch`) that can only list file names. A backup made by hand or by a deploy counts too, so it can hide one missed daily backup.
 - Backups: Backblaze B2 (the bucket is in the Keychain item `hupo-b2-bucket`), prefix `hupomnemata`, daily 08:00 UTC, keep 7, encrypted. They leave out `secrets/` and `branding/` (the uploaded logo). Upstream's `docs/self-hosting/branding.md` says the logo is in backups; it is not.
 - Settings → About reads **Self-built**: the image has no web signing key, so updates are not signature-checked.
-- Every upstream workflow is disabled in the fork. Five fork workflows run: `hupo-image.yml`, `hupo-menubar-cache.yml`, `hupo-pr.yml`, `hupo-upstream.yml` and `hupo-watch.yml` (the table in [`hupo/ARCHITECTURE.md`](hupo/ARCHITECTURE.md#github-workflows)). After each upstream merge, disable any new one.
+- Every upstream workflow is disabled in the fork. Five fork workflows run: `hupo-image.yml`, `hupo-menubar-cache.yml`, `hupo-pr.yml`, `hupo-upstream.yml` and `hupo-watch.yml` (the table in [`hupo/ARCHITECTURE.md`](hupo/ARCHITECTURE.md#github-workflows)). After each upstream merge, disable any new one. `scorecard.yml` (from 1.34.0) is held off by a condition on its job, so it runs no job even before it is disabled.
 - Menu bar app: built and signed on the Mac (`menubar/README.md`); it needs no server deploy. Replace the installed app at the same path, so open-at-login and the macOS permission grants keep working, and keep the old bundle as the rollback copy.
 
 ### Decisions (P5): deployment
@@ -123,28 +123,28 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
 - Habit pause and assistant settings (`docs/contributing/hupomnemata-assistant.md`):
   - `internal/sync/ops.go`: the `habit_paused` field after `habit_ask`. Regenerate the op schema.
   - `internal/habits/view.go`: `Paused` and `PausedUntil` in `Habit`, the `pausedView` call at the top of `View`, `!Paused(t, today)` in `List`, the `Shown` call in `DaysView`.
-  - `internal/habits/targets.go`: the `metOrPaused` line and `pausedIn` in `AtRisk`, both in `targetStats`.
+  - `internal/habits/targets.go`: `!skips[now]` in `AtRisk` in `targetStats`. Upstream leaves an unmet period with a skipped day out of the streak since 1.31.0, which covers a paused one.
   - `internal/push/service.go`: the `habitPaused` check in `eligible`.
   - `internal/push/apple.go`: the `zone` field in `Apple`, the `habitQuiet` check in `Due` and its comment. `internal/httpapi/server.go`: the `set.Apple.SetUserZone` block. `web/src/lib/shellPublish.ts`: an import, `logicalDay` in another, and the graduated and paused skip in `shellReminders`. `web/src/lib/geofences.ts`: two imports, the `today` parameter of `isArmed` and its graduated and paused skip.
   - `habits.Held` in the task loops of `internal/agenttools/read.go` (two), `internal/agenttools/read_freetime.go`, `internal/digest/service.go` and `internal/httpapi/davroutes/feed.go`, with its import where it was missing.
   - `internal/agenttools/apply.go`: `r.applyOps` in place of `r.sync.ApplyStrict`.
   - `internal/agenttools/read_habits.go`: one phrase of the `list_habits` description.
   - `internal/assistant/loop.go`: the four tools in `notInApp`.
+  - `internal/sync/replay_paths_test.go`: `agenttools/hupo_apply.go` in `serverWriters`, in place of `apply.go`.
   - Tests that pin the tool list: `agenttools_test.go` in `internal/agenttools/`, `mcp_test.go` in `internal/mcp/`, both with golden files; `mcp_test.go`, `mcp_write_test.go` and `assistant_disclosure_test.go` in `internal/httpapi/`; `internal/rules/routine_tools_test.go`.
   - `docs/api.md`: two fields. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`, `internal/sync/testdata/schema_fixture.json`, `web/src/generated/opSchema.ts`.
-  - `web/src/lib/habits.ts`: an import and four lines in `targetStats`.
+  - `web/src/lib/habits.ts`: `!skips.has(now)` in `atRisk` in `targetStats`.
   - `web/src/lib/habitActions.ts`: an import and two lines in `resume`. `web/src/lib/reminderWatcher.ts`: an import and one line in `dueReminders`.
   - `web/src/app/habits/useHabitsModel.ts`: `useShownHabits` in place of `useLiveTasks`. `HabitPage.tsx` and `HabitSection.tsx` beside it: the paused line and the conditions around it. `HabitsScreen.tsx`, `HabitBoard.tsx` and `web/src/phone/screens/PhoneHabits.tsx`: `HabitPausedRow` for a paused habit, with imports; `shared.ts`: its export.
   - `web/src/locales/`: "Paused until {date}" in each catalog. `docs/mcp.md`: four rows and two fields. `docs/contracts.md`: one row.
 - Automatic archive keeps open tasks (`openspec/changes/archive/2026-12-27-hupo-archive-open-tasks/`), new code in `web/src/lib/hupo/`, with a changed requirement in `openspec/specs/trash-and-history/`:
   - `web/src/lib/archive.ts`: two imports, the sub-project check in `archiveCandidates` and `projectFinishedBy`, and the `hupo` argument of `runAutoArchive` with its two uses.
   - `web/src/app/ArchivePrompt.tsx`: a lazy `watchAutoArchive` in place of the hourly `runAutoArchive`, the state it fills and the Undo and Dismiss handlers.
-- Repeats on the right day (`openspec/changes/archive/2026-12-26-repeats-on-the-right-day/`). Offer it upstream; drop these when upstream has its own fix:
-  - The user's day for a server completion: `completionDay` in `internal/httpapi/away.go`, used in place of `localToday(s.now())` in `collections.go`, `occurrences.go`, `occurrence_actions.go`, `series_split.go`, `publiclinks.go` and `taskpages_public.go` beside it, and as `Today` in `server.go` and `internal/httpapi/davroutes/` (`davroutes.go`, `view.go`, `write.go`, `occurrences.go`).
-  - `internal/agenttools/registry.go`, `internal/httpapi/mcp.go` and `routines.go`: no `LocalToday`. `internal/agenttools/write_tasks.go`: `habitToday` in its place. `write.go` there: the `timezone` text of `complete_tasks`, with its golden files and `web/src/lib/assistantDevice/manifest.json`.
-  - A late habit: `recordDay` and `planLate` in `internal/habits/view.go`, `MovedTo` in `internal/sync/occurrences.go`, `planLate` in `web/src/lib/habitLog.ts`, its use in `checkIn` in `web/src/lib/habitActions.ts`.
-  - One occurrence completed: `writeOccurrencePlan` in `occurrence_actions.go`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
-  - `localUntil` and one line of `KeepZone` in `internal/caldav/decode.go`; the rule keep check in `internal/httpapi/davroutes/write.go`.
+- Repeats on the right day (`openspec/changes/archive/2026-12-26-repeats-on-the-right-day/`). Upstream 1.27.0 made the same change for the server's day (`seriesToday`), so the fork's own is gone. What follows is still the fork's. Offer it upstream; drop these when upstream has its own fix:
+  - One rule for a late habit checked in today, `planLate`, in `internal/habits/view.go` and `web/src/lib/habitLog.ts`: today gets the record and the habit moves past today, also when it is one day late. `PlanLog` and `planLog` call it, with `recordDay` split out in Go.
+  - `web/src/lib/habitActions.ts`: upstream's `planOverdueCheckIn` plans with `planLate`, and `withEndedSubtasks`, used by `checkIn`, `setTaskCompleted` (`ops.ts`) and `completeUndoable` (`undoActions.ts`).
+  - One occurrence completed: the reopen and rotation in `occurrence_actions.go`, `reopen` in `writeOccurrencePlan`; `RotateOnCompletion` exported in `internal/sync/rotation.go` and `recurring.go`.
+  - `localUntil` and one line of `KeepZone` in `internal/caldav/decode.go`; `LocalRRULE` in the rule keep check in `internal/httpapi/davroutes/write.go`.
   - Tests beside these, `docs/api.md`, `docs/caldav.md`, `docs/mcp.md`, `skills/opentodo-mcp/SKILL.md` with its copy in `deploy/`, and the `habits`, `recurring-tasks` and `caldav-sync` specs.
 - Task dates kept by calendar sync (`openspec/changes/archive/2026-12-27-calsync-keep-task-dates/`), with a scenario added to two requirements of the `calendar-sync` spec. Offer it upstream:
   - `internal/calsync/cycle.go`: the `calendars` field, `inPlace`, `stray`, the loop of `loadLinks` one condition in `write`, and `remove` with `removeEvent`. `internal/calsync/run.go`: `calendars` in `Cycle`.
@@ -226,6 +226,16 @@ Upstream lines the fork edits, besides new files. A merge must keep them.
   - `web/src/lib/limits.ts`: `HELD_KEY` exported, `COMMENT_WAIT_MS`, `RATE_LIMITED` and its use in `isHeldReason`, `creationsOf`, `heldCreations` and `creations` in `requeueHeld` and `fateOf`. `web/src/lib/attachments.ts`: an import and the `held` lines in `uploadPass`. `web/src/lib/api.ts` and `types.ts`: `pastKinds`. `web/src/lib/clockSkew.test.ts`: the number of arguments of `api.sync`.
   - `docs/sync.md`, `docs/api.md`. Generated: `docs/openapi.json`, `internal/httpapi/openapi.json.gz`, `internal/httpapi/testdata/v1_surface.json`.
   - When a merge brings new kinds, change nothing: `SINCE_FIRST_BUILD` in `pastKinds.ts` is only for devices from before this change.
+  - Since 1.34.0 upstream also pulls again after an app learns new kinds (`rewindForNewKinds` in `sync.ts`). Both run and neither gets in the other's way. The fork's can be dropped in a change of its own.
+
+- Note headings drawn one level down, under the page's one `h1` (`hupo-floor`, `web/src/brand/`):
+  - `web/src/lib/richtextEditor.ts`: the heading node's `parseDOM` and `toDOM`.
+  - `web/src/index.css`: each heading selector of the note editor names the next level. Do the same for upstream's new ones.
+  - `web/src/app/notes/NoteDetails.tsx`: the outline's selector, `h2, h3, h4`.
+- Edits made for the 1.34.0 merge:
+  - `.github/workflows/scorecard.yml`: the `if:` on its job.
+  - `internal/codesize/codesize_test.go`: `agenttools/data.go` in `allowFile`.
+  - `internal/cli/mcp_decrypt_notes.go`: `projectAppend` seals with `d.stamp.seal`.
 
 `docs-check` wants every spec listed by a page under `docs/`, so a fork-only spec gets a fork-only page in `docs/contributing/`.
 

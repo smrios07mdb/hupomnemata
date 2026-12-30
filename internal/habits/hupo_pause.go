@@ -33,13 +33,14 @@ const pauseScan = 5 * 366
 
 // Errors of PlanPause and PlanResume.
 var (
-	ErrPauseDate = errors.New("the return date is not after today")
-	ErrPauseLong = errors.New("the return date is more than a year away")
-	ErrPauseEnds = errors.New("the habit has no scheduled day on or after the return date")
-	ErrNoDate    = errors.New("the habit has no current date")
-	ErrGraduated = errors.New("the habit is graduated")
-	ErrContinued = errors.New("a later habit continues this one")
-	ErrNotPaused = errors.New("the habit is not paused")
+	ErrPauseDate  = errors.New("the return date is not after today")
+	ErrPauseLong  = errors.New("the return date is more than a year away")
+	ErrPauseEnds  = errors.New("the habit has no scheduled day on or after the return date")
+	ErrNoDate     = errors.New("the habit has no current date")
+	ErrGraduated  = errors.New("the habit is graduated")
+	ErrContinued  = errors.New("a later habit continues this one")
+	ErrNotPaused  = errors.New("the habit is not paused")
+	ErrPauseAvoid = errors.New("an avoid habit cannot be paused")
 )
 
 // Pause is a stored pause: its first day and the day the habit is back, "" for
@@ -116,6 +117,11 @@ func pausable(row opsync.Entity, tasks []opsync.Entity) error {
 func PlanPause(id string, row opsync.Entity, tasks []opsync.Entity, until string, now int64, today string, opts Options) ([]Write, error) {
 	if err := pausable(row, tasks); err != nil {
 		return nil, err
+	}
+	// An avoid habit's clean days have no record and count from its anchor date,
+	// which a pause would move: they would be lost.
+	if IsAvoid(row) {
+		return nil, ErrPauseAvoid
 	}
 	if until != "" && until <= today {
 		return nil, ErrPauseDate

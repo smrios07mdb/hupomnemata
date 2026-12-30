@@ -119,6 +119,8 @@ func pauseError(err error) error {
 		return toolErr("invalid_input", fmt.Sprintf("until: must be at most %d days away; omit it to pause without an end; nothing was changed", habits.MaxPauseDays))
 	case errors.Is(err, habits.ErrPauseEnds):
 		return toolErr("invalid_input", "until: the habit's repeat rule ends before it has a day on or after that date; nothing was changed")
+	case errors.Is(err, habits.ErrPauseAvoid):
+		return toolErr("invalid_input", "id: a habit to avoid cannot be paused; nothing was changed")
 	case errors.Is(err, habits.ErrNotPaused):
 		return toolErr("not_paused", "the habit is not paused; nothing was changed")
 	case errors.Is(err, habits.ErrGraduated):
